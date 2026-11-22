@@ -203,6 +203,10 @@ async def _get(url, params=None):
             response = await _request(url, params, proxy, delay)
             response.raise_for_status()
             return response
+        except httpx.PoolTimeout:
+            # A saturated local pool is not a remote request failure. Avoid
+            # multiplying its timeout by retries for every game in a catalog.
+            raise
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code
             if last_attempt or (status != 429 and status < 500):
@@ -220,6 +224,8 @@ async def _get(url, params=None):
 
 
 def _error_message(exc, limit=240):
+    if isinstance(exc, httpx.PoolTimeout):
+        return "Steam 本地连接池等待超时"
     return (str(exc).strip() or type(exc).__name__)[:limit]
 
 
@@ -363,6 +369,8 @@ async def _poll_bundles(owner, source, groups, region, limit, candidate_apps, cl
                 if row.get("visible") is True:
                     found.update(bundle_ids(row))
         except (httpx.HTTPError, ValueError, KeyError) as exc:
+            if isinstance(exc, httpx.PoolTimeout):
+                raise
             errors.append("游戏购买选项：" + _error_message(exc, 120))
     ids = sorted(found, key=int)
     for start in range(0, len(ids), 25):
@@ -370,6 +378,8 @@ async def _poll_bundles(owner, source, groups, region, limit, candidate_apps, cl
         try:
             rows = await _browse(batch, "bundleid", region)
         except (httpx.HTTPError, ValueError, KeyError) as exc:
+            if isinstance(exc, httpx.PoolTimeout):
+                raise
             errors.append("捆绑包数据：" + _error_message(exc, 120))
             continue
         for bundleid, row in rows.items():
@@ -434,6 +444,8 @@ async def _poll_source(owner, source, groups, region, limit, cache):
             raise
         except OverflowError:
             raise
+        except httpx.PoolTimeout:
+            raise
         except Exception as exc:
             failures.append("%s: %s" % (appid, _error_message(exc, 120)))
         progress.update(scanned=index + 1, scan_total=len(appids))
@@ -489,6 +501,7 @@ async def _poll_owner(owner, settings):
             logger.warning("Steam 来源检查失败 {}: {}", source.get("value"), message)
             failures.append(message)
             health.append({"id": source["id"], "name": source.get("name") or source["value"], "error": message})
+        _status[owner].update(ok=not failures, last_error="; ".join(failures[:3]), source_health=list(health))
     state = await _snapshot(owner)
     current_status = _status.get(owner) or {}
     _status[owner] = {"ok": not failures, "running": True, "scanning": False, "last_poll_ts": int(started),

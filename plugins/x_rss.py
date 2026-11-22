@@ -651,11 +651,12 @@ async def _render_post(
     source_label="自动转发来自",
     enabled_types=None,
     show_datetime=False,
+    include_quote_media=False,
 ):
     """推文 dict → (text_parts, media_items) 或 None（无可发送内容）
 
     文字层级与 RSS 顺序一致：header → RT 行 → 主推文字 → 引用行；
-    媒体单独成条，只发送主推文媒体，不附带引用推文媒体。"""
+    媒体单独成条，引用媒体按配置和消息类型筛选。"""
     text_parts = []
     media_items = []
 
@@ -695,9 +696,13 @@ async def _render_post(
         )
         has_body = True
 
-    # 引用内容只显示文字，不下载或发送被引用推文的图片/视频。
-    # RT 他人的引用推文时同样只处理 RT 主文自身的媒体。
     all_media = list(post["media"])
+    if include_quote_media and isinstance(quote, dict):
+        seen = {(m.get("kind"), m.get("url")) for m in all_media if isinstance(m, dict)}
+        for item in quote.get("media") or []:
+            if isinstance(item, dict) and (item.get("kind"), item.get("url")) not in seen:
+                all_media.append(item)
+                seen.add((item.get("kind"), item.get("url")))
 
     all_media = [
         media for media in all_media
@@ -746,7 +751,7 @@ async def _render_post(
     return text_parts, media_items
 
 
-async def render_x_post(post, source_name, enabled_types=None, show_datetime=False):
+async def render_x_post(post, source_name, enabled_types=None, show_datetime=False, include_quote_media=False):
     """渲染私聊手动转发的 X 推文，沿用自动 RSS 的内容格式。"""
     return await _render_post(
         post,
@@ -754,6 +759,7 @@ async def render_x_post(post, source_name, enabled_types=None, show_datetime=Fal
         source_label="手动转发来自",
         enabled_types=enabled_types,
         show_datetime=show_datetime,
+        include_quote_media=include_quote_media,
     )
 
 
@@ -1093,6 +1099,8 @@ async def _dispatch_one_locked():
                 source["name"],
                 enabled_types=enabled_types,
                 show_datetime=delivery_config["translation"].get("show_datetime") is True,
+                include_quote_media=(delivery_config.get("image_card_enabled", True)
+                                     or delivery_config["filter"].get("include_quote_media") is True),
             )
             if rendered is None:
                 await _skip_protection_items(channel_key, active_groups, [item])

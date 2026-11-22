@@ -39,6 +39,7 @@ async def main():
     async def translate(parts, *args, **kwargs):
         return parts
     with tempfile.TemporaryDirectory() as directory, \
+            mock.patch("plugins.qq_keyboard.group_reply_card", new=mock.AsyncMock(return_value=[])), \
             mock.patch.object(config, "SETTINGS_FILE", str(Path(directory) / "settings.json")), \
             mock.patch.object(gateway.config, "enabled_connections", return_value={UIN: {"token": TOKEN}}), \
             mock.patch.object(config, "is_user_authorized", side_effect=lambda value: authorized[0] and value == "personal:" + str(USER)), \

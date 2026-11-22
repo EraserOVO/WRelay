@@ -19,12 +19,15 @@ QQ 官方要求按钮只能挂在 markdown 消息上（发送时 msg_type=2）�
 本身永远可用。
 """
 
+import asyncio
 import os
+import re
 
 from nonebot import get_driver
 from nonebot import logger
 from nonebot.adapters.qq import Message
 from nonebot.adapters.qq import MessageSegment
+from nonebot.adapters.qq.event import GroupMessageCreateEvent, C2CMessageCreateEvent
 from nonebot.adapters.qq.models import Action
 from nonebot.adapters.qq.models import Button
 from nonebot.adapters.qq.models import InlineKeyboard
@@ -264,6 +267,12 @@ async def send_with_buttons(bot, event, content, rows, fallback=None):
     plain = fallback if fallback is not None else content
     message = markdown_message(content, rows)
     if message is None:
+        if isinstance(event, (GroupMessageCreateEvent, C2CMessageCreateEvent)):
+            pages = await group_reply_card("消息", plain)
+            if pages:
+                for index, data in enumerate(pages, 1):
+                    await bot.send(event, Message([MessageSegment.file_image(data, f"wrelay-reply-{index}.png")]))
+                return False
         await bot.send(event, plain)
         return False
     try:
@@ -291,10 +300,68 @@ def titled_markdown(title, content):
     return "# " + heading + ("\n" + body if body else "")
 
 
-async def send_titled_reply(bot, event, title, content, rows=None):
+async def group_reply_card(title, content, *, result_targets=()):
+    """Render a buttonless group reply, returning PNG bytes or an empty list."""
+    from plugins.config import get_image_card_options
+    from plugins.media import make_text
+    from plugins.message_card import CardSource, render_configured_card
+
+    try:
+        options = await asyncio.to_thread(get_image_card_options)
+        if not options.get("image_card_enabled", True):
+            return []
+        lines = str(content or "").strip().splitlines()
+        if lines and lines[0].strip() == str(title).strip():
+            lines = lines[1:]
+        elif lines and lines[0].startswith("【") and lines[0].endswith("】"):
+            title = lines.pop(0)[1:-1].strip() or title
+        body = "\n".join(lines).strip()
+        if result_targets:
+            body = ""
+        registration_code = None
+        if title in ("群注册", "用户注册"):
+            registration_code = re.search(r"申请识别码：([A-Za-z0-9]{4}-[A-Za-z0-9]{4})", body)
+        if registration_code:
+            if "已有待审核申请" in body:
+                status = "本群已有待审核申请" if title == "群注册" else "你的账号已有待审核申请"
+            else:
+                status = "群注册申请已提交，等待管理员审核" if title == "群注册" else "注册申请已提交，等待管理员审核"
+            body = f"{registration_code.group(1)}\n{status}\n请将识别码发给管理员核对，识别码不代表授权。"
+        if title == "WRelay 转发失败":
+            failure_lines = body.splitlines()
+            group_line = next((line for line in failure_lines if line.startswith("未送达群：")), None)
+            if group_line:
+                groups = group_line.partition("：")[2].split("、")
+                result_targets = tuple((group, False) for group in groups if group)
+                body = "\n".join(line for line in failure_lines if line != group_line)
+        if not body and not result_targets:
+            body, title = str(title), "消息"
+        parts = [make_text(body)]
+        remaining, media = await render_configured_card(
+            CardSource("WRelay", str(title), box_numbered_lines=title == "转发群列表",
+                       box_first_line=bool(registration_code),
+                       small_body=title in ("转发结果", "消息", "机器人重启", "WRelay 转发失败"),
+                       result_targets=tuple(result_targets)),
+            options, parts, parts, [], header_parts=0
+        )
+        if remaining or not media:
+            return []
+        return [item["segment"].data["content"] for item in media]
+    except Exception:
+        logger.exception("群回复图片化失败，使用原格式")
+        return []
+
+
+async def send_titled_reply(bot, event, title, content, rows=None, *, result_targets=()):
     """用大标题发送 QQ 回复；按钮失败时仍回退为带标题的 Markdown。"""
     markdown = titled_markdown(title, content)
     rows = list(rows or [])
+    if not rows and isinstance(event, (GroupMessageCreateEvent, C2CMessageCreateEvent)):
+        pages = await group_reply_card(title, content, result_targets=result_targets)
+        if pages:
+            for index, data in enumerate(pages, 1):
+                await bot.send(event, Message([MessageSegment.file_image(data, f"wrelay-reply-{index}.png")]))
+            return False
     message = markdown_message(markdown, rows)
     try:
         if message is None:
@@ -315,3 +382,14 @@ async def send_titled_reply(bot, event, title, content, rows=None):
             plain = "\n".join(plain.splitlines()[1:]).strip()
         await bot.send(event, str(title) + ("\n" + plain if plain else ""))
         return False
+
+
+async def send_private_notification(bot, openid, title, content, *, fallback=None):
+    """Send proactive private notifications using the shared card settings."""
+    pages = await group_reply_card(title, content)
+    if len(pages) == 1:
+        await bot.send_to_c2c(openid=openid, message=Message([
+            MessageSegment.file_image(pages[0], "wrelay-notice.png")
+        ]))
+    else:
+        await bot.send_to_c2c(openid=openid, message=fallback if fallback is not None else content)

@@ -145,9 +145,10 @@ async def _confirm_restart(bot: Bot):
             return
         try:
             # 与 adapter 回复路径一致，用 author.id 作为 send_to_c2c 的 openid
-            await bot.send_to_c2c(
-                openid=openid,
-                message=Message([
+            from plugins.qq_keyboard import send_private_notification
+            await send_private_notification(
+                bot, openid, "机器人重启", "重启完毕",
+                fallback=Message([
                     MessageSegment.markdown(
                         titled_markdown("机器人重启", "重启完毕")
                     )

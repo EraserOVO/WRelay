@@ -18,10 +18,12 @@ from plugins.config import (
     get_qq_group_entries,
     get_qq_forwarding_groups,
     get_scheduled_message_config,
+    get_image_card_options,
     set_scheduled_message_execution,
     resolve_scheduled_targets,
 )
 from plugins.media import make_text
+from plugins.message_card import CardSource, render_configured_card
 from plugins.sender import send_relay_message
 from plugins.scheduled_message_media import (
     decode_scheduled_image_data,
@@ -222,6 +224,7 @@ async def _scheduled_owner_loop():
                         continue
                     if now < next_send_at[key]:
                         continue
+                    send_at = next_send_at[key]
                     if message.get("schedule_type") == "once":
                         target_at = next_send_at[key]
                         status = "missed" if now - target_at > timedelta(minutes=1) else "sent"
@@ -295,12 +298,17 @@ async def _scheduled_owner_loop():
                                         "scheduled-message" + extension,
                                     ),
                                 })
+                            options = await asyncio.to_thread(get_image_card_options)
+                            text_parts, media_items = await render_configured_card(
+                                CardSource("WRelay", "定时消息"), options,
+                                text_parts, text_parts, media_items, header_parts=0,
+                            )
                             ok_map = await send_relay_message(
                                 text_parts,
                                 media_items,
                                 groups=groups,
                                 channel_id="scheduled:" + str(message.get("id") or key),
-                                message_id=next_send_at[key].isoformat(),
+                                message_id=send_at.isoformat(),
                             )
                             if ok_map and all(ok_map.values()):
                                 logger.info("定时消息发送成功（{} 个群）", len(ok_map))

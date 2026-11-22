@@ -689,11 +689,14 @@ async def _prepare_x_relay_content(message, user=None):
         x_match.group(1) if x_match else source_name,
         manual=True,
     )
+    card_options = await asyncio.to_thread(get_image_card_options)
     rendered = await render_x_post(
         post,
         source_name,
         enabled_types=get_enabled_message_types(x_filter, X_MESSAGE_TYPES),
         show_datetime=translation_config.get("show_datetime") is True,
+        include_quote_media=(card_options.get("image_card_enabled", True)
+                             or x_filter.get("include_quote_media") is True),
     )
     if rendered is None:
         raise _ManualRelayContentError("消息被筛选，未转发")
@@ -807,7 +810,8 @@ async def _prepare_manual_relay_content(
     if qq_message is not None and qq_message["emoji"]:
         # QQ 表情不在 get_plaintext() 中；优先保留原有文本和表情段。
         emoji_parts = [
-            segment.copy()
+            (QQMessageSegment.text(qq_fwd.clean_share_card_text(segment.data.get("text", "")))
+             if segment.type == "text" else segment.copy())
             for segment in qq_message
             if segment.type in ("text", "emoji")
         ]

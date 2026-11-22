@@ -53,7 +53,11 @@ async def _notify_recipient(qq_bot, openid, key, message, cooldown_seconds):
             if previous is not None and now - previous < cooldown_seconds:
                 return
             try:
-                await qq_bot.send_to_c2c(openid=openid, message=message)
+                from plugins.bot_profiles import scope
+                from plugins.qq_keyboard import send_private_notification
+                bot_id = str(getattr(qq_bot, "self_id", "") or getattr(qq_bot, "id", "") or "")
+                with scope(bot_id):
+                    await send_private_notification(qq_bot, openid, "WRelay 通知", message, fallback=message)
             except Exception as exc:
                 logger.warning("发送失败通知失败: {} {}", openid, exc)
             else:

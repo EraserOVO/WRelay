@@ -512,6 +512,8 @@ def _validate_x_sources(data):
     for item in x_sources:
         if not isinstance(item, dict):
             return "x_rss_sources 的每一项必须是对象"
+        if "include_quote_media" in item and not isinstance(item["include_quote_media"], bool):
+            return "x_rss_sources.include_quote_media 必须是布尔值"
         for translation_key in (
             "translation_enabled",
             "translation_append_original",
@@ -775,6 +777,8 @@ def _validate_qq_c2c_filters(data):
             if key not in user:
                 continue
             value = user[key]
+            if key == "x_c2c_relay_filter" and isinstance(value, dict) and "include_quote_media" in value and not isinstance(value["include_quote_media"], bool):
+                return "qq_user_openids.x_c2c_relay_filter.include_quote_media 必须是布尔值"
             types = value.get("filter_message_types") if isinstance(value, dict) else None
             if not isinstance(types, list) or any(not isinstance(t, str) or t not in supported for t in types):
                 return "qq_user_openids.%s.filter_message_types 包含不支持的类型" % key
@@ -786,6 +790,8 @@ def _validate_qq_c2c_filters(data):
         relay_filter = data.get(key)
         if not isinstance(relay_filter, dict):
             return "%s 必须是对象" % label
+        if key == "x_c2c_relay_filter" and "include_quote_media" in relay_filter and not isinstance(relay_filter["include_quote_media"], bool):
+            return "x_c2c_relay_filter.include_quote_media 必须是布尔值"
         values = relay_filter.get("filter_message_types")
         if not isinstance(values, list):
             return "%s.filter_message_types 必须是列表" % label

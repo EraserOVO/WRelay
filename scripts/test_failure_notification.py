@@ -187,4 +187,5 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    with mock.patch("plugins.qq_keyboard.group_reply_card", new=mock.AsyncMock(return_value=[])):
+        asyncio.run(main())

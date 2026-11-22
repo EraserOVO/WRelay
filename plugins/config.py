@@ -239,6 +239,7 @@ def _x_source_filter(data, source_key):
             ],
             "filter_post_types": item.get("filter_post_types"),
             "filter_message_types": _source_message_types(item, X_MESSAGE_TYPES),
+            "include_quote_media": item.get("include_quote_media") is True,
         }
     return {
         "filter_keywords": [],
@@ -844,16 +845,17 @@ def _c2c_relay_filter(data, key, supported):
     value = data.get(key)
     if not isinstance(value, dict):
         return {}
+    extra = {"include_quote_media": True} if key == "x_c2c_relay_filter" and value.get("include_quote_media") is True else {}
     types = value.get("filter_message_types")
     if not isinstance(types, list):
-        return {}
+        return extra
     has_explicit_values = any(str(item).strip() for item in types)
     if not has_explicit_values:
-        return {"filter_message_types": []}
+        return {**extra, "filter_message_types": []}
     normalized = normalize_message_types(types, supported)
     if not normalized:
-        return {}
-    return {"filter_message_types": normalized}
+        return extra
+    return {**extra, "filter_message_types": normalized}
 
 
 def _user_c2c_relay_filter(data, user, key, supported):

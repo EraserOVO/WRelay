@@ -337,6 +337,7 @@ async def main():
             return_value=exception_config,
         ),
         mock.patch.object(scheduled_message, "_message_target_groups", return_value=["group-1"]),
+        mock.patch.object(scheduled_message, "get_image_card_options", return_value={"image_card_enabled": False}),
         mock.patch.object(
             scheduled_message,
             "next_scheduled_at",
@@ -409,6 +410,7 @@ async def main():
             return_value=calculation_error_config,
         ),
         mock.patch.object(scheduled_message, "_message_target_groups", return_value=["group-1"]),
+        mock.patch.object(scheduled_message, "get_image_card_options", return_value={"image_card_enabled": False}),
         mock.patch.object(
             scheduled_message,
             "next_scheduled_at",

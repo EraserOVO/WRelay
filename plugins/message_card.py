@@ -26,6 +26,14 @@ MAX_PAGE_HEIGHT = 2560
 MAX_PAGES = 6
 MAX_PNG_BYTES = 6 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
+# Animation is deliberately bounded: a complex input falls back to original media.
+MAX_ANIMATIONS = 4
+MAX_ANIMATION_BYTES = 6 * 1024 * 1024
+MAX_ANIMATION_PIXELS = 8_000_000
+MAX_ANIMATION_DURATION = 3000
+MAX_ANIMATION_FRAMES = 20
+MAX_ANIMATION_RENDER_PIXELS = 20_000_000
+MAX_ANIMATION_SECONDS = 12
 AVATAR_GAP = 13
 AVATAR_HOSTS = {
     "Discord": ("cdn.discordapp.com", "media.discordapp.net"),
@@ -46,6 +54,10 @@ class CardSource:
     detail: str = ""
     url: str = ""
     avatar_url: str = ""
+    box_numbered_lines: bool = False
+    box_first_line: bool = False
+    small_body: bool = False
+    result_targets: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -103,6 +115,23 @@ def source_link(parts):
 def _image_bytes(part):
     data = (getattr(part, "data", None) or {}).get("content")
     return data if getattr(part, "type", "") == "file_image" and isinstance(data, bytes) else None
+
+
+def _animated_images(parts):
+    """Identify animation from its bytes, independently of filename or URL."""
+    from PIL import Image
+
+    animated = set()
+    for data in parts:
+        if not data or data in animated:
+            continue
+        try:
+            with Image.open(BytesIO(data)) as image:
+                if getattr(image, "is_animated", False):
+                    animated.add(data)
+        except Exception:
+            continue
+    return animated
 
 
 def _read_image(data, size):
@@ -302,8 +331,9 @@ def _png_page(colors, header, rows, footer, index, avatar):
     try:
         with Image.open(PROJECT_ROOT / "panel" / "wrelay_panel.ico") as mark:
             icon = mark.convert("RGBA")
-            icon.thumbnail((44, 38), Image.Resampling.LANCZOS)
-            canvas.alpha_composite(icon, (WIDTH - PAD - 44, 28))
+            icon.thumbnail((54, 48), Image.Resampling.LANCZOS)
+            header_center = 25 + (header_height - 48) // 2
+            canvas.alpha_composite(icon, (WIDTH - PAD - icon.width, header_center - icon.height // 2))
     except (OSError, ValueError):
         pass
 
@@ -348,12 +378,28 @@ def _png_page(colors, header, rows, footer, index, avatar):
             draw.line((left, center, left + before_width, center), fill=colors.muted)
             draw.text((left + before_width + 14, center), current, font=now_font, fill=colors.ink, anchor="lm")
             draw.text((discount_x, center), discount, font=discount_font, fill=colors.accent, anchor="lm")
+        elif kind == "result":
+            lines, delivered = data
+            draw.rounded_rectangle((PAD, y, WIDTH - PAD, y + row_height - 1), 10, fill=colors.panel)
+            for index, line in enumerate(lines):
+                _draw_runs(canvas, draw, line, PAD + 18, y + 26 + index * 34, colors.ink)
+            x = WIDTH - PAD - 32
+            center = y + row_height // 2
+            color = "#88bca5" if delivered else "#d99797"
+            if delivered:
+                draw.line((x - 9, center, x - 3, center + 6, x + 9, center - 7), fill=color, width=3, joint="curve")
+            else:
+                draw.line((x - 7, center - 7, x + 7, center + 7), fill=color, width=3)
+                draw.line((x + 7, center - 7, x - 7, center + 7), fill=color, width=3)
         elif kind != "space":
             inset = 0
             if kind == "quote":
                 draw.rectangle((PAD, y, WIDTH - PAD, y + row_height), fill=colors.panel)
                 draw.rectangle((PAD, y, PAD + 2, y + row_height), fill=colors.accent)
                 inset = 16
+            elif kind == "group":
+                draw.rounded_rectangle((PAD, y, WIDTH - PAD, y + row_height - 1), 10, fill=colors.panel)
+                inset = 18
             _draw_runs(canvas, draw, data, PAD + inset, y + row_height // 2, ink)
         y += row_height
     if qr:
@@ -400,20 +446,30 @@ def _render(source, theme, body, original, attachments, avatar_data=None):
     avatar = _avatar_icon(avatar_data, diameter) if diameter else None
 
     rows = []
+    if source.result_targets:
+        for name, delivered in source.result_targets:
+            lines = _wrap([name], CONTENT - 90, 27, True)
+            rows.append(("result", max(52, 18 + 34 * len(lines)), (lines, delivered), colors.ink))
+            rows.append(("space", 8, None, ""))
     for parts, label in ((body, ""), (original, "原文")):
         if not parts:
             continue
+        if source.box_numbered_lines or source.box_first_line:
+            parts = [line for part in parts
+                     for line in (part.splitlines(keepends=True) if isinstance(part, str) else [part])]
         pending = []
+        small_body = source.box_numbered_lines or source.box_first_line or source.small_body
 
         def add_text(parts, quote=False):
-            size = 19 if quote else 27
+            size = 19 if quote else 20 if small_body else 27
             for line in _wrap(parts, CONTENT - (32 if quote else 0), size):
-                rows.append(("quote" if quote else "line", 31 if quote else 38, line, colors.ink))
+                rows.append(("quote" if quote else "line", 31 if quote else 30 if small_body else 38, line,
+                             colors.muted if small_body and not quote else colors.ink))
 
         if label:
             rows.append(("space", 12, None, ""))
             add_text([label], quote=True)
-        for part in parts:
+        for part_index, part in enumerate(parts):
             text = part.lstrip() if isinstance(part, str) else ""
             price = _STEAM_PRICE.search(text) if source.platform == "Steam" and not label else None
             if price:
@@ -425,7 +481,15 @@ def _render(source, theme, body, original, attachments, avatar_data=None):
                     rows.extend((("space", 10, None, ""), ("price", 62, (old, current, percent), ""), ("space", 10, None, "")))
                     pending.append(text[price.end():])
                     continue
-            if text.startswith(("┃ 引用 ", "↩︎ ", "↩ ")):
+            if (source.box_numbered_lines and re.match(r"[0-9]+\. ", text)) or (source.box_first_line and part_index == 0):
+                add_text(pending, quote=bool(label))
+                pending.clear()
+                if rows and rows[-1][0] != "space":
+                    rows.append(("space", 8, None, ""))
+                for line in _wrap([text.strip()], CONTENT - 36, 27, True):
+                    rows.append(("group", 52, line, colors.ink))
+                rows.append(("space", 8, None, ""))
+            elif text.startswith(("┃ 引用 ", "↩︎ ", "↩ ")):
                 add_text(pending, quote=bool(label))
                 pending.clear()
                 rows.append(("space", 9, None, ""))
@@ -470,6 +534,74 @@ def _render(source, theme, body, original, attachments, avatar_data=None):
             for i, page in enumerate(pages, 1)]
 
 
+def _render_animation(source, theme, body, original, pictures, animated, avatar_data):
+    """Compose a bounded, single-page GIF; raise on any unsupported workload."""
+    from bisect import bisect_right
+    from PIL import Image
+
+    started = monotonic()
+    if len(animated) > MAX_ANIMATIONS or sum(map(len, animated)) > MAX_ANIMATION_BYTES:
+        raise ValueError("动画数量或大小超限")
+    decoded, period, pixels = {}, 1, 0
+    for data in animated:
+        frames, ends, elapsed = [], [], 0
+        with Image.open(BytesIO(data)) as image:
+            count = getattr(image, "n_frames", 1)
+            pixels += image.width * image.height * count
+            if count > MAX_ANIMATION_FRAMES or pixels > MAX_ANIMATION_PIXELS:
+                raise ValueError("动画解码超限")
+            for index in range(count):
+                image.seek(index)
+                duration = int(image.info.get("duration") or 100)
+                if duration < 50 or duration > MAX_ANIMATION_DURATION or duration % 10:
+                    raise ValueError("动画帧时长超限")
+                elapsed += duration
+                if elapsed > MAX_ANIMATION_DURATION or monotonic() - started > MAX_ANIMATION_SECONDS:
+                    raise ValueError("动画解码时间超限")
+                frame = BytesIO()
+                image.convert("RGBA").save(frame, format="PNG")
+                frames.append(frame.getvalue())
+                ends.append(elapsed)
+        if elapsed > MAX_ANIMATION_DURATION:
+            raise ValueError("动画时长超限")
+        period = math.lcm(period, elapsed)
+        if period > MAX_ANIMATION_DURATION:
+            raise ValueError("动画组合周期超限")
+        decoded[data] = (frames, ends, elapsed)
+
+    boundaries = {0, period}
+    for _, ends, duration in decoded.values():
+        for offset in range(0, period, duration):
+            boundaries.update(offset + end for end in ends if offset + end <= period)
+    times = sorted(boundaries)
+    if len(times) - 1 > MAX_ANIMATION_FRAMES:
+        raise ValueError("动画合成帧数超限")
+    output_frames, durations = [], []
+    for start, end in zip(times, times[1:]):
+        if monotonic() - started > MAX_ANIMATION_SECONDS:
+            raise ValueError("动画处理时间超限")
+        replacements = {data: frames[bisect_right(ends, start % duration)]
+                        for data, (frames, ends, duration) in decoded.items()}
+        def replace(parts):
+            return [replacements.get(part, part) if isinstance(part, bytes) else part for part in parts]
+        pages = _render(source, theme, replace(body), replace(original), replace(pictures), avatar_data)
+        if len(pages) != 1:
+            raise ValueError("动画卡片不支持分页")
+        with Image.open(BytesIO(pages[0])) as page:
+            if page.width * page.height * (len(times) - 1) > MAX_ANIMATION_RENDER_PIXELS:
+                raise ValueError("动画卡片像素超限")
+            background = Image.new("RGB", page.size, PALETTES.get(theme, PALETTES["dark"]).surface)
+            background.paste(page, mask=page.getchannel("A"))
+            output_frames.append(background)
+        durations.append(end - start)
+    output = BytesIO()
+    output_frames[0].save(output, format="GIF", save_all=True, append_images=output_frames[1:],
+                          duration=durations, loop=0, disposal=2, optimize=False)
+    if output.tell() > MAX_ANIMATION_BYTES or monotonic() - started > MAX_ANIMATION_SECONDS:
+        raise ValueError("动画输出超限")
+    return output.getvalue()
+
+
 async def render_configured_card(source, options, before_translation, text_parts, media_items,
                                  translation_config=None, *, header_parts=1):
     """Apply the shared settings to prepared content; all sending stays with the caller."""
@@ -488,6 +620,11 @@ async def render_forward_card(source, theme, before_translation, text_parts, med
     if any(getattr(part, "type", "") not in ("text", "file_image") for part in (*before_translation, *text_parts)):
         return text_parts, media_items
 
+    candidates = [_image_bytes(part) for part in (*before_translation, *text_parts)]
+    candidates.extend(_image_bytes(item.get("segment")) for item in media_items)
+    async with _render_slots:
+        animated = await run_in_thread_to_completion(_animated_images, candidates)
+
     def runs(parts):
         values = [part_text(part) or _image_bytes(part) for part in parts]
         return [value for value in values if value]
@@ -505,14 +642,20 @@ async def render_forward_card(source, theme, before_translation, text_parts, med
                 if lines and lines[0].strip() == source.author:
                     lines.pop(0)
                 parts[0] = "\n".join(lines)
-    pictures, rest = [], []
+    pictures, rest, fallback_animations = [], [], []
+    for part in text_parts[header_parts:]:
+        data = _image_bytes(part)
+        if data in animated:
+            fallback_animations.append({"kind": "动态表情", "segment": part})
     for item in media_items:
         data = _image_bytes(item.get("segment"))
         if data:
             pictures.append(data)
+            if data in animated:
+                fallback_animations.append(item)
         else:
             rest.append(item)
-    if not body and not pictures:
+    if not body and not pictures and not animated and not source.result_targets:
         return text_parts, media_items
     if sum(len(part) for part in body + original if isinstance(part, str)) > 40_000 or len(pictures) > 24:
         return text_parts, media_items
@@ -525,13 +668,35 @@ async def render_forward_card(source, theme, before_translation, text_parts, med
                             if isinstance(part, str) else part for part in parts]
         avatar_data = await _load_avatar(source)
         async with _render_slots:
-            pages = await run_in_thread_to_completion(_render, source, theme, body, original, pictures, avatar_data)
+            selected_animations = {part for part in body + original + pictures
+                                   if isinstance(part, bytes) and part in animated}
+            pages = None
+            if selected_animations:
+                try:
+                    gif = await run_in_thread_to_completion(
+                        _render_animation, source, theme, body, original, pictures,
+                        selected_animations, avatar_data,
+                    )
+                    pages = [(gif, "gif")]
+                except Exception as exc:
+                    logger.info("{} 动画卡片合成失败，保留独立动图: {}", source.platform, type(exc).__name__)
+            if pages is None:
+                def static(parts):
+                    return [part for part in parts if not (isinstance(part, bytes) and part in animated)]
+                static_body, static_original, static_pictures = static(body), static(original), static(pictures)
+                if selected_animations and not static_body and not static_original and not static_pictures:
+                    static_body = ["动态图片"]
+                rendered = await run_in_thread_to_completion(
+                    _render, source, theme, static_body, static_original, static_pictures, avatar_data
+                )
+                pages = [(data, "png") for data in rendered]
+                rest = fallback_animations + rest
         if not pages:
             return text_parts, media_items
         preview = " ".join(part_text(part) for part in text_parts)[:300]
-        items = [dict(kind="转发卡片", segment=MessageSegment.file_image(data, f"wrelay-card-{i}.png"),
+        items = [dict(kind="转发卡片", segment=MessageSegment.file_image(data, f"wrelay-card-{i}.{ext}"),
                       card_part=f"page-{i}", card_preview=preview if i == 1 else "")
-                 for i, data in enumerate(pages, 1)]
+                 for i, (data, ext) in enumerate(pages, 1)]
         items.extend(dict(item, card_part=f"media-{i}") for i, item in enumerate(rest, 1))
         return [], items
     except Exception as exc:

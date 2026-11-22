@@ -1,5 +1,6 @@
 """Authorized personal QQ commands; never automatically relay group messages."""
 import asyncio
+import base64
 import time
 from collections import OrderedDict
 from types import SimpleNamespace
@@ -127,22 +128,30 @@ def targets(bot, event):
     return [e for e in entries if e.get("enabled") and e.get("openid")]
 
 
-async def reply(bot, event, text):
+async def reply(bot, event, text, *, title="消息", result_targets=()):
     # No automatic retry for replies whose outcome is unknown.
+    from nonebot.adapters.onebot.v11 import MessageSegment
+    from plugins.qq_keyboard import group_reply_card
+    pages = await group_reply_card(title, text, result_targets=result_targets)
+    if pages:
+        for data in pages:
+            await bot.send(event, MessageSegment.image("base64://" + base64.b64encode(data).decode("ascii")))
+        return
     await bot.send(event, str(text))
 
 
 async def prepare(event):
     from plugins import command
     from plugins.media import fetch_bytes
+    from plugins.qq_fwd import clean_share_card_text
     text = event.get_plaintext().strip()
     if command.is_discord_url(text) or command.is_x_status_url(text) or command.parse_manual_post_url(text):
-        content = await command._prepare_manual_relay_content({"content": text})
+        content = await command._prepare_manual_relay_content({"content": text}, user=user_id(event))
         return await command.format_manual_relay_content(content, header_parts=1)
     parts, media = [], []
     for segment in event.message:
         if segment.type == "text":
-            parts.append(Segment.text(segment.data["text"]))
+            parts.append(Segment.text(clean_share_card_text(segment.data["text"])))
         elif segment.type == "face":
             parts.append(Segment.text("[表情 " + str(segment.data.get("id", "")) + "]"))
         elif segment.type == "at":
@@ -176,7 +185,7 @@ async def forward(bot, event, text):
     kind, numbers = parse_relay(text)
     private = getattr(event, "group_id", None) is None
     if kind == "list":
-        await reply(bot, event, build_relay_list(available, allow_all=private))
+        await reply(bot, event, build_relay_list(available, allow_all=private), title="转发群列表")
         return
     selected = available if private and text.strip() == "/转发 全部" else (
         _selected_targets(available, numbers) if kind == "forward" else None)
@@ -206,7 +215,16 @@ async def forward(bot, event, text):
     groups = [e["openid"] for e in selected if e["openid"] in valid]
     result = await send_relay_message(parts, media, groups=groups,
         channel_id="qq_manual:" + ":".join(conversation(bot, event)), message_id=str(event.message_id)) if groups else {}
-    await reply(bot, event, "转发成功" if result and all(result.values()) else "转发未全部成功，请查看消息追踪及待确认投递")
+    if private:
+        await reply(bot, event, "转发成功" if result and all(result.values()) else "转发未全部成功，请查看消息追踪及待确认投递")
+        return
+    result_targets = [(str(item.get("name") or item.get("remark") or item["openid"]).strip(),
+                       bool(result.get(item["openid"]))) for item in selected]
+    lines = ["{}：{}".format(name, "已确认送达" if delivered else "未确认送达")
+             for name, delivered in result_targets]
+    if any(not delivered for _, delivered in result_targets):
+        lines.append("请查看消息追踪及待确认投递。")
+    await reply(bot, event, "\n".join(lines), title="转发结果", result_targets=result_targets)
 
 
 class LinkReply:
@@ -250,7 +268,16 @@ async def confirm_restart(bot):
             with scope("personal:" + str(bot.self_id)):
                 authorized = await asyncio.to_thread(config.is_user_authorized, user)
             if authorized:
-                await bot.send_private_msg(user_id=int(user.split(":", 1)[1]), message="重启完毕")
+                from nonebot.adapters.onebot.v11 import MessageSegment
+                from plugins.qq_keyboard import group_reply_card
+                with scope("personal:" + str(bot.self_id)):
+                    pages = await group_reply_card("机器人重启", "重启完毕")
+                if pages:
+                    for page in pages:
+                        segment = MessageSegment.image("base64://" + base64.b64encode(page).decode("ascii"))
+                        await bot.send_private_msg(user_id=int(user.split(":", 1)[1]), message=segment)
+                else:
+                    await bot.send_private_msg(user_id=int(user.split(":", 1)[1]), message="重启完毕")
         except Exception as exc:
             logger.warning("个人 QQ 重启确认失败: {}", type(exc).__name__)
         finally:

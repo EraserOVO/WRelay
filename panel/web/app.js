@@ -233,7 +233,10 @@ try {
   if (!IS_DESKTOP_HOST && ["overview", "discord", "x", "bilibili", "youtube", "steam", "qq", "settings"].includes(savedPage)) activePage = savedPage;
 } catch (e) {}
 
-function setActivePage(page) {
+const pageHistory = [activePage];
+let pageHistoryIndex = 0;
+
+function setActivePage(page, fromHistory = false) {
   const pageInfo = {
     overview: ["总览", "查看各转发链路与机器人运行状态"],
     discord: ["Discord → QQ", "管理频道、接收群与转发组"],
@@ -244,7 +247,14 @@ function setActivePage(page) {
     qq: ["QQ → QQ", "管理授权用户的手动转发目标"],
     settings: ["设置", "应用偏好、连接与维护"],
   };
-  activePage = Object.hasOwn(pageInfo, page) ? page : "discord";
+  const nextPage = Object.hasOwn(pageInfo, page) ? page : "discord";
+  if (IS_DESKTOP_HOST && !fromHistory && nextPage !== activePage) {
+    pageHistory.splice(pageHistoryIndex + 1);
+    pageHistory.push(nextPage);
+    if (pageHistory.length > 100) pageHistory.shift();
+    pageHistoryIndex = pageHistory.length - 1;
+  }
+  activePage = nextPage;
   const chainDetailModal = document.getElementById("chainDetailModal");
   if (chainDetailModal?.style.display === "flex") closeChainDetailModal();
   document.body.dataset.activePage = activePage;
@@ -294,6 +304,23 @@ function setActivePage(page) {
     else if (activePage === "youtube") void refreshYoutubeStatus();
     else if (activePage === "steam") void refreshSteamStatus();
   }
+}
+
+if (IS_DESKTOP_HOST) {
+  document.addEventListener("mousedown", function (event) {
+    if (event.button === 3 || event.button === 4) event.preventDefault();
+  }, true);
+  document.addEventListener("mouseup", function (event) {
+    if (event.button !== 3 && event.button !== 4) return;
+    event.preventDefault();
+    const nextIndex = pageHistoryIndex + (event.button === 3 ? -1 : 1);
+    if (nextIndex < 0 || nextIndex >= pageHistory.length) return;
+    pageHistoryIndex = nextIndex;
+    setActivePage(pageHistory[nextIndex], true);
+  }, true);
+  document.addEventListener("auxclick", function (event) {
+    if (event.button === 3 || event.button === 4) event.preventDefault();
+  }, true);
 }
 
 function renderPageCredentialShortcut() {
@@ -4618,6 +4645,10 @@ function renderSteamStatus(st) {
   } else if (st.qq_connected === false) {
     label = "等待 QQ 连接";
     state = "warn";
+  } else if (hasError) {
+    const partial = firstSourceError && health.some(item => !item.error);
+    label = partial ? "部分来源失败" : st.running === undefined ? "状态不可用" : "检查失败";
+    state = "off";
   } else if (st.scanning) {
     label = completedAt ? "正在检查" : "正在首次检查";
     state = "warn";
@@ -4626,10 +4657,6 @@ function renderSteamStatus(st) {
       const scanned = Math.max(0, Math.min(total, Number(st.scanned) || 0));
       scanProgress = "已检查 " + scanned + "/" + total + " 个游戏";
     }
-  } else if (hasError) {
-    const partial = firstSourceError && health.some(item => !item.error);
-    label = partial ? "部分来源失败" : st.running === undefined ? "状态不可用" : "检查失败";
-    state = "off";
   } else if (st.sources_enabled === 0) {
     label = "无启用来源";
     state = "neutral";
@@ -6331,6 +6358,7 @@ function saveSourceMessageTypes(source, scope) {
 
 function filterConfigActive(c, includeAudience, supported, scope) {
   c = c || {};
+  if (["xsource", "xrelay"].includes(scope) && c.include_quote_media === true) return true;
   if (includeAudience !== false) {
     if ((c.filter_usernames || []).length) return true;
     if ((c.filter_keywords || []).length) return true;
@@ -6797,6 +6825,9 @@ function prepareFilterModal(config, label) {
   }
   const xPostTypeFields = document.getElementById("filterXPostTypeFields");
   if (xPostTypeFields) xPostTypeFields.style.display = filterEditScope === "xsource" ? "block" : "none";
+  const quoteMediaField = document.getElementById("filterXQuoteMediaField");
+  if (quoteMediaField) quoteMediaField.style.display = ["xsource", "xrelay"].includes(filterEditScope) ? "block" : "none";
+  document.getElementById("filterXQuoteMedia").checked = c.include_quote_media === true;
   const bilibiliPostTypeFields = document.getElementById("filterBilibiliPostTypeFields");
   if (bilibiliPostTypeFields) bilibiliPostTypeFields.style.display = filterEditScope === "bsource" ? "block" : "none";
   const translationFields = document.getElementById("filterTranslationFields");
@@ -6971,6 +7002,7 @@ document.getElementById("filterSave").addEventListener("click", async function (
         return supported.indexOf(t) >= 0;
       }),
     };
+    if (filterEditScope === "xrelay") user[key].include_quote_media = document.getElementById("filterXQuoteMedia").checked;
   } else {
     if (!filterSourceTarget || filterSourceTarget.epoch !== workspaceEpoch) return;
     const c = findSourceById(filterEditScope, filterSourceTarget.id);
@@ -6982,6 +7014,7 @@ document.getElementById("filterSave").addEventListener("click", async function (
     c.translation_append_original = document.getElementById("filterTranslationAppendOriginal").checked;
     c.translation_show_datetime = document.getElementById("filterTranslationShowDatetime").checked;
     if (filterEditScope === "xsource") {
+      c.include_quote_media = document.getElementById("filterXQuoteMedia").checked;
       c.filter_keywords = filterKeywords.slice();
       saveSourceMessageTypes(c, "xsource");
       if (filterXPostTypes.length > 0 && filterXPostTypes.length < FILTER_X_POST_TYPES.length) {

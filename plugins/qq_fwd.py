@@ -435,6 +435,25 @@ def relay_message_payload(message):
     return {key: message[key] for key in ("content", "attachments") if key in message}
 
 
+def clean_share_card_text(text):
+    """Hide transport-only image URLs in the adapter's flattened mini-app card."""
+    lines = str(text or "").strip().splitlines()
+    if not lines or not lines[0].strip().startswith("[卡片消息] 小程序"):
+        return text
+    result = []
+    for line in lines:
+        stripped = line.strip()
+        key, sep, value = stripped.partition(":")
+        if sep and key.strip() in ("source_logo", "preview") and value.strip().startswith(("http://", "https://")):
+            continue
+        if sep and key.strip() == "title" and any(
+            value.strip() and value.strip() in previous for previous in result
+        ):
+            continue
+        result.append(line)
+    return "\n".join(result)
+
+
 async def build_forward_content(message):
     """把一条待转发消息渲染为 (text_parts, media_items)。
 
@@ -445,7 +464,7 @@ async def build_forward_content(message):
     text_parts = []
     media_items = []
 
-    text = (message.get("content") or "").strip()
+    text = clean_share_card_text(message.get("content") or "").strip()
     if text:
         text_parts.append(make_text(text))
 
@@ -664,6 +683,13 @@ async def _cmd_relay_forward(bot, event, numbers):
 
     if quote is not None:
         message = quote
+        record = get_remembered_content(group, user)
+        if record:
+            cached = normalize_event_message(record["event"])
+            if quote["author_openid"] and quote["author_openid"] == cached["author_openid"]:
+                for key in ("author_name", "author_avatar_url", "author_qq_id"):
+                    if not message[key]:
+                        message[key] = cached[key]
     else:
         record = get_remembered_content(group, user)
         if record is None:
@@ -741,9 +767,12 @@ async def _forward_to_targets(bot, event, targets, message):
         )
         return
 
+    result_targets = []
     ok_labels = []
     failed_labels = []
-    for target in valid:
+    for target in targets:
+        name = str(target.get("name") or "").strip() or str(target.get("openid") or "目标群")
+        result_targets.append((name, bool(ok_map.get(target["openid"]))))
         label = escape_markdown(
             str(target.get("name") or "").strip()
             or str(target.get("openid") or "目标群")
@@ -757,7 +786,7 @@ async def _forward_to_targets(bot, event, targets, message):
     if ok_labels:
         lines.append("已转发到「{}」。".format("」「".join(ok_labels)))
     if failed_labels:
-        lines.append("未转发到「{}」：发送失败。".format("」「".join(failed_labels)))
+        lines.append("未确认送达「{}」，请查看消息追踪及待确认投递。".format("」「".join(failed_labels)))
     await send_titled_reply(
-        bot, event, "转发结果", "\n".join(lines) or "转发失败"
+        bot, event, "转发结果", "\n".join(lines) or "转发失败", result_targets=result_targets
     )

@@ -300,6 +300,34 @@ class SteamStartupTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual([proxy for _, proxy, _ in self.requests], [None, self.DISCORD_PROXY])
 
+    async def test_pool_timeout_does_not_retry_the_same_request(self):
+        self.replies = [httpx.PoolTimeout("")]
+        with self.assertRaises(httpx.PoolTimeout):
+            await steam._get(self.STORE)
+        self.assertEqual(len(self.requests), 1)
+
+    async def test_failed_source_is_visible_while_next_source_is_scanning(self):
+        owner = "steam-partial-error"
+        first = dict(CREATOR, id="first")
+        second = dict(CREATOR, id="second")
+        settings = {"sources": [first, second], "routes": {"first": ["g"], "second": ["g"]},
+                    "region": "CN", "sources_total": 2, "sources_enabled": 2, "protection": {}}
+
+        async def poll_source(owner, source, *args):
+            if source["id"] == "first":
+                raise httpx.PoolTimeout("")
+            self.assertTrue(steam._status[owner]["scanning"])
+            self.assertEqual(steam._status[owner]["last_error"], "Steam 本地连接池等待超时")
+            return 1
+
+        with mock.patch.object(steam, "_status", {}), \
+                mock.patch.object(steam, "_snapshot", return_value={"sequence": 0, "queue": []}), \
+                mock.patch.object(steam, "_change"), \
+                mock.patch.object(steam, "_poll_source", side_effect=poll_source):
+            await steam._poll_owner(owner, settings)
+            self.assertFalse(steam._status[owner]["scanning"])
+            self.assertEqual(len(steam._status[owner]["source_health"]), 2)
+
     async def test_rate_limit_waits_on_same_route_for_seconds_and_http_date(self):
         self.replies = [
             (429, {"Retry-After": "5"}),
