@@ -652,8 +652,7 @@ def _normalize_qq_forwarding_groups(data):
 def save_settings(data, expected_revision=None):
     from plugins import bot_profiles
     if bot_profiles.ids(SETTINGS_FILE):
-        bot_profiles.save(SETTINGS_FILE, data, expected_revision)
-        return
+        return bot_profiles.save(SETTINGS_FILE, data, expected_revision)
     # 备份上一版配置（任何误写/损坏都可从 settings.json.bak 恢复），
     # 再走统一原子写（唯一 tmp + os.replace，见 plugins/json_io.py）
     _normalize_forwarding_groups(data)
@@ -673,6 +672,7 @@ def save_settings(data, expected_revision=None):
         except Exception as exc:
             _log("备份 settings.json.bak 失败: %s" % exc)
         _atomic_write_json_unlocked(SETTINGS_FILE, data, indent=2)
+        return file_revision(SETTINGS_FILE)
 
 
 def migrate_forwarding_groups():
@@ -1436,12 +1436,16 @@ def api_app_update_check():
 
     current_version = _application_version()
     try:
-        release = _fetch_latest_release(current_version)
+        release = _fetch_latest_release(current_version, include_assets=True)
         latest_version = str(release.get("tag_name") or "").strip()
         current_key = _version_key(current_version)
         latest_key = _version_key(latest_version)
         if not latest_version or current_key is None or latest_key is None:
             return {"ok": False, "msg": "发布版本号格式无法识别，请前往项目发布页查看。"}
+        update_available = latest_key > current_key
+        if not update_available:
+            _cleanup_installed_update_cache(current_key)
+        downloadable = bool(_pick_installer_asset(release))
         release_url = str(release.get("html_url") or "")
         if not release_url.startswith("https://github.com/EraserOVO/WRelay/releases/"):
             release_url = "https://github.com/EraserOVO/WRelay/releases/latest"
@@ -1449,7 +1453,8 @@ def api_app_update_check():
             "ok": True,
             "current_version": current_version,
             "latest_version": latest_version.lstrip("vV"),
-            "update_available": latest_key > current_key,
+            "update_available": update_available,
+            "downloadable": downloadable,
             "release_url": release_url,
             "published_at": release.get("published_at"),
         }
@@ -1466,10 +1471,10 @@ def api_app_update_check():
 
 
 # ---------------- 更新下载与安装 ----------------
-# 只从本项目的 GitHub 发行页下载安装包；下载后校验体积与 PE 头，
-# 再以独立进程启动安装程序（Inno Setup），由安装向导完成替换。
-# 状态保存在内存，供设置页轮询显示进度与当前步骤。
+# 自动轮询只下载并校验安装包；安装仍由用户点击后启动安装向导。
 UPDATE_STATE_LOCK = threading.Lock()
+UPDATE_START_LOCK = threading.Lock()
+UPDATE_DOWNLOAD_DIR = os.path.join(DATA_DIR, "updates")
 UPDATE_STATE = {
     "running": False,
     "stage": "",
@@ -1477,6 +1482,7 @@ UPDATE_STATE = {
     "error": "",
     "version": "",
     "installer": "",
+    "installer_path": "",
 }
 UPDATE_ALLOWED_HOSTS = ("github.com", "objects.githubusercontent.com",
                         "release-assets.githubusercontent.com")
@@ -1491,6 +1497,32 @@ def _update_state_snapshot():
 def _set_update_state(**changes):
     with UPDATE_STATE_LOCK:
         UPDATE_STATE.update(changes)
+
+
+def _cached_installer_path(version):
+    safe_version = re.sub(r"[^0-9A-Za-z.-]+", "-", str(version or "")).strip(".-")
+    if not safe_version:
+        return ""
+    return os.path.join(UPDATE_DOWNLOAD_DIR, "WRelay-Setup-%s.exe" % safe_version)
+
+
+def _cleanup_installed_update_cache(current_key):
+    """新版本已安装后清除不再需要的旧安装包，避免缓存长期占用空间。"""
+    try:
+        filenames = os.listdir(UPDATE_DOWNLOAD_DIR)
+    except OSError:
+        return
+    for filename in filenames:
+        prefix = "WRelay-Setup-"
+        if not filename.startswith(prefix) or not filename.lower().endswith(".exe"):
+            continue
+        version = filename[len(prefix):-4]
+        cached_key = _version_key(version)
+        if cached_key is not None and cached_key <= current_key:
+            try:
+                os.remove(os.path.join(UPDATE_DOWNLOAD_DIR, filename))
+            except OSError:
+                pass
 
 
 def _pick_installer_asset(release):
@@ -1523,16 +1555,19 @@ def _download_installer(url, destination):
 
     parts = urlsplit(url)
     if parts.scheme != "https" or (parts.hostname or "").lower() not in UPDATE_ALLOWED_HOSTS:
-        return False, "更新地址不在允许的范围内，已取消下载。"
+        return False, "unsafe_url"
 
     request = urllib.request.Request(
         url, headers={"User-Agent": "WRelay-Desktop/" + _application_version()}
     )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
+            final_url = urlsplit(response.geturl())
+            if final_url.scheme != "https" or (final_url.hostname or "").lower() not in UPDATE_ALLOWED_HOSTS:
+                return False, "unsafe_url"
             total = int(response.headers.get("content-length") or 0)
             if total > UPDATE_MAX_BYTES:
-                return False, "安装包体积异常，已取消下载。"
+                return False, "package_too_large"
             downloaded = 0
             with open(destination, "wb") as target:
                 while True:
@@ -1542,14 +1577,15 @@ def _download_installer(url, destination):
                     target.write(chunk)
                     downloaded += len(chunk)
                     if downloaded > UPDATE_MAX_BYTES:
-                        return False, "安装包体积异常，已取消下载。"
+                        return False, "package_too_large"
                     if total > 0:
                         _set_update_state(percent=min(95, downloaded * 95 // total))
     except Exception as exc:
-        return False, "下载安装包失败：%s" % exc
+        _log("更新安装包下载失败: %s" % exc)
+        return False, "download_failed"
 
     if downloaded <= 0:
-        return False, "下载到的安装包为空，已取消更新。"
+        return False, "empty_package"
     return True, ""
 
 
@@ -1562,28 +1598,62 @@ def _verify_installer(path):
         return False
 
 
-def _run_update_install(version, url):
-    """后台线程：下载并启动安装程序。"""
-    import tempfile
-
-    installer_path = ""
+def _run_update_download(version, url, name):
+    """后台线程：将安装包下载到 data/updates 并校验，不启动安装程序。"""
+    installer_path = _cached_installer_path(version)
+    partial_path = installer_path + ".part" if installer_path else ""
     try:
         _set_update_state(stage="downloading", percent=0, error="")
-        handle, installer_path = tempfile.mkstemp(prefix="WRelay-Setup-", suffix=".exe")
-        os.close(handle)
-        ok, error = _download_installer(url, installer_path)
+        if not installer_path:
+            raise ValueError("unknown_version")
+        os.makedirs(UPDATE_DOWNLOAD_DIR, exist_ok=True)
+        try:
+            os.remove(partial_path)
+        except FileNotFoundError:
+            pass
+        ok, error = _download_installer(url, partial_path)
         if not ok:
             _set_update_state(running=False, stage="failed", error=error, percent=0)
             return
 
         _set_update_state(stage="verifying", percent=97)
-        if not _verify_installer(installer_path):
+        if not _verify_installer(partial_path):
             _set_update_state(running=False, stage="failed", percent=0,
-                              error="安装包校验失败，已取消更新。")
+                              error="installer_verification_failed")
             return
 
-        _set_update_state(stage="launching", percent=99)
-        # 安装程序自行处理关闭/替换流程；这里只负责启动。
+        os.replace(partial_path, installer_path)
+        # 只保留刚校验通过的版本，避免长期轮询积累多份大型安装包。
+        for filename in os.listdir(UPDATE_DOWNLOAD_DIR):
+            candidate = os.path.join(UPDATE_DOWNLOAD_DIR, filename)
+            if candidate != installer_path and filename.startswith("WRelay-Setup-") and filename.lower().endswith(".exe"):
+                try:
+                    os.remove(candidate)
+                except OSError:
+                    pass
+        _log("更新安装包已下载并校验: %s" % version)
+        _set_update_state(running=False, stage="downloaded", percent=100,
+                          error="", version=version, installer=name,
+                          installer_path=installer_path)
+    except Exception as exc:
+        _log("保存更新安装包失败: %s" % exc)
+        _set_update_state(running=False, stage="failed", percent=0, error="download_failed")
+    finally:
+        if partial_path and os.path.exists(partial_path):
+            try:
+                os.remove(partial_path)
+            except OSError:
+                pass
+
+
+def _run_update_install(version, installer_path):
+    """后台线程：启动已下载并校验过的安装程序。"""
+    try:
+        if not _verify_installer(installer_path):
+            _set_update_state(running=False, stage="failed", percent=0,
+                              error="installer_verification_failed")
+            return
+        _set_update_state(stage="launching", percent=99, error="")
         subprocess.Popen(
             [installer_path],
             close_fds=True,
@@ -1592,39 +1662,81 @@ def _run_update_install(version, url):
         _log("更新安装程序已启动: %s" % version)
         _set_update_state(running=False, stage="done", percent=100, error="")
     except Exception as exc:
-        _set_update_state(running=False, stage="failed", percent=0,
-                          error="启动更新失败：%s" % exc)
+        _log("启动更新安装程序失败: %s" % exc)
+        _set_update_state(running=False, stage="failed", percent=0, error="installer_launch_failed")
+
+
+@app.post("/api/app/update-download")
+def api_app_update_download():
+    """下载并校验 GitHub 最新稳定版安装包，但不启动安装程序。"""
+    with UPDATE_START_LOCK:
+        state = _update_state_snapshot()
+        if state["running"]:
+            return {"ok": True, "running": True, "version": state.get("version", "")}
+
+        current_version = _application_version()
+        try:
+            release = _fetch_latest_release(current_version, include_assets=True)
+        except Exception:
+            return {"ok": False, "code": "release_lookup_failed"}
+
+        latest_tag = str(release.get("tag_name") or "").strip()
+        latest = latest_tag.lstrip("vV")
+        current_key = _version_key(current_version)
+        latest_key = _version_key(latest_tag)
+        if current_key is None or latest_key is None:
+            return {"ok": False, "code": "unknown_version"}
+        if latest_key <= current_key:
+            return {"ok": True, "update_available": False,
+                    "current_version": current_version, "version": latest}
+
+        asset = _pick_installer_asset(release)
+        if not asset:
+            return {"ok": False, "code": "no_downloadable_package", "version": latest}
+        name, url, _size = asset
+        installer_path = _cached_installer_path(latest)
+        if installer_path and _verify_installer(installer_path):
+            _set_update_state(running=False, stage="downloaded", percent=100,
+                              error="", version=latest, installer=name,
+                              installer_path=installer_path)
+            return {"ok": True, "update_available": True, "downloaded": True,
+                    "version": latest, "installer": name}
+
+        _set_update_state(running=True, stage="preparing", percent=0, error="",
+                          version=latest, installer=name, installer_path=installer_path)
+        threading.Thread(
+            target=_run_update_download, args=(latest, url, name), daemon=True
+        ).start()
+        return {"ok": True, "update_available": True, "download_started": True,
+                "version": latest, "installer": name}
 
 
 @app.post("/api/app/update-install")
 def api_app_update_install():
-    """下载最新安装包并启动安装程序；不静默替换正在运行的程序。"""
-    if _update_state_snapshot()["running"]:
-        return {"ok": False, "msg": "更新已在进行中。"}
-
-    current_version = _application_version()
-    try:
-        release = _fetch_latest_release(current_version, include_assets=True)
-    except Exception:
-        return {"ok": False, "msg": "无法读取最新发行信息，请稍后重试。"}
-
-    asset = _pick_installer_asset(release) if isinstance(release, dict) else None
-    if not asset:
-        return {"ok": False, "msg": "该版本没有可用的 Windows 安装包，请打开发布页手动下载。"}
-
-    name, url, _size = asset
-    latest = str(release.get("tag_name") or "").strip().lstrip("vV")
-    _set_update_state(running=True, stage="preparing", percent=0, error="",
-                      version=latest, installer=name)
-    threading.Thread(
-        target=_run_update_install, args=(latest, url), daemon=True
-    ).start()
-    return {"ok": True, "version": latest, "installer": name}
+    """启动已自动下载并校验的安装程序；安装向导仍由用户确认。"""
+    with UPDATE_START_LOCK:
+        state = _update_state_snapshot()
+        if state["running"]:
+            return {"ok": False, "code": "update_in_progress"}
+        version = str(state.get("version") or "")
+        installer_path = _cached_installer_path(version)
+        if not installer_path or not _verify_installer(installer_path):
+            return {"ok": False, "code": "download_not_ready"}
+        _set_update_state(running=True, stage="launching", percent=99, error="",
+                          installer_path=installer_path)
+        threading.Thread(
+            target=_run_update_install, args=(version, installer_path), daemon=True
+        ).start()
+    return {"ok": True, "version": version}
 
 
 @app.get("/api/app/update-progress")
 def api_app_update_progress():
     state = _update_state_snapshot()
+    version = str(state.get("version") or "")
+    installer_path = _cached_installer_path(version)
+    state["downloaded"] = bool(installer_path and _verify_installer(installer_path))
+    state.pop("installer_path", None)
     state["ok"] = True
     return state
 
@@ -1992,6 +2104,12 @@ def _update_scheduled_message(body):
         }
     else:
         scheduled = dict(scheduled)
+    expected_revision = body.get("_revision")
+    if expected_revision is not None and expected_revision != revision:
+        return JSONResponse(
+            {"ok": False, "conflict": True, "msg": "配置已被其他进程修改，请刷新后重试"},
+            status_code=409,
+        )
     for key in allowed:
         if key in body:
             scheduled[key] = body[key]
@@ -2023,7 +2141,7 @@ def _update_scheduled_message(body):
             {"ok": False, "msg": "定时消息附件校验失败: " + str(exc)}, status_code=400
         )
     try:
-        save_settings(data, expected_revision=revision)
+        saved_revision = save_settings(data, expected_revision=revision)
     except ConcurrentWriteError:
         return JSONResponse(
             {"ok": False, "conflict": True, "msg": "配置已被其他进程修改，请刷新后重试"},
@@ -2034,7 +2152,7 @@ def _update_scheduled_message(body):
         prune_unreferenced_attachments(scheduled)
     except OSError as exc:
         _log("清理未引用的定时消息附件失败: %s" % exc)
-    return {"ok": True, "scheduled_message": scheduled}
+    return {"ok": True, "scheduled_message": scheduled, "_revision": saved_revision}
 
 
 @app.post("/api/settings/scheduled-message")

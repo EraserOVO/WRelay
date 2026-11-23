@@ -181,7 +181,7 @@ def save(settings_file, data, expected_revision=None):
             raise ValueError("当前账号与待保存配置不同，请重新加载")
         if not owners:
             _atomic_write_json_unlocked(settings_file, data, indent=2)
-            return
+            return revision(settings_file)
         if selected and selected not in owners:
             raise ValueError("目标 Bot 配置不存在")
         payload = deepcopy(data)
@@ -205,6 +205,7 @@ def save(settings_file, data, expected_revision=None):
             if path:
                 _atomic_write_json_unlocked(path, old_profile, indent=2)
             raise
+        return revision(settings_file)
 
 
 

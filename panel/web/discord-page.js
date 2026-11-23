@@ -198,7 +198,7 @@
   }
   window.dismissWRelayTooltip = () => hide(true);
   document.querySelectorAll(".hintbtn").forEach(button => {
-    button.setAttribute("aria-label", (button.dataset.title || "帮助") + "说明");
+    button.setAttribute("aria-label", (button.dataset.title || window.wrelayT("帮助")) + window.wrelayT("说明"));
   });
   const actionLabels = {
     btnQQConfig: "配置 QQ Bot 账号与密钥",
@@ -212,7 +212,7 @@
     if (button) { button.title = label; button.setAttribute("aria-label", label); }
   });
   document.querySelectorAll(".linkbtn").forEach(button => {
-    if (!button.title) button.title = "打开外部页面：" + button.textContent.trim();
+    if (!button.title) window.wrelaySetAttribute(button, "title", () => ( window.wrelayT("打开外部页面：") + button.textContent.trim()));
     if (!button.getAttribute("aria-label")) button.setAttribute("aria-label", button.title);
   });
   document.querySelectorAll("[title]").forEach(rememberTextTitle);
@@ -259,8 +259,12 @@
     tooltip.textContent = text;
     tooltip.hidden = false;
     const rect = control.getBoundingClientRect();
+    tooltip.style.left = "8px";
+    tooltip.style.top = "8px";
     const box = tooltip.getBoundingClientRect();
-    tooltip.style.left = Math.max(8, Math.min(rect.left, innerWidth - box.width - 8)) + "px";
+    const preferredLeft = rect.left + box.width <= innerWidth - 8
+      ? rect.left : rect.right - box.width;
+    tooltip.style.left = Math.max(8, Math.min(preferredLeft, innerWidth - box.width - 8)) + "px";
     tooltip.style.top = Math.max(8, rect.bottom + box.height + 8 <= innerHeight
       ? rect.bottom + 6 : rect.top - box.height - 6) + "px";
   }

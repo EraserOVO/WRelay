@@ -164,7 +164,7 @@
       return;
     }
     if (!autoScroll.querySelector(".settings-switch-track")) {
-      autoScroll.innerHTML = '<span>自动滚动</span><span class="settings-switch-track" aria-hidden="true"></span>';
+      autoScroll.innerHTML = window.wrelayMarkup('<span>自动滚动</span><span class="settings-switch-track" aria-hidden="true"></span>');
     }
   }
   new MutationObserver(decorateLogToggle).observe(autoScroll, {childList: true, attributes: true, attributeFilter: ["data-on"]});

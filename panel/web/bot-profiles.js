@@ -17,7 +17,7 @@
     if (api && api.open_bot_profile) {
       try {
         const result = await api.open_bot_profile();
-        if (!result || !result.ok) throw new Error(result?.msg || "无法打开配置文件");
+        if (!result || !result.ok) throw new Error(result?.msg || window.wrelayT("无法打开配置文件"));
         if (result.cancelled) return;
         const content = String(result.content || "");
         await processSelectedFile({
@@ -25,7 +25,7 @@
           size: new Blob([content]).size,
           text: async () => content,
         });
-      } catch (error) { showAlert("上传失败", error.message || "无法打开配置文件"); }
+      } catch (error) { showAlert(window.wrelayT("上传失败"), error.message || window.wrelayT("无法打开配置文件")); }
       return;
     }
     // Use the browser picker when the native bridge is not available yet.
@@ -37,7 +37,7 @@
     generation++;
     preview = null;
     $("profileImportSave").disabled = true;
-    $("profileImportReview").textContent = "正在核对导入内容，请检查账号、文件和预览结果。";
+    $("profileImportReview").textContent = window.wrelayT("正在核对导入内容，请检查账号、文件和预览结果。");
   }
   function close() {
     if (busy) return;
@@ -50,15 +50,18 @@
     return "/api/bot-profile/" + action + "?bot_id=" + encodeURIComponent(owner);
   }
   function body() {
-    if (!documentValue) throw new Error("请先选择 Bot 配置文件");
-    if (currentQQBotId() !== owner) throw new Error("当前账号已变化，请重新打开上传窗口");
+    if (!documentValue) throw new Error(window.wrelayT("请先选择 Bot 配置文件"));
+    if (currentQQBotId() !== owner) throw new Error(window.wrelayT("当前账号已变化，请重新打开上传窗口"));
     return {document: documentValue, mode: "replace", mapping: importMapping};
   }
   function summarizeLine(label, items, getName) {
     const list = Array.isArray(items) ? items : [];
-    if (!list.length) return label + "：无（0个）";
-    const first = String(getName(list[0]) || "未命名").trim();
-    return label + "：" + (list.length === 1 ? first + "（1个）" : first + "等" + list.length + "个");
+    if (!list.length) return window.wrelayT(label) + window.wrelayT("：无（0个）");
+    const rawFirst = String(getName(list[0]) || "").trim();
+    const first = rawFirst || window.wrelayT("未命名");
+    return window.wrelayT(label) + "：" + (list.length === 1
+      ? first + window.wrelayT("（1个）")
+      : first + window.wrelayT("等") + list.length + window.wrelayT("个"));
   }
   function buildGroupMapping(value) {
     const groups = (settings.qq_group_openids || []).filter(group => String(group.bot_id || "") === owner);
@@ -96,7 +99,7 @@
       summarizeLine("YouTube来源", config.youtube_sources, item => item.name || item.value),
       summarizeLine("Steam来源", config.steam_sources, item => item.name || item.value),
       summarizeLine("QQ接收群", value.targets, item => item.name || item.qq_id || item.openid) +
-        (unmappedCount ? "（未匹配" + unmappedCount + "个，相关转发组将暂停）" : ""),
+        (unmappedCount ? window.wrelayT("（未匹配") + unmappedCount + window.wrelayT("个，相关转发组将暂停）") : ""),
       summarizeLine("QQ授权用户（当前保留）", currentUsers, item => item.name || item.qq_id || item.openid),
     ];
     $("profileImportReview").textContent = lines.join("\n");
@@ -104,17 +107,17 @@
   async function exportProfile() {
     closeMenu();
     const selected = currentQQBotId();
-    if (!selected) return showAlert("导出失败", "请先配置并选择 QQ 账号");
+    if (!selected) return showAlert(window.wrelayT("导出失败"), window.wrelayT("请先配置并选择 QQ 账号"));
     try {
       const value = await jget("/api/bot-profile/export?bot_id=" + encodeURIComponent(selected));
-      if (value.format !== "wrelay-bot-export") throw new Error(value.msg || "无法导出配置");
+      if (value.format !== "wrelay-bot-export") throw new Error(value.msg || window.wrelayT("无法导出配置"));
       const content = JSON.stringify(value, null, 2);
       const filename = "WRelay-" + selected.replace(":", "_") + "-" + new Date().toISOString().slice(0, 10) + ".json";
       const api = window.pywebview && window.pywebview.api;
       if (api && api.save_bot_profile) {
         const result = await api.save_bot_profile(filename, content);
-        if (!result.ok) throw new Error(result.msg || "保存失败");
-        if (!result.cancelled) showAlert("导出成功", "配置已保存到：\n" + result.path);
+        if (!result.ok) throw new Error(result.msg || window.wrelayT("保存失败"));
+        if (!result.cancelled) showAlert(window.wrelayT("导出成功"), window.wrelayT("配置已保存到：\n") + result.path);
         return;
       }
       const url = URL.createObjectURL(new Blob([content], {type: "application/json"}));
@@ -123,15 +126,15 @@
       link.download = filename;
       document.body.append(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-    } catch (error) { showAlert("导出失败", error.message); }
+    } catch (error) { showAlert(window.wrelayT("导出失败"), error.message); }
   }
   function beginImport() {
     closeMenu();
     owner = currentQQBotId();
-    if (!owner) return showAlert("上传失败", "请先配置并选择目标 QQ 账号");
+    if (!owner) return showAlert(window.wrelayT("上传失败"), window.wrelayT("请先配置并选择目标 QQ 账号"));
     documentValue = null;
     fileInput.value = "";
-    fileName.textContent = "未选择文件";
+    fileName.textContent = window.wrelayT("未选择文件");
     fileName.title = "";
     importMapping = {};
     invalidate();
@@ -153,20 +156,20 @@
     if (!file) return;
     if (!owner || currentQQBotId() !== owner) {
       owner = "";
-      return showAlert("上传失败", "当前账号已变化，请重新选择目标账号并上传。");
+      return showAlert(window.wrelayT("上传失败"), window.wrelayT("当前账号已变化，请重新选择目标账号并上传。"));
     }
-    fileName.textContent = file?.name || "未选择文件";
+    fileName.textContent = file?.name || window.wrelayT("未选择文件");
     fileName.title = file?.name || "";
     invalidate(); documentValue = null; importMapping = {};
-    $("profileImportReview").textContent = "正在读取配置文件…";
+    $("profileImportReview").textContent = window.wrelayT("正在读取配置文件…");
     modal.style.display = "flex";
     $("qqBotWorkspace").disabled = true;
     const version = generation;
     try {
-      if (file.size > 5 * 1024 * 1024) throw new Error("配置文件不能超过 5 MB");
+      if (file.size > 5 * 1024 * 1024) throw new Error(window.wrelayT("配置文件不能超过 5 MB"));
       const value = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
       if (version !== generation) return;
-      if (value.format !== "wrelay-bot-export" || value.version !== 1 || !value.config) throw new Error("不支持的 Bot 配置格式或版本");
+      if (value.format !== "wrelay-bot-export" || value.version !== 1 || !value.config) throw new Error(window.wrelayT("不支持的 Bot 配置格式或版本"));
       documentValue = value;
       const unmappedCount = buildGroupMapping(value);
       renderSummary(value, unmappedCount);
@@ -179,7 +182,7 @@
     try {
       const response = await jpost(endpoint("import"), body());
       if (version !== generation) return;
-      if (!response.ok) throw new Error(response.msg || "预览失败");
+      if (!response.ok) throw new Error(response.msg || window.wrelayT("预览失败"));
       preview = response;
       $("profileImportSave").disabled = false;
     } catch (error) { if (version === generation) $("profileImportReview").textContent += "\n\n校验失败：" + error.message; }
@@ -192,9 +195,9 @@
       fileInput.disabled = true;
       modal.querySelectorAll("input, select, button").forEach(node => { node.disabled = true; });
       const response = await jpost(endpoint("import"), request);
-      if (!response.ok) throw new Error(response.msg || "导入失败");
+      if (!response.ok) throw new Error(response.msg || window.wrelayT("导入失败"));
       settings = await jget("/api/settings");
-      if (settings.ok === false) throw new Error(settings.msg || "导入已保存，请刷新页面");
+      if (settings.ok === false) throw new Error(settings.msg || window.wrelayT("导入已保存，请刷新页面"));
       renderSettings(); busy = false; close();
     } catch (error) {
       invalidate(); $("profileImportReview").textContent = error.message;

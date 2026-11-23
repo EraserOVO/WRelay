@@ -10,12 +10,6 @@ const SVG_SCHEDULE_CLOCK = '<svg class="scheduled-date-picker-icon" viewBox="0 0
 const SVG_PEN = mcIcon("edit-2", 12);
 const SVG_PAUSE = mcIcon("pause", 13);
 const SVG_PLAY = mcIcon("play", 13);
-// 普通网页保留旧偏好；桌面端启动时始终检查更新。
-const AUTO_UPDATE_CHECK_KEY = "wrelay_auto_update_check";
-function isAutoUpdateCheckEnabled() {
-  try { return localStorage.getItem(AUTO_UPDATE_CHECK_KEY) !== "0"; } catch (e) { return true; }
-}
-
 let settings = null;
 // 主题偏好：夜间/日间模式，持久化到 localStorage，首次使用默认夜间。
 const THEME_KEY = "wrelay_theme";
@@ -224,7 +218,6 @@ function localizeUserError(message, fallback) {
 // 三个页面共用同一份 settings 对象（整体保存、整体拉取），切换只改可见性，
 // 不会丢失任何已保存/未保存的修改。
 const IS_DESKTOP_HOST = window.location.protocol === "file:" || new URLSearchParams(window.location.search).get("desktop") === "1";
-function shouldAutoCheckForUpdates() { return IS_DESKTOP_HOST || isAutoUpdateCheckEnabled(); }
 if (IS_DESKTOP_HOST) document.body.classList.add("desktop-host");
 const PAGE_STORAGE_KEY = IS_DESKTOP_HOST ? "wrelay_desktop_active_page" : "wrelay_active_page";
 let activePage = IS_DESKTOP_HOST ? "overview" : "discord";
@@ -238,14 +231,14 @@ let pageHistoryIndex = 0;
 
 function setActivePage(page, fromHistory = false) {
   const pageInfo = {
-    overview: ["总览", "查看各转发链路与机器人运行状态"],
-    discord: ["Discord → QQ", "管理频道、接收群与转发组"],
-    x: ["X → QQ", "管理 X 来源、接收群与转发组"],
-    bilibili: ["Bilibili → QQ", "管理 Bilibili 来源、接收群与转发组"],
-    youtube: ["YouTube → QQ", "管理 YouTube 频道、接收群与转发组"],
-    steam: ["Steam → QQ", "管理 Steam 来源、接收群与转发组"],
-    qq: ["QQ → QQ", "管理授权用户的手动转发目标"],
-    settings: ["设置", "应用偏好、连接与维护"],
+    overview: [window.wrelayT("总览"), window.wrelayT("查看各转发链路与机器人运行状态")],
+    discord: ["Discord → QQ", window.wrelayT("管理频道、接收群与转发组")],
+    x: ["X → QQ", window.wrelayT("管理 X 来源、接收群与转发组")],
+    bilibili: ["Bilibili → QQ", window.wrelayT("管理 Bilibili 来源、接收群与转发组")],
+    youtube: ["YouTube → QQ", window.wrelayT("管理 YouTube 频道、接收群与转发组")],
+    steam: ["Steam → QQ", window.wrelayT("管理 Steam 来源、接收群与转发组")],
+    qq: ["QQ → QQ", window.wrelayT("管理授权用户的手动转发目标")],
+    settings: [window.wrelayT("设置"), window.wrelayT("应用偏好、连接与维护")],
   };
   const nextPage = Object.hasOwn(pageInfo, page) ? page : "discord";
   if (IS_DESKTOP_HOST && !fromHistory && nextPage !== activePage) {
@@ -333,12 +326,12 @@ function renderPageCredentialShortcut() {
   const discordHealthy = !!(latestStatus && latestStatus.running === true
     && latestStatus.health && latestStatus.health.discord === true);
   discord.dataset.state = discordHealthy ? "on" : "neutral";
-  discord.title = discordHealthy ? "Discord Bot 凭据正常 · 已连接" : "配置 Discord Bot 凭据";
-  discord.setAttribute("aria-label", discordHealthy ? "配置 Discord Bot 凭据：已连接" : "配置 Discord Bot 凭据");
+  discord.title = discordHealthy ? window.wrelayT("Discord Bot 凭据正常 · 已连接") : window.wrelayT("配置 Discord Bot 凭据");
+  discord.setAttribute("aria-label", discordHealthy ? window.wrelayT("配置 Discord Bot 凭据：已连接") : window.wrelayT("配置 Discord Bot 凭据"));
   const youtubeHealthy = !!(latestYoutubeStatus && latestYoutubeStatus.data_api_healthy === true);
   youtube.dataset.state = youtubeHealthy ? "on" : "neutral";
-  youtube.title = youtubeHealthy ? "YouTube Data API Key 正常工作" : "配置 YouTube Data API Key";
-  youtube.setAttribute("aria-label", youtubeHealthy ? "配置 YouTube Data API Key：工作正常" : "配置 YouTube Data API Key");
+  youtube.title = youtubeHealthy ? window.wrelayT("YouTube Data API Key 正常工作") : window.wrelayT("配置 YouTube Data API Key");
+  youtube.setAttribute("aria-label", youtubeHealthy ? window.wrelayT("配置 YouTube Data API Key：工作正常") : window.wrelayT("配置 YouTube Data API Key"));
 }
 
 function renderChainStatusShortcut() {
@@ -367,28 +360,25 @@ function renderChainStatusShortcut() {
     const state = !latestStatus || !latestStatus.running ? "neutral" : !health ? "warn" : health.discord ? "on" : "warn";
     const label = !latestStatus ? "状态未知" : !latestStatus.running ? "机器人未运行" : !health ? "等待连接状态" : health.discord ? "Gateway 已连接" : health.discord_connecting ? "Gateway 连接中" : "Gateway 未连接";
     badge.className = "badge " + state;
-    badge.textContent = label;
+    badge.textContent = window.wrelayT(label);
     const summary = document.getElementById("discordUpstreamSummary");
     if (summary) {
       const channels = settings && Array.isArray(settings.discord_channels) ? enabledTotal("discord_channels") : null;
-      summary.textContent = channels ? "启用频道 " + channels.enabled + " / 配置 " + channels.total + " · 未逐频道检测" : "频道配置尚未读取";
+      summary.textContent = channels ? window.wrelayT("启用频道 ") + channels.enabled + window.wrelayT(" / 配置 ") + channels.total + window.wrelayT(" · 未逐频道检测") : window.wrelayT("频道配置尚未读取");
     }
     button.dataset.state = state;
-    button.title = "Discord 上游 · " + label;
+    button.title = page.name + " · " + window.wrelayT(label);
   } else if (page.kind === "steam") {
     const status = document.getElementById(page.status);
     const badge = document.getElementById("steamBadge");
-    const statusText = [badge && badge.textContent.trim(), status && status.textContent.trim()].filter(Boolean).join("；") || "等待检查";
     button.dataset.state = ["on", "off", "warn", "pending", "neutral"].find(function (state) {
       return badge && badge.classList.contains(state);
     }) || status?.dataset.state || "neutral";
     button.innerHTML = mcIcon("cloud-download", 18);
-    button.title = page.name + "：" + statusText + " · 点击查看状态和设置";
-    button.setAttribute("aria-label", "打开 Steam 运行状态详情");
+    button.title = page.name + " · " + window.wrelayT(badge?.textContent.trim() || "状态未知");
+    button.setAttribute("aria-label", window.wrelayT("打开 Steam 运行状态详情"));
   } else {
     const badge = document.getElementById(page.badge);
-    const summary = document.getElementById(page.summary);
-    const badgeText = badge ? badge.textContent.trim() : "检测中";
     let state = "neutral";
     if (badge && badge.classList.contains("on")) {
       state = "on";
@@ -399,20 +389,18 @@ function renderChainStatusShortcut() {
     }
     button.dataset.state = state;
     button.innerHTML = mcIcon("cloud-download", 18);
-    const detail = [page.name + " 上游：" + badgeText, badge && (badge.title || badge.dataset.wrelayTitle), summary && summary.textContent.trim()]
-      .filter(Boolean).join("；");
-    button.title = detail + " · 点击查看状态和设置";
-    button.setAttribute("aria-label", "打开" + page.name + " 上游状态详情");
+    button.title = page.name + " · " + window.wrelayT(badge?.textContent.trim() || "状态未知");
+    button.setAttribute("aria-label", window.wrelayT("打开") + page.name + window.wrelayT(" 上游状态详情"));
   }
   if (page.kind !== "discord" && button.dataset.state === "on") {
     const summary = document.getElementById(page.summary || page.status);
     if (!summary || !summary.textContent.includes("上次轮询") || summary.textContent.includes("上次轮询 —")) {
       button.dataset.state = "pending";
-      button.title = page.name + " 上游 · 等待首次轮询";
+      button.title = page.name + " · " + window.wrelayT("等待首次轮询");
     }
   }
   button.innerHTML = mcIcon("cloud-download", 18);
-  button.setAttribute("aria-label", page.name + " 上游状态：" + (button.title || "状态未知"));
+  button.setAttribute("aria-label", window.wrelayT("打开") + page.name + window.wrelayT(" 上游状态详情"));
 }
 
 let chainDetailPlaceholder = null;
@@ -429,7 +417,7 @@ function openChainDetailModal(cardId) {
 
   renderChainStatusShortcut();
   const heading = card.querySelector(":scope > h2");
-  title.textContent = heading ? heading.textContent.trim() : "链路详情";
+  title.textContent = heading ? heading.textContent.trim() : window.wrelayT("链路详情");
   overlay.classList.toggle("scheduled-message-detail", cardId === "scheduledMessageCard");
   if (cardId === "scheduledMessageCard") {
     const scheduledHeading = card.querySelector(".scheduled-message-workspace-heading");
@@ -500,9 +488,9 @@ function collectCredentialRows(container, valueName) {
 }
 function renderCredentialRows(container, items, valueName, label) {
   container.innerHTML = items.map((item, index) => '<div class="credential-card credential-entry" data-id="' + escapeHtml(item.id || "") + '">' +
-    '<input type="checkbox" aria-label="启用此配置"' + (item.enabled !== false ? ' checked' : '') + '>' +
-    '<label class="form-field">' + label + (item.id ? '（留空保留原密钥）' : '') + '<input type="password" autocomplete="new-password" value="' + escapeHtml(item[valueName] || "") + '"></label>' +
-    '<button type="button" class="danger rowicon" data-credential-remove="' + index + '" aria-label="删除此配置" title="删除此配置">' + mcIcon("delete-2", 16) + '</button></div>').join("");
+    '<input type="checkbox" aria-label="' + window.wrelayT("启用此配置") + '"' + (item.enabled !== false ? ' checked' : '') + '>' +
+    '<label class="form-field">' + window.wrelayT(label) + (item.id ? window.wrelayT("（留空保留原密钥）") : '') + '<input type="password" autocomplete="new-password" value="' + escapeHtml(item[valueName] || "") + '"></label>' +
+    '<button type="button" class="danger rowicon" data-credential-remove="' + index + '" aria-label="' + window.wrelayT("删除此配置") + '" title="' + window.wrelayT("删除此配置") + '">' + mcIcon("delete-2", 16) + '</button></div>').join("");
 }
 function openYoutubeApiKeyModal() {
   const modal = document.getElementById("youtubeApiKeyModal");
@@ -522,16 +510,16 @@ function closeYoutubeApiKeyModal() {
 async function refreshYoutubeApiKeyState() {
   const status = document.getElementById("youtubeApiKeyStatus");
   if (!status) return;
-  status.textContent = "检查配置中…";
+  status.textContent = window.wrelayT("检查配置中…");
   try {
     const result = await jget("/api/youtube/api-key");
-    if (!result.ok) throw new Error(result.msg || "无法读取配置状态");
+    if (!result.ok) throw new Error(result.msg || window.wrelayT("无法读取配置状态"));
     youtubeKeyRevision = result.revision; youtubeKeyDraft = (result.entries || []).map(item => ({...item, key: ""}));
     if (!youtubeKeyDraft.length) youtubeKeyDraft.push({id: "", enabled: true, key: ""});
     renderCredentialRows(document.getElementById("youtubeApiKeyEntries"), youtubeKeyDraft, "key", "API Key");
     status.textContent = "";
   } catch (_error) {
-    status.textContent = "无法读取配置状态";
+    status.textContent = window.wrelayT("无法读取配置状态");
   }
 }
 
@@ -585,24 +573,24 @@ document.getElementById("youtubeApiKeySave")?.addEventListener("click", async fu
   const button = this;
   youtubeKeyDraft = collectCredentialRows(document.getElementById("youtubeApiKeyEntries"), "key");
   button.disabled = true;
-  if (status) status.textContent = "正在保存…";
+  if (status) status.textContent = window.wrelayT("正在保存…");
   try {
     const saved = await jpost("/api/youtube/api-key", {entries: youtubeKeyDraft, revision: youtubeKeyRevision});
     if (!saved.ok) {
-      if (status) status.textContent = saved.msg || "保存失败，请重试";
+      if (status) status.textContent = saved.msg || window.wrelayT("保存失败，请重试");
       return;
     }
     if (latestYoutubeStatus) latestYoutubeStatus = {...latestYoutubeStatus, data_api_healthy: false};
     renderPageCredentialShortcut();
     youtubeKeyDraft = []; document.getElementById("youtubeApiKeyEntries").replaceChildren();
-    if (status) status.textContent = "已保存，正在重启机器人…";
+    if (status) status.textContent = window.wrelayT("已保存，正在重启机器人…");
     let restarted;
     try { restarted = await postBotLifecycle("/api/bot/restart"); } catch (_error) { restarted = {ok: false}; }
     await refreshYoutubeApiKeyState();
-    if (!restarted?.ok && status) status.textContent = "Key 已保存；机器人重启失败，请从总览手动重启。";
-    else if (status) status.textContent = "Key 已保存，机器人正在重启。";
+    if (!restarted?.ok && status) status.textContent = window.wrelayT("Key 已保存；机器人重启失败，请从总览手动重启。");
+    else if (status) status.textContent = window.wrelayT("Key 已保存，机器人正在重启。");
   } catch (_error) {
-    if (status) status.textContent = "保存失败，请检查面板连接后重试。";
+    if (status) status.textContent = window.wrelayT("保存失败，请检查面板连接后重试。");
   } finally {
     button.disabled = false;
   }
@@ -618,7 +606,7 @@ function editCredentialList(containerId, valueName, label, addId) {
     const target = event.target.closest("[data-credential-remove]");
     if (!target) return;
     const index = Number(target.dataset.credentialRemove);
-    showConfirmDlg("删除配置", "删除这条配置？保存后生效。", () => {
+    showConfirmDlg(window.wrelayT("删除配置"), window.wrelayT("删除这条配置？保存后生效。"), () => {
       const entries = collectCredentialRows(container, valueName);
       entries.splice(index, 1);
       renderCredentialRows(container, entries, valueName, label);
@@ -673,12 +661,12 @@ function renderOverviewCounts() {
   ];
   routes.forEach(function (route) {
     const el = document.getElementById(route[0]);
-    if (el) el.textContent = "启用" + route[2] + " " + route[1].enabled + "/" + route[1].total
-      + " · 接收群 " + groups.enabled + "/" + groups.total;
+    if (el) el.textContent = window.wrelayT("启用") + route[2] + " " + route[1].enabled + "/" + route[1].total
+      + window.wrelayT(" · 接收群 ") + groups.enabled + "/" + groups.total;
   });
   const qqMeta = document.getElementById("overviewQQMeta");
-  if (qqMeta) qqMeta.textContent = "授权用户 " + users.enabled + "/" + users.total
-    + " · 目标群 " + groups.enabled + "/" + groups.total;
+  if (qqMeta) qqMeta.textContent = window.wrelayT("授权用户 ") + users.enabled + "/" + users.total
+    + window.wrelayT(" · 目标群 ") + groups.enabled + "/" + groups.total;
 }
 
 async function loadAppInfo() {
@@ -686,150 +674,219 @@ async function loadAppInfo() {
   if (!versionEl) return;
   try {
     const info = await jget("/api/app/info");
-    versionEl.textContent = info && info.version && info.version !== "未知" ? "v" + info.version : "版本未知";
+    versionEl.textContent = info && info.version && info.version !== "未知" ? "v" + info.version : window.wrelayT("版本未知");
   } catch (err) {
-    versionEl.textContent = "版本信息不可用";
+    versionEl.textContent = window.wrelayT("版本信息不可用");
   }
 }
 
-const UPDATE_CHECK_HINT = "检查 GitHub 官方稳定版，不会自动下载安装。";
-const UPDATE_RELEASES_URL = "https://github.com/EraserOVO/WRelay/releases/latest";
-// 已检查到可安装的新版本时，按钮改为「立即更新」
+const UPDATE_POLL_INTERVAL_MS = 6 * 60 * 60 * 1000;
 let pendingUpdate = null;
-let updateInstalling = false;
+let updateActionRunning = false;
+let updateCheckRunning = false;
+let updateInstallerStarted = false;
+let updateProgressPromise = null;
+let updateStatusMessage = null;
+let installButtonState = {visible: false, key: "install_update", disabled: false};
 
-function setUpdateButton(label, disabled) {
-  const button = document.getElementById("btnCheckUpdates");
+function setUpdateStatus(key, values) {
+  updateStatusMessage = {key: key, values: values || {}};
+  const latestStatus = document.getElementById("updateLatestStatus");
+  if (latestStatus) latestStatus.hidden = true;
+  const status = document.getElementById("updateStatus");
+  if (status) {
+    status.textContent = window.wrelayT(key, values || {});
+    status.hidden = false;
+  }
+}
+
+function setLatestUpdateIndicator() {
+  updateStatusMessage = null;
+  const status = document.getElementById("updateStatus");
+  if (status) {
+    status.textContent = "";
+    status.hidden = true;
+  }
+  const latestStatus = document.getElementById("updateLatestStatus");
+  if (latestStatus) latestStatus.hidden = false;
+}
+
+function setInstallButton(visible, key, disabled) {
+  const button = document.getElementById("btnInstallUpdate");
   if (!button) return;
-  button.textContent = label;
+  installButtonState = {visible: Boolean(visible), key: key || "install_update", disabled: Boolean(disabled)};
+  button.hidden = !installButtonState.visible;
+  button.textContent = window.wrelayT(installButtonState.key);
   button.disabled = Boolean(disabled);
+}
+
+window.addEventListener("wrelay-language-change", function () {
+  if (updateStatusMessage) setUpdateStatus(updateStatusMessage.key, updateStatusMessage.values);
+  if (installButtonState.visible) {
+    const button = document.getElementById("btnInstallUpdate");
+    if (button) button.textContent = window.wrelayT(installButtonState.key);
+  }
+});
+
+function updateFailureStatus(code, version) {
+  if (code === "no_downloadable_package") return setUpdateStatus("update_no_package", {version: version || ""});
+  if (code === "installer_verification_failed") return setUpdateStatus("update_verification_failed");
+  if (code === "installer_launch_failed") return setUpdateStatus("update_launch_failed");
+  if (code === "download_not_ready") return setUpdateStatus("update_not_ready");
+  if (code === "release_lookup_failed" || code === "unknown_version") return setUpdateStatus("update_lookup_retry");
+  setUpdateStatus("update_retry_later");
 }
 
 async function checkForUpdates() {
   const status = document.getElementById("updateStatus");
-  if (!status) return;
-  setUpdateButton("检查中…", true);
-  status.textContent = "正在连接 GitHub 官方发布页。";
+  if (!status || !IS_DESKTOP_HOST || updateCheckRunning || updateActionRunning || updateInstallerStarted) return;
+  updateCheckRunning = true;
+  setUpdateStatus("update_checking");
   try {
     const result = await jget("/api/app/update-check");
-    if (!result || !result.ok) throw new Error((result && result.msg) || "暂时无法检查更新");
-    const current = String(result.current_version || "未知");
+    if (!result || !result.ok) {
+      updateFailureStatus("release_lookup_failed");
+      return;
+    }
     const latest = String(result.latest_version || "未知");
     if (result.update_available) {
-      const fallback = UPDATE_RELEASES_URL;
-      const url = String(result.release_url || "");
-      pendingUpdate = {
-        latest: latest,
-        release_url: /^https:\/\/github\.com\/EraserOVO\/WRelay\/releases\//i.test(url) ? url : fallback,
-      };
-      status.textContent = "发现新版本 v" + latest + "（当前 v" + current + "），可立即更新。";
-      setUpdateButton("立即更新", false);
+      if (!result.downloadable) {
+        pendingUpdate = null;
+        setInstallButton(false);
+        setUpdateStatus("update_no_package", {version: latest});
+      } else {
+        pendingUpdate = {latest: latest};
+        await startAutomaticUpdateDownload(latest);
+      }
     } else {
       pendingUpdate = null;
-      status.textContent = "当前已是最新版本 v" + current + "。";
-      setUpdateButton("检查更新", false);
+      setInstallButton(false);
+      setLatestUpdateIndicator();
     }
   } catch (err) {
-    pendingUpdate = null;
-    status.textContent = (err && err.message) || "请检查网络后重试。";
-    setUpdateButton("检查更新", false);
+    updateFailureStatus("release_lookup_failed");
+  } finally {
+    updateCheckRunning = false;
   }
-}
-
-function describeInstallStage(state) {
-  const stage = String((state && state.stage) || "");
-  const percent = Number(state && state.percent);
-  const hasPercent = Number.isFinite(percent) && percent > 0;
-  const labels = {
-    preparing: "准备下载…",
-    downloading: "正在下载安装包…",
-    verifying: "正在校验安装包…",
-    launching: "正在启动安装程序…",
-    done: "安装程序已启动",
-  };
-  let text = labels[stage] || "正在更新…";
-  if (hasPercent && (stage === "downloading" || stage === "verifying")) {
-    text += " " + Math.min(100, Math.round(percent)) + "%";
-  }
-  return text;
 }
 
 async function pollUpdateProgress() {
-  const status = document.getElementById("updateStatus");
-  while (updateInstalling) {
-    let state = null;
-    try {
-      state = await jget("/api/app/update-progress");
-    } catch (err) {
-      state = null;
-    }
-    if (state && state.ok) {
-      const text = describeInstallStage(state);
-      if (status) status.textContent = text;
-      const percent = Number(state.percent);
-      setUpdateButton(
-        Number.isFinite(percent) && percent > 0
-          ? "更新中 " + Math.min(100, Math.round(percent)) + "%"
-          : "更新中…",
-        true
-      );
-      if (state.stage === "done" || state.stage === "failed") {
-        updateInstalling = false;
-        if (state.stage === "done") {
-          if (status) status.textContent = "安装程序已启动，请按向导完成更新。";
-          setUpdateButton("更新中…", true);
-        } else {
-          if (status) status.textContent = state.error || "更新失败，请稍后重试。";
-          setUpdateButton("立即更新", false);
+  if (updateProgressPromise) return updateProgressPromise;
+  updateProgressPromise = (async function () {
+    while (true) {
+      let state = null;
+      try { state = await jget("/api/app/update-progress"); } catch (err) {}
+      if (state && state.ok) {
+        const stage = String(state.stage || "");
+        const version = String(state.version || (pendingUpdate && pendingUpdate.latest) || "");
+        const percent = Number(state.percent);
+        if (stage === "done") {
+          updateInstallerStarted = true;
+          setInstallButton(false);
+          setUpdateStatus("update_installer_started");
+          return;
         }
-        return;
+        if (stage === "failed") {
+          if (state.downloaded) {
+            pendingUpdate = {latest: version};
+            setInstallButton(true, "install_update", false);
+          } else {
+            setInstallButton(false);
+          }
+          updateFailureStatus(state.error, version);
+          return;
+        }
+        if (state.downloaded) {
+          pendingUpdate = {latest: version};
+          setInstallButton(true, "install_update", false);
+          setUpdateStatus("update_ready", {version: version});
+          return;
+        }
+        if (stage === "downloading") {
+          setInstallButton(false);
+          setUpdateStatus("update_downloading", {
+            version: version,
+            percent: Number.isFinite(percent) ? Math.min(100, Math.round(percent)) : 0,
+          });
+        } else if (stage === "verifying") {
+          setInstallButton(false);
+          setUpdateStatus("update_verifying");
+        } else if (stage === "launching") {
+          setInstallButton(false, "install_update", true);
+          setUpdateStatus("update_installing");
+        } else if (!state.running) {
+          return;
+        }
       }
+      await new Promise(function (resolve) { setTimeout(resolve, 800); });
     }
-    await new Promise(function (resolve) { setTimeout(resolve, 800); });
+  })().finally(function () { updateProgressPromise = null; });
+  return updateProgressPromise;
+}
+
+async function startAutomaticUpdateDownload(version) {
+  if (updateActionRunning) return;
+  updateActionRunning = true;
+  setUpdateStatus("update_found", {version: version});
+  try {
+    const result = await jpost("/api/app/update-download");
+    if (!result || !result.ok) {
+      updateFailureStatus(result && result.code, version);
+      return;
+    }
+    if (result.update_available === false) {
+      pendingUpdate = null;
+      setInstallButton(false);
+      setLatestUpdateIndicator();
+      return;
+    }
+    pendingUpdate = {latest: String(result.version || version)};
+    if (result.downloaded) {
+      await pollUpdateProgress();
+      return;
+    }
+    await pollUpdateProgress();
+  } catch (err) {
+    updateFailureStatus("download_failed", version);
+  } finally {
+    updateActionRunning = false;
   }
 }
 
 async function startUpdate() {
-  const status = document.getElementById("updateStatus");
-  if (!pendingUpdate || updateInstalling) return;
-  updateInstalling = true;
-  setUpdateButton("准备中…", true);
-  if (status) status.textContent = "正在准备下载安装包…";
+  if (!pendingUpdate || updateActionRunning) return;
+  updateActionRunning = true;
+  setInstallButton(true, "install_update", true);
+  setUpdateStatus("update_installing");
   try {
     const result = await jpost("/api/app/update-install");
-    if (!result || !result.ok) throw new Error((result && result.msg) || "无法开始更新");
+    if (!result || !result.ok) {
+      updateFailureStatus(result && result.code, pendingUpdate.latest);
+      setInstallButton(true, "install_update", false);
+      return;
+    }
+    await pollUpdateProgress();
   } catch (err) {
-    updateInstalling = false;
-    if (status) status.textContent = (err && err.message) || "无法开始更新，请稍后重试。";
-    setUpdateButton("立即更新", false);
-    return;
+    updateFailureStatus("installer_launch_failed", pendingUpdate.latest);
+    setInstallButton(true, "install_update", false);
+  } finally {
+    updateActionRunning = false;
   }
-  await pollUpdateProgress();
 }
 
 async function runUpdateAction() {
-  if (updateInstalling) return;
-  if (pendingUpdate) {
-    await startUpdate();
-  } else {
-    await checkForUpdates();
-  }
+  await startUpdate();
 }
 
-// 页面刷新后若安装仍在进行，接续显示进度而不是回到「检查更新」
 async function resumeUpdateProgressIfRunning() {
-  let state = null;
   try {
-    state = await jget("/api/app/update-progress");
-  } catch (err) {
-    return;
-  }
-  if (!state || !state.ok || !state.running) return;
-  updateInstalling = true;
-  if (!pendingUpdate) {
-    pendingUpdate = { latest: "", release_url: "" };
-  }
-  await pollUpdateProgress();
+    const state = await jget("/api/app/update-progress");
+    if (!state || !state.ok) return;
+    if (state.version) pendingUpdate = {latest: String(state.version)};
+    if (state.running || state.downloaded || state.stage === "done" || state.stage === "failed") {
+      await pollUpdateProgress();
+    }
+  } catch (err) {}
 }
 
 let panelToken = "";
@@ -840,7 +897,7 @@ async function ensurePanelToken() {
     headers: {"Accept": "application/json"},
   });
   const data = await r.json();
-  if (!r.ok || !data.token) throw new Error(data.msg || "面板认证失败");
+  if (!r.ok || !data.token) throw new Error(data.msg || window.wrelayT("面板认证失败"));
   panelToken = data.token;
   return panelToken;
 }
@@ -883,7 +940,7 @@ async function runBotAction(url, title, fallback) {
     const r = await postBotLifecycle(url);
     if (!r.ok) showAlert(title, r.msg || fallback);
   } catch (e) {
-    showAlert(title, "桌面管理功能不可用，请重新打开 WRelay");
+    showAlert(title, window.wrelayT("桌面管理功能不可用，请重新打开 WRelay"));
   }
 }
 
@@ -1044,7 +1101,7 @@ document.addEventListener("keydown", function (event) {
     maintenancePreviewKeys = "";
     maintenancePreview = true;
     const banner = document.getElementById("maintenanceBanner");
-    document.getElementById("maintenanceBannerText").textContent = "测试提醒：拖动标题栏，检查位置和窗口边缘。";
+    document.getElementById("maintenanceBannerText").textContent = window.wrelayT("测试提醒：拖动标题栏，检查位置和窗口边缘。");
     banner.style.display = "";
     restoreMaintenanceBannerPosition();
   }
@@ -1066,7 +1123,7 @@ document.getElementById("btnMaintenanceDismiss").addEventListener("click", funct
   document.getElementById("maintenanceBanner").style.display = "none";
 });
 document.getElementById("backupRestoreFile").addEventListener("change", function () {
-  document.getElementById("backupSelectedFile").textContent = this.files[0] ? "已选择：" + this.files[0].name : "尚未选择 ZIP 文件";
+  document.getElementById("backupSelectedFile").textContent = this.files[0] ? window.wrelayT("已选择：") + this.files[0].name : window.wrelayT("尚未选择 ZIP 文件");
 });
 async function refreshMaintenance() {
   try {
@@ -1075,14 +1132,14 @@ async function refreshMaintenance() {
     maintenanceEnabled = st.enabled;
     const alerts = Array.isArray(st.alerts) ? st.alerts : [];
     const last = st.last_backup_ts ? new Date(st.last_backup_ts * 1000).toLocaleString() : "尚未成功备份";
-    document.getElementById("maintenanceStatus").textContent = alerts.length ? "有 " + alerts.length + " 项维护提醒，请查看" : (st.enabled ? "自动备份已开启 · 最近备份 " + last : "自动备份已关闭");
+    document.getElementById("maintenanceStatus").textContent = alerts.length ? window.wrelayT("有 ") + alerts.length + window.wrelayT(" 项维护提醒，请查看") : (st.enabled ? window.wrelayT("自动备份已开启 · 最近备份 ") + last : window.wrelayT("自动备份已关闭"));
     const toggle = document.getElementById("btnAutoBackupToggle");
-    toggle.querySelector(".pill-switch-label").textContent = st.enabled ? "已开启" : "已关闭";
+    toggle.querySelector(".pill-switch-label").textContent = st.enabled ? window.wrelayT("已开启") : window.wrelayT("已关闭");
     toggle.dataset.on = st.enabled ? "1" : "0";
     toggle.setAttribute("aria-pressed", String(st.enabled));
     toggle.setAttribute("aria-checked", String(st.enabled));
     const detail = document.getElementById("maintenanceDetail");
-    detail.textContent = alerts.length ? alerts.map(function (a) { return a.message; }).join("\n") : "维护检查正常。最近备份：" + last;
+    detail.textContent = alerts.length ? alerts.map(function (a) { return a.message; }).join("\n") : window.wrelayT("维护检查正常。最近备份：") + last;
     detail.classList.toggle("has-alert", alerts.length > 0);
     const banner = document.getElementById("maintenanceBanner");
     if (!alerts.length) maintenanceDismissedUntil = 0;
@@ -1122,19 +1179,19 @@ async function runMaintenanceAction(button) {
       result = await jpost("/api/maintenance/backup");
     } else {
       const name = document.getElementById("autoBackupSelect").value;
-      if (!name) throw new Error("请选择有效的自动备份");
-      if (!confirm("恢复会将配置和运行状态退回所选时间，可能造成重复投递或漏发。程序会先校验备份、停止机器人，并保存恢复前副本。恢复成功后会恢复原来的运行状态。确定继续吗？")) return;
+      if (!name) throw new Error(window.wrelayT("请选择有效的自动备份"));
+      if (!confirm(window.wrelayT("恢复会将配置和运行状态退回所选时间，可能造成重复投递或漏发。程序会先校验备份、停止机器人，并保存恢复前副本。恢复成功后会恢复原来的运行状态。确定继续吗？"))) return;
       result = await jpost("/api/maintenance/restore", {name: name, confirmed: true});
     }
-    if (!result.ok) throw new Error(result.msg || "维护操作失败");
+    if (!result.ok) throw new Error(result.msg || window.wrelayT("维护操作失败"));
     if (button.id === "btnAutoBackupRestore") {
       await refreshSettings();
-      showAlert("恢复备份", result.msg || "恢复完成");
+      showAlert(window.wrelayT("恢复备份"), result.msg || window.wrelayT("恢复完成"));
     }
     await refreshMaintenance();
     await refreshAutomaticBackups();
   } catch (error) {
-    showAlert("维护与备份", error.message || "操作失败，原有备份已保留");
+    showAlert(window.wrelayT("维护与备份"), error.message || window.wrelayT("操作失败，原有备份已保留"));
   } finally { button.disabled = false; }
 }
 
@@ -1150,7 +1207,7 @@ async function exportBackup() {
   if (!r.ok) {
     let data = {};
     try { data = await r.json(); } catch (e) {}
-    throw new Error(data.msg || "导出失败");
+    throw new Error(data.msg || window.wrelayT("导出失败"));
   }
   const url = URL.createObjectURL(await r.blob());
   const a = document.createElement("a");
@@ -1159,18 +1216,18 @@ async function exportBackup() {
 }
 async function restoreBackup() {
   const file = document.getElementById("backupRestoreFile").files[0];
-  if (!file) { showAlert("恢复配置", "请先选择 ZIP 备份文件"); return; }
+  if (!file) { showAlert(window.wrelayT("恢复配置"), window.wrelayT("请先选择 ZIP 备份文件")); return; }
   const runtime = document.getElementById("backupIncludeRuntime").checked;
-  if (runtime && !confirm("请先停止机器人，再恢复游标或重试队列；运行中的重试队列会覆盖恢复文件。恢复运行状态仍可能造成重复投递、漏发或改变待补发状态。确定继续吗？")) return;
+  if (runtime && !confirm(window.wrelayT("请先停止机器人，再恢复游标或重试队列；运行中的重试队列会覆盖恢复文件。恢复运行状态仍可能造成重复投递、漏发或改变待补发状态。确定继续吗？"))) return;
   await ensurePanelToken();
   const r = await fetch("/api/backup/restore?include_runtime_state=" + (runtime ? "true" : "false") + "&confirm_runtime_state=" + (runtime ? "true" : "false"), {
     method: "POST", headers: {"Content-Type": "application/zip", "X-WRelay-Token": panelToken}, body: file,
   });
   const data = await r.json();
-  if (!r.ok || !data.ok) throw new Error(data.msg || "恢复失败");
+  if (!r.ok || !data.ok) throw new Error(data.msg || window.wrelayT("恢复失败"));
   closeBackupRestore();
   await refreshSettings();
-  showAlert("恢复配置", data.msg || "恢复完成");
+  showAlert(window.wrelayT("恢复配置"), data.msg || window.wrelayT("恢复完成"));
 }
 
 // 运行日志自动跟随：仅当用户已在日志底部时新日志才滚到底部，向上翻阅时暂停，滚回底部自动恢复
@@ -1184,9 +1241,11 @@ function renderLogAutoScrollToggle() {
   button.setAttribute("aria-checked", logAutoScroll ? "true" : "false");
   // 只改标签文字，保留胶囊轨道（轨道由 ui-components 的装饰逻辑维持）。
   const label = button.querySelector(".pill-switch-label");
-  if (label) label.textContent = "自动滚动：" + (logAutoScroll ? "开" : "关");
-  else button.textContent = "自动滚动：" + (logAutoScroll ? "开" : "关");
-  button.title = logAutoScroll ? "仅在日志底部时跟随最新内容" : "已暂停自动滚动";
+  if (label) label.textContent = window.wrelayT("自动滚动：") + (logAutoScroll ? window.wrelayT("开") : window.wrelayT("关"));
+  else button.textContent = window.wrelayT("自动滚动：") + (logAutoScroll ? window.wrelayT("开") : window.wrelayT("关"));
+  const labelText = window.wrelayT("自动滚动：") + (logAutoScroll ? window.wrelayT("开") : window.wrelayT("关"));
+  button.title = labelText;
+  button.setAttribute("aria-label", labelText);
 }
 renderLogAutoScrollToggle();
 document.getElementById("log").addEventListener("scroll", function () {
@@ -1252,11 +1311,13 @@ function renderStatus(st) {
     document.getElementById("btnStop").disabled = true;
     document.getElementById("btnRestart").disabled = true;
   }
-  b.textContent = st.running ? "运行中" : "已停止";
-  b.title = statusDetail;
+  b.textContent = st.running ? window.wrelayT("运行中") : window.wrelayT("已停止");
+  const statusHint = statusDetail === "已停止" || statusDetail === "运行中"
+    ? "" : statusDetail.replace(/^运行中（(.+)）$/, "$1");
+  b.title = statusHint ? window.wrelayT(statusHint) : "";
   const pid = document.getElementById("pidinfo");
   pid.textContent = st.pid ? String(st.pid) : "—";
-  pid.title = st.pid ? "PID: " + st.pid : "机器人进程尚未启动";
+  pid.title = st.pid ? "" : window.wrelayT("机器人进程尚未启动");
   // The compact RSS/QQ pages separate process state from the Bot selector's
   // connection state. Keep all backend-derived decisions and controls unchanged.
   if (document.body.classList.contains("desktop-host") && ["discord", "x", "bilibili", "youtube", "qq"].includes(activePage)) {
@@ -1282,47 +1343,47 @@ function renderStatus(st) {
     const value = document.getElementById(id);
     if (!value) return;
     value.textContent = statValues[id].toLocaleString("zh-CN");
-    value.title = statValues[id].toLocaleString("zh-CN") + " 条";
+    value.title = "";
   });
   const failedStat = document.getElementById("statsFailed");
   if (failedStat && Number(retry.pending_entries) > 0) {
-    failedStat.title += " · 当前账号待重试 " + Number(retry.pending_entries) + " 条";
+    failedStat.title = "";
   }
   const lvlEl = document.getElementById("logLevel");
   if (lvlEl && st.level) lvlEl.value = st.level;
   const hint = document.getElementById("managedHint");
   hint.textContent = st.running && !st.managed
-    ? "机器人由其他方式启动，面板无法完全控制；请先手动停止后再接管。"
+    ? window.wrelayT("机器人由其他方式启动，面板无法完全控制；请先手动停止后再接管。")
     : "";
   const el = document.getElementById("log");
   const stick = logAutoScroll && logFollow;
-  el.textContent = st.log || "（暂无日志）";
+  el.textContent = st.log || window.wrelayT("（暂无日志）");
   if (stick) el.scrollTop = el.scrollHeight;
   renderTranslationRuntimeStatus(st);
   renderAutostart(document.getElementById("btnSettingsAutostart"), st.autostart);
   const overviewDiscord = document.getElementById("overviewDiscord");
   if (!st.running) {
-    setOverviewRouteStatus(overviewDiscord, "机器人未运行", "", "neutral");
+    setOverviewRouteStatus(overviewDiscord, window.wrelayT("机器人未运行"), "", "neutral");
   } else if (!h) {
-    setOverviewRouteStatus(overviewDiscord, "连接状态待恢复", "", "warn");
+    setOverviewRouteStatus(overviewDiscord, window.wrelayT("连接状态待恢复"), "", "warn");
   } else if (h.discord && selectedBotConnected) {
-    setOverviewRouteStatus(overviewDiscord, "已连接", "Discord → 当前 QQ Bot", "on");
+    setOverviewRouteStatus(overviewDiscord, window.wrelayT("已连接"), window.wrelayT("Discord → 当前 QQ Bot"), "on");
   } else if (h.discord) {
-    setOverviewRouteStatus(overviewDiscord, "未连接", "当前 QQ Bot", "warn");
+    setOverviewRouteStatus(overviewDiscord, window.wrelayT("未连接"), window.wrelayT("当前 QQ Bot"), "warn");
   } else if (selectedBotConnected) {
-    setOverviewRouteStatus(overviewDiscord, "未连接", "Discord", "warn");
+    setOverviewRouteStatus(overviewDiscord, window.wrelayT("未连接"), "Discord", "warn");
   } else {
-    setOverviewRouteStatus(overviewDiscord, "未连接", "Discord · 当前 QQ Bot", "warn");
+    setOverviewRouteStatus(overviewDiscord, window.wrelayT("未连接"), window.wrelayT("Discord · 当前 QQ Bot"), "warn");
   }
   const overviewQQ = document.getElementById("overviewQQ");
   if (!st.running) {
-    setOverviewRouteStatus(overviewQQ, "机器人未运行", "", "neutral");
+    setOverviewRouteStatus(overviewQQ, window.wrelayT("机器人未运行"), "", "neutral");
   } else if (!h) {
-    setOverviewRouteStatus(overviewQQ, "连接状态待恢复", "", "warn");
+    setOverviewRouteStatus(overviewQQ, window.wrelayT("连接状态待恢复"), "", "warn");
   } else if (selectedBotConnected) {
-    setOverviewRouteStatus(overviewQQ, "已连接", "授权手动转发", "on");
+    setOverviewRouteStatus(overviewQQ, window.wrelayT("已连接"), window.wrelayT("授权手动转发"), "on");
   } else {
-    setOverviewRouteStatus(overviewQQ, "未连接", selectedBot ? "当前 QQ Bot" : "QQ Bot", "warn");
+    setOverviewRouteStatus(overviewQQ, window.wrelayT("未连接"), selectedBot ? window.wrelayT("当前 QQ Bot") : "QQ Bot", "warn");
   }
   renderPageCredentialShortcut();
   renderChainStatusShortcut();
@@ -1343,7 +1404,7 @@ function setOverviewRouteStatus(target, label, detail, state) {
     target.appendChild(meta);
   }
   target.dataset.state = state || "";
-  target.title = detail ? (String(label || "") + " · " + detail) : String(label || "");
+  target.removeAttribute("title");
 }
 
 let latestTranslationRuntime = {};
@@ -1363,7 +1424,7 @@ function renderAutostart(btn, on) {
   if (!btn) return;
   btn.dataset.on = on ? "1" : "0";
   btn.innerHTML = '<span class="settings-switch-track" aria-hidden="true"></span>';
-  btn.dataset.tooltip = "开机自启：" + (on ? "已开启" : "已关闭");
+  btn.dataset.tooltip = window.wrelayT("开机自启：") + (on ? window.wrelayT("已开启") : window.wrelayT("已关闭"));
   btn.removeAttribute("title");
   btn.setAttribute("aria-label", btn.dataset.tooltip);
   btn.setAttribute("aria-pressed", on ? "true" : "false");
@@ -1377,7 +1438,9 @@ function renderFailureNotificationToggle(on) {
     btn.innerHTML = '<span class="settings-switch-track" aria-hidden="true"></span>';
     btn.setAttribute("role", "switch");
     btn.setAttribute("aria-checked", String(!!on));
-    btn.setAttribute("aria-label", "失败通知：" + (on ? "已开启" : "已关闭"));
+    const label = window.wrelayT("失败通知：") + (on ? window.wrelayT("已开启") : window.wrelayT("已关闭"));
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
   }
   renderFailureNotificationShortcut();
 }
@@ -1415,7 +1478,7 @@ async function saveImageCardOption(input) {
   try {
     await saveAndReloadWithImageCard(changes);
   } catch (error) {
-    showAlert("保存失败", "无法连接管理服务，请稍后重试。");
+    showAlert(window.wrelayT("保存失败"), window.wrelayT("无法连接管理服务，请稍后重试。"));
   } finally {
     inputs.forEach(control => { control.disabled = false; });
     renderImageCardSettings();
@@ -1435,10 +1498,10 @@ function renderFailureNotificationShortcut() {
   btn.dataset.on = on ? "1" : "0";
   btn.dataset.state = on ? "on" : "neutral";
   btn.innerHTML = SVG_FAILURE_NOTIFICATION;
-  btn.title = "失败通知：" + (on ? "已开启" : "已关闭") + " · 投递失败、RSS 连续失败或队列异常时提醒授权 QQ 用户 · 点击切换";
+  btn.title = window.wrelayT("失败通知：") + (on ? window.wrelayT("已开启") : window.wrelayT("已关闭"));
   btn.setAttribute("role", "switch");
   btn.setAttribute("aria-checked", String(on));
-  btn.setAttribute("aria-label", "接收失败通知：" + (on ? "已开启" : "已关闭"));
+  btn.setAttribute("aria-label", btn.title);
 }
 
 function renderStatusSheenToggle(on) {
@@ -1448,7 +1511,9 @@ function renderStatusSheenToggle(on) {
   if (row) row.classList.toggle("status-sheen-row-active", !!on);
   btn.dataset.on = on ? "1" : "0";
   btn.setAttribute("aria-checked", String(!!on));
-  btn.setAttribute("aria-label", "界面动画：" + (on ? "已开启" : "已关闭"));
+  const label = window.wrelayT("界面动画：") + (on ? window.wrelayT("已开启") : window.wrelayT("已关闭"));
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
 }
 
 // 定时消息的目标模式：指定群 / QQ→QQ 转发组 / 全部已启用群。
@@ -1588,9 +1653,9 @@ function renderScheduledMessageWorkspace() {
     const groupTabs = scheduledMessageGroupsDraft.map(function (item) {
       const active = group && String(item.id) === String(group.id);
       const enabled = item.enabled !== false;
-      return '<button type="button" class="fgtab' + (active ? ' active' : '') + (enabled ? '' : ' paused') + '" data-scheduled-group="' + escapeHtml(item.id) + '" title="' + escapeHtml(item.name + (enabled ? '' : '（已暂停）')) + '"><span class="fgtab-name">' + escapeHtml(item.name) + '</span>' + (enabled ? '' : '<span class="fgtab-state">暂停</span>') + '</button>';
+      return '<button type="button" class="fgtab' + (active ? ' active' : '') + (enabled ? '' : ' paused') + '" data-scheduled-group="' + escapeHtml(item.id) + '" title="' + escapeHtml(item.name + (enabled ? '' : '（已暂停）')) + '"><span class="fgtab-name">' + escapeHtml(item.name) + '</span>' + (enabled ? '' : window.wrelayMarkup('<span class="fgtab-state">暂停</span>')) + '</button>';
     }).join("");
-    const addGroupTab = '<button type="button" class="fgtab-add" id="btnAddScheduledGroupTab" title="添加消息组" aria-label="添加消息组">' + mcIcon("add", 16) + '</button>';
+    const addGroupTab = window.wrelayMarkup('<button type="button" class="fgtab-add" id="btnAddScheduledGroupTab" title="添加消息组" aria-label="添加消息组">') + mcIcon("add", 16) + '</button>';
     const actionRail = group
       ? '<div class="fgtab-actions">' +
         '<button type="button" class="fg-toggle rowicon' + (group.enabled === false ? ' paused' : '') + '" data-scheduled-group-toggle title="' + (group.enabled === false ? '恢复该消息组' : '暂停该消息组') + '" aria-label="' + (group.enabled === false ? '恢复该消息组' : '暂停该消息组') + '">' + (group.enabled === false ? SVG_PLAY : SVG_PAUSE) + '</button>' +
@@ -1601,7 +1666,7 @@ function renderScheduledMessageWorkspace() {
   }
   const messageCount = scheduledMessageGroupsDraft.reduce(function (sum, item) { return sum + (item.messages || []).length; }, 0);
   const summary = document.getElementById("scheduledMessageSummary");
-  if (summary) summary.textContent = "共 " + scheduledMessageGroupsDraft.length + " 个消息组，" + messageCount + " 条消息";
+  if (summary) summary.textContent = window.wrelayT("共 ") + scheduledMessageGroupsDraft.length + window.wrelayT(" 个消息组，") + messageCount + window.wrelayT(" 条消息");
   const allEnabled = document.getElementById("scheduledMessageAllEnabled");
   const currentMessages = group ? (group.messages || []) : [];
   if (allEnabled) {
@@ -1611,8 +1676,8 @@ function renderScheduledMessageWorkspace() {
     allEnabled.indeterminate = count > 0 && count < currentMessages.length;
   }
   if (!group) {
-    list.innerHTML = '<tr class="fgempty-row"><td colspan="5" class="fgempty-msg">暂无消息组，点击上方“＋”创建。</td></tr>';
-    targets.innerHTML = '<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">选择一个消息组管理接收群。</td></tr>';
+    list.innerHTML = window.wrelayMarkup('<tr class="fgempty-row"><td colspan="5" class="fgempty-msg">暂无消息组，点击上方“＋”创建。</td></tr>');
+    targets.innerHTML = window.wrelayMarkup('<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">选择一个消息组管理接收群。</td></tr>');
     return;
   }
   const messages = group.messages || [];
@@ -1623,10 +1688,13 @@ function renderScheduledMessageWorkspace() {
       ? ({weekly:"每周", monthly:"每月", yearly:"每年"}[message.calendar_type] || "日历计划") + " " + (message.send_time || "09:00")
       : "每隔 " + ([message.interval_days ? message.interval_days + "日" : "", message.interval_hours ? message.interval_hours + "时" : "", message.interval_minutes ? message.interval_minutes + "分" : ""].filter(Boolean).join(" ") || "1分");
     const attachment = scheduledMessageAttachment(message);
-    const summaryText = (message.content || (attachment ? "（纯" + ({image:"图片", video:"视频", audio:"音频"}[attachment.type] || "附件") + "消息）" : "（空消息）")).replace(/\s+/g, " ").trim();
+    const titleText = String(message.title || "").trim();
+    const bodyText = String(message.content || "");
+    const copyValue = titleText || (bodyText.trim() ? bodyText : (attachment ? "（纯" + ({image:"图片", video:"视频", audio:"音频"}[attachment.type] || "附件") + "消息）" : "（空消息）"));
+    const summaryText = copyValue.replace(/\s+/g, " ").trim();
     const attachmentSummary = attachment ? ({image:"附图", video:"附视频", audio:"附音频"}[attachment.type] || "附件") : "";
-    return '<tr data-id="' + escapeHtml(String(message.id)) + '"><td class="drag-handle" title="拖拽排序">' + SVG_GRIP + '</td><td style="text-align:center"><input type="checkbox" class="scheduled-message-enabled" aria-label="启用消息 ' + (index + 1) + '"' + (message.enabled !== false ? ' checked' : '') + '></td><td><div class="scheduled-group-message-copy"><strong data-copy-value-override="' + escapeHtml(message.content || summaryText) + '">' + escapeHtml(summaryText) + '</strong><small>' + attachmentSummary + '</small></div></td><td class="scheduled-message-schedule">' + escapeHtml(schedule) + '</td><td><div class="table-actions"><button type="button" class="sec rowicon scheduled-group-message-edit" title="编辑消息" aria-label="编辑消息">' + SVG_PEN + '</button><button type="button" class="danger rowicon scheduled-group-message-remove" title="删除消息" aria-label="删除消息">' + SVG_TRASH + '</button></div></td></tr>';
-  }).join("") : '<tr class="fgempty-row"><td colspan="5" class="fgempty-msg">这个消息组还没有定时消息。</td></tr>';
+    return '<tr data-id="' + escapeHtml(String(message.id)) + window.wrelayMarkup('"><td class="drag-handle" title="拖拽排序">') + SVG_GRIP + window.wrelayMarkup('</td><td style="text-align:center"><input type="checkbox" class="scheduled-message-enabled" aria-label="启用消息 ') + (index + 1) + '"' + (message.enabled !== false ? ' checked' : '') + '></td><td><div class="scheduled-group-message-copy"><strong data-copy-value-override="' + escapeHtml(copyValue) + '">' + escapeHtml(summaryText) + '</strong><small>' + attachmentSummary + '</small></div></td><td class="scheduled-message-schedule">' + escapeHtml(schedule) + window.wrelayMarkup('</td><td><div class="table-actions"><button type="button" class="sec rowicon scheduled-group-message-edit" title="编辑" aria-label="编辑">') + SVG_PEN + window.wrelayMarkup('</button><button type="button" class="danger rowicon scheduled-group-message-remove" title="删除" aria-label="删除">') + SVG_TRASH + '</button></div></td></tr>';
+  }).join("") : window.wrelayMarkup('<tr class="fgempty-row"><td colspan="5" class="fgempty-msg">这个消息组还没有定时消息。</td></tr>');
 
   const allQQGroups = settings && Array.isArray(settings.qq_group_openids) ? settings.qq_group_openids : [];
   const qqGroups = allQQGroups.filter(groupInActiveQQBotWorkspace);
@@ -1639,21 +1707,27 @@ function renderScheduledMessageWorkspace() {
     const name = item ? (item.name || item.remark || id) : id;
     const targetIndex = item ? allQQGroups.indexOf(item) : -1;
     const removeAction = group.target_mode === "groups"
-      ? '<button type="button" class="danger rowicon scheduled-group-target-remove" data-target-openid="' + escapeHtml(String(id)) + '" title="移出当前消息组" aria-label="移出当前消息组">' + SVG_TRASH + '</button>' : '';
-    const dragHandle = group.target_mode === "groups" ? '<td class="drag-handle" title="拖拽排序">' + SVG_GRIP + '</td>' : '<td></td>';
-    const editAction = item ? '<button type="button" class="sec rowicon" data-kind="groupEdit" data-id="' + escapeHtml(String(id)) + '" title="编辑群资料" aria-label="编辑群资料">' + SVG_PEN + '</button>' : '';
+      ? window.wrelayMarkup('<button type="button" class="danger rowicon scheduled-group-target-remove" data-target-openid="' + escapeHtml(String(id)) + '" title="删除" aria-label="删除">') + SVG_TRASH + window.wrelayMarkup('</button>') : '';
+    const dragHandle = group.target_mode === "groups" ? window.wrelayMarkup('<td class="drag-handle" title="拖拽排序">') + SVG_GRIP + '</td>' : '<td></td>';
+    const editAction = item ? window.wrelayMarkup('<button type="button" class="sec rowicon" data-kind="groupEdit" data-id="' + escapeHtml(String(id)) + '" title="编辑" aria-label="编辑">') + SVG_PEN + window.wrelayMarkup('</button>') : '';
     const enabled = item && scheduledTargetEnabled(group, id);
     const enableCheckbox = '<input type="checkbox" data-kind="scheduledTargetGroup" data-openid="' + escapeHtml(String(id)) + '" aria-label="启用群 ' + escapeHtml(name) + '"' + (targetIndex < 0 ? ' disabled' : '') + (enabled ? ' checked' : '') + '>';
     return '<tr data-id="' + escapeHtml(String(id)) + '">' + dragHandle + '<td style="text-align:center">' + enableCheckbox + '</td><td>' + escapeHtml(name) + '</td><td>' + escapeHtml(item && item.qq_id || '—') + '</td><td>' + renderIdCell(String(id)) + '</td><td><div class="table-actions">' + editAction + removeAction + '</div></td></tr>';
   }).join("");
-  targets.innerHTML = (dynamicLabel ? '<tr class="scheduled-group-target-mode"><td colspan="6">' + escapeHtml(dynamicLabel) + '</td></tr>' : '') + (names || '<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">尚未选择 QQ 群。</td></tr>');
+  targets.innerHTML = (dynamicLabel ? '<tr class="scheduled-group-target-mode"><td colspan="6">' + escapeHtml(dynamicLabel) + '</td></tr>' : '') + (names || window.wrelayMarkup('<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">尚未选择 QQ 群。</td></tr>'));
   syncHeaderAll("scheduledGroupTargetsAllEnabled", selected.map(function (id) { return {enabled: scheduledTargetEnabled(group, id)}; }), "enabled");
 }
 
 async function saveScheduledMessageGroups() {
   const selectedGroupId = activeScheduledMessageGroupId;
+  const owner = currentQQBotId();
   const epoch = workspaceEpoch;
+  const originalSettings = settings;
   const current = settings.scheduled_message || {};
+  if (settings?._profile_bot && settings._profile_bot !== owner) {
+    showAlert(window.wrelayT("保存失败"), window.wrelayT("账号正在切换，请等待配置加载完成"));
+    return false;
+  }
   const groups = scheduledMessageGroupsDraft.map(function (group) {
     return Object.assign({}, group, {messages: (group.messages || []).map(function (message) {
       return Object.assign({}, message, {
@@ -1661,20 +1735,53 @@ async function saveScheduledMessageGroups() {
       });
     })});
   });
-  settings.scheduled_message = Object.assign({}, current, {
+  const payload = Object.assign({}, current, {
     content: "",
     messages: [],
     message_groups: groups,
+    _revision: settings._revision,
   });
-  delete settings.scheduled_message.enabled;
-  const saved = await saveAndReload();
-  if (saved && epoch === workspaceEpoch) {
+  delete payload.enabled;
+  try {
+    await ensurePanelToken();
+    if (owner !== activeQQBotId || epoch !== workspaceEpoch || settings !== originalSettings || (settings?._profile_bot && settings._profile_bot !== owner)) return false;
+    const response = await fetch(withActiveQQBot("/api/settings/scheduled-message"), {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-WRelay-Token": panelToken},
+      body: JSON.stringify(payload),
+    });
+    const result = await response.json();
+    if (owner !== activeQQBotId || epoch !== workspaceEpoch || settings !== originalSettings) return false;
+    if (!result.ok) {
+      if (result.conflict) {
+        const loaded = await jget("/api/settings");
+        if (owner !== activeQQBotId || epoch !== workspaceEpoch || settings !== originalSettings) return false;
+        if (loaded.ok === false) throw new Error(loaded.msg || window.wrelayT("无法读取配置"));
+        loaded.scheduled_message = preserveScheduledMessageAttachments(loaded.scheduled_message, current);
+        settings = loaded;
+        scheduledMessageGroupsDraft = normalizeScheduledMessageGroups(settings.scheduled_message);
+        activeScheduledMessageGroupId = scheduledMessageGroupsDraft.some(function (group) { return String(group.id) === String(selectedGroupId); })
+          ? selectedGroupId : (scheduledMessageGroupsDraft[0] ? scheduledMessageGroupsDraft[0].id : null);
+        renderScheduledMessageWorkspace();
+        showAlert(window.wrelayT("配置已刷新"), window.wrelayT("配置已被其他操作修改，当前页面已刷新，请重新确认本次修改。"));
+      } else {
+        showAlert(window.wrelayT("保存失败"), result.msg || window.wrelayT("配置保存失败"));
+      }
+      return false;
+    }
+    settings.scheduled_message = preserveScheduledMessageAttachments(result.scheduled_message || payload, current);
+    if (result._revision) settings._revision = result._revision;
     scheduledMessageGroupsDraft = normalizeScheduledMessageGroups(settings.scheduled_message);
     activeScheduledMessageGroupId = scheduledMessageGroupsDraft.some(function (group) { return String(group.id) === String(selectedGroupId); })
       ? selectedGroupId : (scheduledMessageGroupsDraft[0] ? scheduledMessageGroupsDraft[0].id : null);
     renderScheduledMessageWorkspace();
+    return true;
+  } catch (error) {
+    if (owner === activeQQBotId && epoch === workspaceEpoch && settings === originalSettings) {
+      showAlert(window.wrelayT("保存失败"), error && error.message ? error.message : window.wrelayT("配置保存失败"));
+    }
+    return false;
   }
-  return saved;
 }
 
 function scheduledLocalDateTimeValue() {
@@ -1730,8 +1837,8 @@ function updateScheduledDatePickerDisplay(picker) {
   const value = picker.querySelector(".scheduled-date-picker-value");
   if (!field || !value) return;
   value.textContent = picker.dataset.pickerKind === "time"
-    ? (field.value || "选择时间")
-    : formatScheduledDateTime(field.value).replace("未设置时间", "选择日期和时间");
+    ? (field.value || window.wrelayT("选择时间"))
+    : formatScheduledDateTime(field.value).replace(window.wrelayT("未设置时间"), window.wrelayT("选择日期和时间"));
 }
 
 function renderScheduledDatePicker(picker, focusSelector) {
@@ -1752,9 +1859,9 @@ function renderScheduledDatePicker(picker, focusSelector) {
   const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
   const calendar = kind === "datetime"
     ? '<div class="scheduled-date-picker-calendar">' +
-      '<div class="scheduled-date-picker-month"><button type="button" class="sec" data-picker-action="previous-month" aria-label="上个月">' + mcIcon("right", 14) + '</button>' +
-      '<strong>' + year + "年" + (month + 1) + '月</strong>' +
-      '<button type="button" class="sec" data-picker-action="next-month" aria-label="下个月">' + mcIcon("right", 14) + '</button></div>' +
+      window.wrelayMarkup('<div class="scheduled-date-picker-month"><button type="button" class="sec" data-picker-action="previous-month" aria-label="上个月">') + mcIcon("right", 14) + '</button>' +
+      '<strong>' + year + "年" + (month + 1) + window.wrelayMarkup('月</strong>') +
+      window.wrelayMarkup('<button type="button" class="sec" data-picker-action="next-month" aria-label="下个月">') + mcIcon("right", 14) + '</button></div>' +
       '<div class="scheduled-date-picker-weekdays">' + weekdays.map(function (day) { return "<span>" + day + "</span>"; }).join("") + '</div>' +
       '<div class="scheduled-date-picker-days">' + Array.from({length: 42}, function (_, index) {
         const date = new Date(firstCell.getFullYear(), firstCell.getMonth(), firstCell.getDate() + index);
@@ -1764,7 +1871,7 @@ function renderScheduledDatePicker(picker, focusSelector) {
         if (dateKey === todayKey) classes.push("is-today");
         if (dateKey === selectedDateKey) classes.push("is-selected");
         return '<button type="button" class="' + classes.join(" ") + '" data-picker-date="' + dateKey + '" aria-label="' + date.getFullYear() + "年" + (date.getMonth() + 1) + "月" + date.getDate() + '日" aria-pressed="' + String(dateKey === selectedDateKey) + '">' + date.getDate() + '</button>';
-      }).join("") + '</div><div class="scheduled-date-picker-calendar-actions"><button type="button" class="sec" data-picker-action="clear-date">清除</button><button type="button" class="sec" data-picker-action="today">今天</button></div></div>'
+      }).join("") + window.wrelayMarkup('</div><div class="scheduled-date-picker-calendar-actions"><button type="button" class="sec" data-picker-action="clear-date">清除</button><button type="button" class="sec" data-picker-action="today">今天</button></div></div>')
     : '';
   const renderTimeColumn = function (part, count, selected) {
     return '<div class="scheduled-date-picker-time-column"><span>' + (part === "hour" ? "时" : "分") + '</span><div class="scheduled-date-picker-time-list" data-time-list="' + part + '">' +
@@ -1774,7 +1881,7 @@ function renderScheduledDatePicker(picker, focusSelector) {
         return '<button type="button" data-picker-part="' + part + '" data-picker-value="' + valueText + '" aria-pressed="' + String(active) + '"' + (active ? ' class="is-selected"' : '') + '>' + valueText + '</button>';
       }).join("") + '</div></div>';
   };
-  popover.innerHTML = (kind === "time" ? '<div class="scheduled-date-picker-time-title">选择发送时间</div>' : '') +
+  popover.innerHTML = (kind === "time" ? window.wrelayMarkup('<div class="scheduled-date-picker-time-title">选择发送时间</div>') : '') +
     '<div class="scheduled-date-picker-popover-content">' + calendar +
     '<div class="scheduled-date-picker-time">' + renderTimeColumn("hour", 24, parts.hour) + renderTimeColumn("minute", 60, parts.minute) + '</div></div>';
   popover.querySelectorAll(".scheduled-date-picker-time-list").forEach(function (list) {
@@ -1918,10 +2025,10 @@ function refreshScheduledDatePickerDisplays(root) {
 function scheduledWeekdayPickerMarkup() {
   const weekdays = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
   return '<div class="scheduled-message-weekday-picker">' +
-    '<button type="button" class="scheduled-message-entry-select scheduled-message-weekday-trigger" aria-haspopup="dialog" aria-expanded="false"><span class="scheduled-message-weekday-value">选择星期</span>' + mcIcon("right", 14) + '</button>' +
-    '<div class="scheduled-message-weekday-popover" role="dialog" aria-label="选择发送星期" hidden>' +
-    '<strong>选择星期</strong><div class="scheduled-message-weekday-options">' + weekdays.map(function (label, day) {
-      return '<label><input type="checkbox" data-field="weekday" value="' + day + '"><span>' + label + '</span></label>';
+    window.wrelayMarkup('<button type="button" class="scheduled-message-entry-select scheduled-message-weekday-trigger" aria-haspopup="dialog" aria-expanded="false"><span class="scheduled-message-weekday-value">选择星期</span>') + mcIcon("right", 14) + '</button>' +
+    window.wrelayMarkup('<div class="scheduled-message-weekday-popover" role="dialog" aria-label="选择发送星期" hidden>') +
+    window.wrelayMarkup('<strong>选择星期</strong><div class="scheduled-message-weekday-options">') + weekdays.map(function (label, day) {
+      return '<label><input type="checkbox" data-field="weekday" value="' + day + '"><span>' + window.wrelayT(label) + '</span></label>';
     }).join("") + '</div></div></div>';
 }
 
@@ -1932,9 +2039,9 @@ function updateScheduledWeekdayPickerDisplay(picker) {
   const names = Array.from(popover.querySelectorAll('[data-field="weekday"]:checked')).map(function (field) {
     return field.nextElementSibling ? field.nextElementSibling.textContent : "";
   }).filter(Boolean);
-  value.textContent = names.length === 7 ? "每天" : names.length > 2 ? names.length + " 天已选" : names.join("、") || "选择星期";
+  value.textContent = names.length === 7 ? window.wrelayT("每天") : names.length > 2 ? names.length + window.wrelayT(" 天已选") : names.join("、") || window.wrelayT("选择星期");
   const trigger = picker.querySelector(".scheduled-message-weekday-trigger");
-  if (trigger) trigger.setAttribute("aria-label", names.length ? "发送星期：" + names.join("、") : "选择发送星期");
+  if (trigger) trigger.setAttribute("aria-label", names.length ? window.wrelayT("发送星期：") + names.join("、") : window.wrelayT("选择发送星期"));
 }
 
 function placeScheduledWeekdayPicker(picker) {
@@ -2112,7 +2219,7 @@ function openScheduledImagePreview(anchor) {
       const response = await fetch(withActiveQQBot("/api/scheduled-message-media/" + encodeURIComponent(attachment.id)), {
         headers: {"X-WRelay-Token": panelToken},
       });
-      if (!response.ok) throw new Error("媒体预览读取失败");
+      if (!response.ok) throw new Error(window.wrelayT("媒体预览读取失败"));
       display(URL.createObjectURL(await response.blob()));
     } catch (_error) {
       if (preview._requestId === requestId) closeScheduledImagePreview();
@@ -2154,6 +2261,7 @@ function newScheduledMessage() {
   return {
     id: "message-" + Date.now() + "-" + scheduledMessageId,
     enabled: true,
+    title: "",
     content: "",
     image_data: "",
     image_name: "",
@@ -2184,6 +2292,7 @@ function normalizeScheduledMessages(config) {
     return value.messages.map(function (raw, index) {
       const message = Object.assign(newScheduledMessage(), raw || {});
       message.id = String(raw?.id || "message-" + (index + 1));
+      message.title = String(message.title || "").replace(/[\r\n]/g, "").slice(0, 200);
       message.content = String(message.content || "");
       message.image_name = typeof message.image_data === "string" && message.image_data && typeof message.image_name === "string" ? message.image_name : "";
       message.target_mode = SCHEDULED_TARGET_MODES.includes(message.target_mode)
@@ -2241,40 +2350,42 @@ function scheduledOptionMarkup(message, index) {
   const dayOptions = Array.from({length: 31}, function (_, index) { return index + 1; });
   return '<div class="scheduled-message-entry" data-index="' + index + '">' +
     '<div class="scheduled-message-entry-body">' +
-    '<label class="scheduled-message-entry-label">消息正文' +
+    window.wrelayMarkup('<label class="scheduled-message-entry-title-label">消息标题') +
+    '<input type="text" class="scheduled-message-entry-title" data-field="title" maxlength="200" autocomplete="off"></label>' +
+    window.wrelayMarkup('<label class="scheduled-message-entry-label">消息正文') +
     '<textarea class="scheduled-message-entry-content" data-field="content" maxlength="20000"></textarea></label>' +
     '<div class="scheduled-message-image-row">' +
     '<input type="file" data-field="media_file_input" accept=".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm,.mp3,.wav,.ogg,.m4a,image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,audio/mpeg,audio/wav,audio/ogg,audio/mp4" hidden>' +
-    '<button type="button" class="sec rowicon scheduled-message-image-pick" title="上传附件" aria-label="上传附件">' + mcIcon("upload", 16) + '</button>' +
-    '<button type="button" class="sec rowicon scheduled-message-image-remove" title="移除附件" aria-label="移除附件" hidden>' + SVG_TRASH + '</button>' +
+    window.wrelayMarkup('<button type="button" class="sec rowicon scheduled-message-image-pick" title="上传附件" aria-label="上传附件">') + mcIcon("upload", 16) + '</button>' +
+    window.wrelayMarkup('<button type="button" class="sec rowicon scheduled-message-image-remove" title="移除附件" aria-label="移除附件" hidden>') + SVG_TRASH + '</button>' +
     '<span class="scheduled-message-image-name" data-message-index="' + index + '" tabindex="0"></span>' +
     '</div>' +
     '<div class="scheduled-message-timing-row">' +
     '<div class="scheduled-message-timing-mode">' +
-    '<label>发送方式<select class="scheduled-message-entry-select" data-field="schedule_type">' +
-    '<option value="interval">按间隔发送</option><option value="calendar">按日历发送</option><option value="once">按时点发送</option></select></label>' +
+    window.wrelayMarkup('<label>发送方式<select class="scheduled-message-entry-select" data-field="schedule_type">') +
+    window.wrelayMarkup('<option value="interval">按间隔发送</option><option value="calendar">按日历发送</option><option value="once">按时点发送</option></select></label>') +
     '</div>' +
     '<div class="scheduled-message-interval-fields">' +
-    '<label>基准日期时间' + scheduledDatePickerMarkup("anchor_at", "datetime", "选择基准日期和时间") + '</label>' +
-    '<div class="scheduled-message-interval-row"><span>每隔</span>' +
-    '<label><input type="number" data-field="interval_days" min="0" max="3650" step="1"> 日</label>' +
-    '<label><input type="number" data-field="interval_hours" min="0" max="23" step="1"> 时</label>' +
-    '<label><input type="number" data-field="interval_minutes" min="0" max="59" step="1"> 分</label></div>' +
+    window.wrelayMarkup('<label>基准日期时间') + scheduledDatePickerMarkup("anchor_at", "datetime", "选择基准日期和时间") + '</label>' +
+    window.wrelayMarkup('<div class="scheduled-message-interval-row"><span>每隔</span>') +
+    window.wrelayMarkup('<label><input type="number" data-field="interval_days" min="0" max="3650" step="1"> 日</label>') +
+    window.wrelayMarkup('<label><input type="number" data-field="interval_hours" min="0" max="23" step="1"> 时</label>') +
+    window.wrelayMarkup('<label><input type="number" data-field="interval_minutes" min="0" max="59" step="1"> 分</label></div>') +
     '</div>' +
     '<div class="scheduled-message-calendar-fields">' +
-    '<label>日历周期<select class="scheduled-message-entry-select" data-field="calendar_type">' +
-    '<option value="weekly">每周</option><option value="monthly">每月</option><option value="yearly">每年</option></select></label>' +
-    '<div class="scheduled-message-calendar-panel scheduled-message-weekday-panel" data-calendar-type="weekly"><label>星期</label>' + scheduledWeekdayPickerMarkup() + '</div>' +
+    window.wrelayMarkup('<label>日历周期<select class="scheduled-message-entry-select" data-field="calendar_type">') +
+    window.wrelayMarkup('<option value="weekly">每周</option><option value="monthly">每月</option><option value="yearly">每年</option></select></label>') +
+    window.wrelayMarkup('<div class="scheduled-message-calendar-panel scheduled-message-weekday-panel" data-calendar-type="weekly"><label>星期</label>') + scheduledWeekdayPickerMarkup() + '</div>' +
     '<div class="scheduled-message-calendar-panel" data-calendar-type="monthly">' +
-    '<label>每月日期<select data-field="day_of_month">' + dayOptions.map(function (day) { return '<option value="' + day + '">' + day + ' 号</option>'; }).join("") + '</select></label></div>' +
+    window.wrelayMarkup('<label>每月日期<select data-field="day_of_month">') + dayOptions.map(function (day) { return '<option value="' + day + '">' + day + window.wrelayMarkup(' 号</option>'); }).join("") + '</select></label></div>' +
     '<div class="scheduled-message-calendar-panel" data-calendar-type="yearly">' +
-    '<label>月份<select data-field="month">' + Array.from({length: 12}, function (_, month) {
-      return '<option value="' + (month + 1) + '">' + (month + 1) + ' 月</option>';
+    window.wrelayMarkup('<label>月份<select data-field="month">') + Array.from({length: 12}, function (_, month) {
+      return '<option value="' + (month + 1) + '">' + (month + 1) + window.wrelayMarkup(' 月</option>');
     }).join("") + '</select></label>' +
-    '<label>日期<select data-field="day">' + dayOptions.map(function (day) { return '<option value="' + day + '">' + day + ' 日</option>'; }).join("") + '</select></label></div>' +
-    '<label>发送时间' + scheduledDatePickerMarkup("send_time", "time", "选择发送时间") + '</label>' +
+    window.wrelayMarkup('<label>日期<select data-field="day">') + dayOptions.map(function (day) { return '<option value="' + day + '">' + day + window.wrelayMarkup(' 日</option>'); }).join("") + '</select></label></div>' +
+    window.wrelayMarkup('<label>发送时间') + scheduledDatePickerMarkup("send_time", "time", "选择发送时间") + '</label>' +
     '</div>' +
-    '<div class="scheduled-message-once-fields"><label>发送日期时间' + scheduledDatePickerMarkup("once_at", "datetime", "选择发送日期和时间") + '</label></div>' +
+    window.wrelayMarkup('<div class="scheduled-message-once-fields"><label>发送日期时间') + scheduledDatePickerMarkup("once_at", "datetime", "选择发送日期和时间") + '</label></div>' +
     '</div>' +
     '</div></div>';
 }
@@ -2347,20 +2458,21 @@ function renderScheduledMessageEditor() {
   closeScheduledImagePreview();
   const messages = scheduledMessageDraft || [];
   container.innerHTML = messages.length ? messages.map(scheduledOptionMarkup).join("")
-    : '<p class="compact-empty-state">暂无定时消息；请返回主面板点「＋ 新增」添加。</p>';
+    : window.wrelayMarkup('<p class="compact-empty-state">暂无定时消息；请返回主面板点「＋ 新增」添加。</p>');
   container.querySelectorAll(".scheduled-message-entry").forEach(function (entry, index) {
     const message = messages[index];
+    entry.querySelector('[data-field="title"]').value = message.title || "";
     entry.querySelector('[data-field="content"]').value = message.content || "";
     const attachment = scheduledMessageAttachment(message);
     const imageName = entry.querySelector(".scheduled-message-image-name");
     if (imageName) {
       const kindLabel = attachment ? ({image:"图片", video:"视频", audio:"音频"}[attachment.type] || "附件") : "附件";
-      imageName.textContent = attachment ? (attachment.name || "已附加" + kindLabel) : "未附加" + kindLabel;
+      imageName.textContent = attachment ? (attachment.name || window.wrelayT("已附加") + kindLabel) : window.wrelayT("未附加") + kindLabel;
       const canPreview = !!attachment && (attachment.type === "image" || attachment.type === "video");
       imageName.classList.toggle("has-image", canPreview);
       imageName.removeAttribute("title");
       imageName.tabIndex = canPreview ? 0 : -1;
-      imageName.setAttribute("aria-label", canPreview ? "悬停或聚焦预览" + kindLabel + "：" + attachment.name : (attachment ? "已附加" + kindLabel + "：" + attachment.name : "未附加附件"));
+      imageName.setAttribute("aria-label", canPreview ? window.wrelayT("悬停或聚焦预览") + kindLabel + "：" + attachment.name : (attachment ? window.wrelayT("已附加") + kindLabel + "：" + attachment.name : window.wrelayT("未附加附件")));
     }
     const imageRemove = entry.querySelector(".scheduled-message-image-remove");
     if (imageRemove) imageRemove.hidden = !attachment;
@@ -2395,6 +2507,7 @@ function readScheduledMessageEditor() {
     const message = {
       id: (scheduledMessageDraft[index] && scheduledMessageDraft[index].id) || ("message-" + (index + 1)),
       enabled: !(scheduledMessageDraft[index] && scheduledMessageDraft[index].enabled === false),
+      title: String(get("title").value || "").replace(/[\r\n]/g, "").slice(0, 200),
       content: get("content").value,
       image_data: (scheduledMessageDraft[index] && scheduledMessageDraft[index].image_data) || "",
       image_name: (scheduledMessageDraft[index] && scheduledMessageDraft[index].image_name) || "",
@@ -2434,26 +2547,26 @@ function openScheduledTargetPicker(index) {
   if (!message) return;
   const mode = message.target_mode || "groups";
   if (mode === "all") {
-    showAlert("发送目标", "「全部群」会发送到当前账号已启用的 QQ 群，无需选择。");
+    showAlert(window.wrelayT("发送目标"), window.wrelayT("「全部群」会发送到当前账号已启用的 QQ 群，无需选择。"));
     return;
   }
   if (mode === "forward_group") {
     const forwardGroups = (settings && Array.isArray(settings.qq_forwarding_groups))
       ? settings.qq_forwarding_groups : [];
     if (!forwardGroups.length) {
-      showAlert("发送目标", "当前没有 QQ→QQ 转发组，请先在「QQ → QQ」页创建转发组");
+      showAlert(window.wrelayT("发送目标"), window.wrelayT("当前没有 QQ→QQ 转发组，请先在「QQ → QQ」页创建转发组"));
       return;
     }
     const selected = new Set((message.forward_groups || []).map(String));
     showConfirmSelect(
-      "消息 " + (index + 1) + "：选择转发组",
+      window.wrelayT("消息 ") + (index + 1) + window.wrelayT("：选择转发组"),
       forwardGroups,
       function (group) {
         const id = String(group.id || "");
         const owned = new Set(((settings && settings.qq_group_openids) || []).filter(groupInActiveQQBotWorkspace).map(function (item) { return String(item.openid); }));
         const members = Array.isArray(group.groups) ? group.groups.filter(function (id) { return owned.has(String(id)); }).length : 0;
-        const state = group.enabled === false ? "（已暂停）" : "";
-        return (group.name || id) + state + " · " + members + " 个群";
+        const state = group.enabled === false ? window.wrelayT("（已暂停）") : "";
+        return (group.name || id) + state + " · " + members + window.wrelayT(" 个群");
       },
       function (picked) {
         message.forward_groups = picked.map(function (group) { return String(group.id); });
@@ -2470,7 +2583,7 @@ function openScheduledTargetPicker(index) {
     ? settings.qq_group_openids.filter(groupInActiveQQBotWorkspace)
     : [];
   if (!groups.length) {
-    showAlert("发送目标", "当前没有已审核的 QQ 群");
+    showAlert(window.wrelayT("发送目标"), window.wrelayT("当前没有已审核的 QQ 群"));
     return;
   }
   const selected = new Set((message.target_groups || []).map(String));
@@ -2515,6 +2628,7 @@ function closeScheduledMessageEditor() {
 }
 
 async function saveScheduledMessageRows(group, updatedMessages) {
+  const epoch = workspaceEpoch;
   const originalMessages = group.messages;
   const originalSettings = settings;
   const originalConfig = settings.scheduled_message;
@@ -2528,6 +2642,7 @@ async function saveScheduledMessageRows(group, updatedMessages) {
     if (!saved) {
       group.messages = originalMessages;
       if (settings === originalSettings) settings.scheduled_message = originalConfig;
+      if (epoch === workspaceEpoch) renderScheduledMessageWorkspace();
     }
     scheduledMessageSavePending = false;
   }
@@ -2536,13 +2651,13 @@ async function saveScheduledMessageRows(group, updatedMessages) {
 async function confirmScheduledMessageEditor() {
   if (scheduledMessageSavePending) return;
   if (scheduledAttachmentUploadPending) {
-    showAlert("定时消息", "请等待附件上传完成后再保存");
+    showAlert(window.wrelayT("定时消息"), window.wrelayT("请等待附件上传完成后再保存"));
     return;
   }
   const target = scheduledMessageEditorTarget;
   const resolved = resolveScheduledMessageTarget(target);
   if (!resolved) {
-    showAlert("保存失败", "这条消息或消息组已变化，请重新打开编辑窗口。");
+    showAlert(window.wrelayT("保存失败"), window.wrelayT("这条消息或消息组已变化，请重新打开编辑窗口。"));
     return;
   }
   const [message] = readScheduledMessageEditor();
@@ -2557,35 +2672,35 @@ async function confirmScheduledMessageEditor() {
     }
   }
   if (!message.content.trim() && !scheduledMessageAttachment(message)) {
-    showAlert("定时消息", "请填写正文或添加附件");
+    showAlert(window.wrelayT("定时消息"), window.wrelayT("请填写正文或添加附件"));
     return;
   }
   if (scheduledAttachmentBytesExcept(resolved) + scheduledMessageAttachmentBytes(message) > 30 * 1024 * 1024) {
-    showAlert("定时消息", "所有定时消息附件合计不能超过 30 MiB");
+    showAlert(window.wrelayT("定时消息"), window.wrelayT("所有定时消息附件合计不能超过 30 MiB"));
     return;
   }
   if (message.schedule_type === "interval" && !message.interval_days && !message.interval_hours && !message.interval_minutes) {
-    showAlert("定时消息", "发送间隔至少需要 1 分钟");
+    showAlert(window.wrelayT("定时消息"), window.wrelayT("发送间隔至少需要 1 分钟"));
     return;
   }
   if (message.schedule_type === "once") {
     const selectedAt = new Date(message.once_at);
     if (!message.once_at || Number.isNaN(selectedAt.getTime())) {
-      showAlert("定时消息", "请选择有效的发送时间");
+      showAlert(window.wrelayT("定时消息"), window.wrelayT("请选择有效的发送时间"));
       return;
     }
     if (!message.completed_at && selectedAt <= new Date()) {
-      showAlert("定时消息", "发送时间必须晚于当前时间");
+      showAlert(window.wrelayT("定时消息"), window.wrelayT("发送时间必须晚于当前时间"));
       return;
     }
   }
   if (message.schedule_type === "calendar" && message.calendar_type === "weekly" && !message.weekdays.length) {
-    showAlert("定时消息", "至少选择一个星期");
+    showAlert(window.wrelayT("定时消息"), window.wrelayT("至少选择一个星期"));
     return;
   }
   if (message.schedule_type === "calendar" && message.calendar_type === "yearly" &&
       message.day > new Date(2000, message.month, 0).getDate()) {
-    showAlert("定时消息", "年度日期不存在，请选择该月的有效日期");
+    showAlert(window.wrelayT("定时消息"), window.wrelayT("年度日期不存在，请选择该月的有效日期"));
     return;
   }
   const updatedMessages = (group.messages || []).slice();
@@ -2621,7 +2736,7 @@ async function uploadScheduledMessageAttachment(file) {
   let result = {};
   try { result = await response.json(); } catch (_error) {}
   if (!response.ok || !result.ok || !result.attachment) {
-    throw new Error(result.msg || "附件上传失败");
+    throw new Error(result.msg || window.wrelayT("附件上传失败"));
   }
   return result;
 }
@@ -2640,7 +2755,7 @@ function startScheduledMessageGroupRename(groupId) {
   input.type = "text";
   input.className = "fg-rename";
   input.value = group.name || "";
-  input.setAttribute("aria-label", "消息组名称");
+  input.setAttribute("aria-label", window.wrelayT("消息组名称"));
   tab.replaceWith(input);
   input.focus();
   input.select();
@@ -2701,7 +2816,7 @@ function initScheduledPickers() {
     if (remove) {
       const target = {groupId: remove.dataset.deleteScheduledGroup, messageId: null, epoch: workspaceEpoch};
       if (!resolveScheduledMessageTarget(target)) return;
-      showConfirmDlg("删除消息组", "删除该消息组及其中的定时消息？保存后生效。", function () {
+      showConfirmDlg(window.wrelayT("删除消息组"), window.wrelayT("删除该消息组及其中的定时消息？保存后生效。"), function () {
         const current = resolveScheduledMessageTarget(target);
         if (!current) return;
         scheduledMessageGroupsDraft.splice(scheduledMessageGroupsDraft.indexOf(current.group), 1);
@@ -2724,7 +2839,7 @@ function initScheduledPickers() {
     if (!group) return;
     const groupId = String(group.id);
     const groups = (settings && Array.isArray(settings.qq_group_openids) ? settings.qq_group_openids : []).filter(groupInActiveQQBotWorkspace);
-    if (!groups.length) { showAlert("QQ 接收群", "当前没有已审核的 QQ 群"); return; }
+    if (!groups.length) { showAlert(window.wrelayT("QQ 接收群"), window.wrelayT("当前没有已审核的 QQ 群")); return; }
     const selected = new Set((group.target_groups || []).map(String));
     showConfirmSelect("选择消息组接收群", groups, function (item) {
       const name = item.name || item.remark || item.openid;
@@ -2734,7 +2849,7 @@ function initScheduledPickers() {
         return String(item.id) === groupId;
       });
       if (!currentGroup) {
-        showAlert("保存失败", "当前消息组已发生变化，请重新选择接收群。");
+        showAlert(window.wrelayT("保存失败"), window.wrelayT("当前消息组已发生变化，请重新选择接收群。"));
         return;
       }
       currentGroup.target_mode = "groups";
@@ -2784,7 +2899,7 @@ function initScheduledPickers() {
     const target = targetForRow(action);
     const resolved = resolveScheduledMessageTarget(target);
     if (!resolved) {
-      showAlert("定时消息", "无法定位这条消息，请刷新后重试。");
+      showAlert(window.wrelayT("定时消息"), window.wrelayT("无法定位这条消息，请刷新后重试。"));
       return;
     }
     if (action.classList.contains("scheduled-group-message-edit")) {
@@ -2793,7 +2908,7 @@ function initScheduledPickers() {
     }
     const message = resolved.group.messages[resolved.index];
     const label = String(message.content || scheduledMessageAttachment(message)?.name || "附件消息").trim().slice(0, 60);
-    showConfirmDlg("删除定时消息", "删除「" + label + "」？保存后生效。", async function () {
+    showConfirmDlg(window.wrelayT("删除定时消息"), window.wrelayT("删除「") + label + window.wrelayT("」？保存后生效。"), async function () {
       if (scheduledMessageSavePending) return;
       const current = resolveScheduledMessageTarget(target);
       if (!current) {
@@ -2937,12 +3052,12 @@ function initScheduledPickers() {
       const extension = String(file.name || "").split(".").pop().toLowerCase();
       const allowedExtensions = ["png", "jpg", "jpeg", "gif", "webp", "mp4", "webm", "mp3", "wav", "ogg", "m4a"];
       if (!allowedExtensions.includes(extension)) {
-        showAlert("定时消息", "支持 PNG、JPEG、GIF、WebP 图片，MP4、WebM 视频，以及 MP3、WAV、OGG、M4A 音频");
+        showAlert(window.wrelayT("定时消息"), window.wrelayT("支持 PNG、JPEG、GIF、WebP 图片，MP4、WebM 视频，以及 MP3、WAV、OGG、M4A 音频"));
         event.target.value = "";
         return;
       }
       if (file.size <= 0 || file.size > 30 * 1024 * 1024) {
-        showAlert("定时消息", "单个媒体文件大小必须大于 0 且不超过 30 MiB");
+        showAlert(window.wrelayT("定时消息"), window.wrelayT("单个媒体文件大小必须大于 0 且不超过 30 MiB"));
         event.target.value = "";
         return;
       }
@@ -2951,13 +3066,13 @@ function initScheduledPickers() {
       const target = scheduledMessageEditorTarget;
       const resolved = resolveScheduledMessageTarget(target);
       if (!resolved) {
-        showAlert("定时消息", "这条消息或消息组已变化，请重新打开编辑窗口。");
+        showAlert(window.wrelayT("定时消息"), window.wrelayT("这条消息或消息组已变化，请重新打开编辑窗口。"));
         event.target.value = "";
         return;
       }
       const usedByOthers = scheduledAttachmentBytesExcept(resolved);
       if (usedByOthers + file.size > 30 * 1024 * 1024) {
-        showAlert("定时消息", "所有定时消息附件合计不能超过 30 MiB");
+        showAlert(window.wrelayT("定时消息"), window.wrelayT("所有定时消息附件合计不能超过 30 MiB"));
         event.target.value = "";
         return;
       }
@@ -2972,7 +3087,7 @@ function initScheduledPickers() {
       } catch (error) {
         if (scheduledMessageEditorTarget === target && resolveScheduledMessageTarget(target)) {
           scheduledMessageDraft = readScheduledMessageEditor();
-          showAlert("定时消息", error && error.message ? error.message : "附件上传失败，请重新选择");
+          showAlert(window.wrelayT("定时消息"), error && error.message ? error.message : window.wrelayT("附件上传失败，请重新选择"));
         }
       } finally {
         scheduledAttachmentUploadPending = false;
@@ -3110,7 +3225,7 @@ function removeFgMember(ctx, id, field) {
   if (!(fg[field] || []).some(value => String(value) === idStr)) return;
   const groupId = fg.id;
   const epoch = workspaceEpoch;
-  showConfirmDlg("移出当前转发组", "将此成员移出「" + fg.name + "」？注册记录及其他组不受影响。", async function () {
+  showConfirmDlg(window.wrelayT("移出当前转发组"), window.wrelayT("将此成员移出「") + fg.name + window.wrelayT("」？注册记录及其他组不受影响。"), async function () {
     if (epoch !== workspaceEpoch) return;
     const current = getFgList(ctx).find(item => item.id === groupId);
     if (!current || !(current[field] || []).some(value => String(value) === idStr)) return;
@@ -3184,8 +3299,8 @@ function openFgAddPicker(ctx, kind) {
   });
   if (!candidates.length) {
     showAlert(
-      "从已注册项新增",
-      "暂无可添加的项目",
+      window.wrelayT("从已注册项新增"),
+      window.wrelayT("暂无可添加的项目"),
       {emptyState: true}
     );
     return;
@@ -3227,7 +3342,7 @@ function openFgAddPicker(ctx, kind) {
 function openUserAddPicker() {
   const candidates = (settings.qq_user_openids || []).filter(function (u) { return u.enabled !== true; });
   if (!candidates.length) {
-    showAlert("从已注册项新增", "暂无可添加的用户", {emptyState: true});
+    showAlert(window.wrelayT("从已注册项新增"), window.wrelayT("暂无可添加的用户"), {emptyState: true});
     return;
   }
   showConfirmSelect(
@@ -3281,8 +3396,8 @@ function deleteRegisteredItem(kind, item, reopenPicker) {
   const label = ((name || "") + " " + id).trim();
   const kindName = isGroup ? "群" : isChan ? "频道" : isSource || isBilibiliSource || isYoutubeSource ? "来源" : "用户";
   hideConfirm();
-  showConfirmDlg("删除注册记录",
-    "确定删除「" + label + "」的注册记录？\n删除后将从已注册列表移除，并从所属转发组中移出；如需使用请重新注册。",
+  showConfirmDlg(window.wrelayT("删除注册记录"),
+    window.wrelayT("确定删除「") + label + window.wrelayT("」的注册记录？\n删除后将从已注册列表移除，并从所属转发组中移出；如需使用请重新注册。"),
     async function () {
       if (isGroup) {
         const idx = settings.qq_group_openids.findIndex(function (o) { return String(o.openid) === id; });
@@ -3323,14 +3438,14 @@ async function scanReadableChannels(btn) {
   } finally {
     if (btn) btn.disabled = false;
   }
-  if (!r.ok) { showAlert("扫描失败", r.msg || "扫描失败"); return; }
+  if (!r.ok) { showAlert(window.wrelayT("扫描失败"), r.msg || window.wrelayT("扫描失败")); return; }
   const list = (r.audit && r.audit.readable) || [];
   const known = {};
   settings.discord_channels.forEach(function (c) { known[String(c.id)] = true; });
   const pending = list.filter(function (ch) { return !known[String(ch.id)]; });
-  if (!pending.length) { showAlert("注册结果", "暂无可注册的新频道", {emptyState: true}); return; }
+  if (!pending.length) { showAlert(window.wrelayT("注册结果"), window.wrelayT("暂无可注册的新频道"), {emptyState: true}); return; }
   showConfirmSelect("全部可读频道", pending, function (ch) { return ch.name + " (" + ch.id + ")"; }, async function (selected) {
-    if (!selected.length) { showAlert("注册结果", "未选择任何频道"); return; }
+    if (!selected.length) { showAlert(window.wrelayT("注册结果"), window.wrelayT("未选择任何频道")); return; }
     let added = 0;
     selected.forEach(function (ch) {
       const id = String(ch.id);
@@ -3347,7 +3462,7 @@ async function scanReadableChannels(btn) {
     } else {
       renderSettings();
     }
-    showAlert("注册结果", "已注册 " + added + " 个新频道（默认未启用）");
+    showAlert(window.wrelayT("注册结果"), window.wrelayT("已注册 ") + added + window.wrelayT(" 个新频道（默认未启用）"));
   }, {defaultChecked: false, cardRows: true, detailFn: function (ch) { return String(ch.id || ""); }, groupBy: function (ch) { return ch.guild; }});
 }
 function renderFgTabs(ctx) {
@@ -3376,7 +3491,7 @@ function renderFgTabs(ctx) {
     tab.dataset.kind = "fgTab";
     tab.dataset.ctx = ctx.key;
     tab.dataset.id = fg.id;
-    tab.title = enabled ? fg.name : fg.name + "（已暂停）";
+    tab.title = enabled ? fg.name : fg.name + window.wrelayT("（已暂停）");
     const tabName = document.createElement("span");
     tabName.className = "fgtab-name";
     tabName.textContent = fg.name;
@@ -3384,7 +3499,7 @@ function renderFgTabs(ctx) {
     if (!enabled) {
       const paused = document.createElement("span");
       paused.className = "fgtab-state";
-      paused.textContent = "暂停";
+      paused.textContent = window.wrelayT("暂停");
       tab.appendChild(paused);
     }
     tabList.appendChild(tab);
@@ -3396,7 +3511,7 @@ function renderFgTabs(ctx) {
       toggle.dataset.kind = "fgToggle";
       toggle.dataset.ctx = ctx.key;
       toggle.dataset.id = fg.id;
-      toggle.title = enabled ? "暂停该转发组" : "恢复该转发组";
+      toggle.title = enabled ? window.wrelayT("暂停该转发组") : window.wrelayT("恢复该转发组");
       toggle.setAttribute("aria-label", toggle.title);
       toggle.innerHTML = enabled ? SVG_PAUSE : SVG_PLAY;
       actionRail.appendChild(toggle);
@@ -3406,7 +3521,7 @@ function renderFgTabs(ctx) {
       rename.dataset.kind = "fgRename";
       rename.dataset.ctx = ctx.key;
       rename.dataset.id = fg.id;
-      rename.title = "重命名转发组";
+      rename.title = window.wrelayT("重命名转发组");
       rename.setAttribute("aria-label", rename.title);
       rename.innerHTML = SVG_PEN;
       actionRail.appendChild(rename);
@@ -3418,7 +3533,7 @@ function renderFgTabs(ctx) {
         del.dataset.kind = "fgDel";
         del.dataset.ctx = ctx.key;
         del.dataset.id = fg.id;
-        del.title = "删除转发组";
+        del.title = window.wrelayT("删除转发组");
         del.setAttribute("aria-label", del.title);
         del.innerHTML = SVG_TRASH;   // 与成员行内删除按钮同一白色垃圾桶图标
         actionRail.appendChild(del);
@@ -3432,8 +3547,8 @@ function renderFgTabs(ctx) {
     add.type = "button";
     add.className = "fgtab-add";
     add.id = ctx.addBtnId;
-    add.title = "添加转发组";
-    add.setAttribute("aria-label", "添加转发组");
+    add.title = window.wrelayT("添加转发组");
+    add.setAttribute("aria-label", window.wrelayT("添加转发组"));
     add.innerHTML = mcIcon("add", 16);
     addButton = add;
   }
@@ -3444,7 +3559,7 @@ function renderFgTabs(ctx) {
 }
 async function addForwardingGroup(ctx) {
   const list = getFgList(ctx);
-  if (list.length >= MAX_FG) { showAlert("添加转发组", "最多 " + MAX_FG + " 个转发组"); return; }
+  if (list.length >= MAX_FG) { showAlert(window.wrelayT("添加转发组"), window.wrelayT("最多 ") + MAX_FG + window.wrelayT(" 个转发组")); return; }
   // 空组：不复制任何成员；名称自动取未占用的「转发组N」（从 1 起找）
   let n = 1;
   const names = {};
@@ -3543,7 +3658,7 @@ function renderQQBotWorkspace() {
   if (!select) return;
   const active = currentQQBotId();
   if (!qqBotIds.length) {
-    select.innerHTML = '<option value="">未配置 QQ Bot</option>';
+    select.innerHTML = window.wrelayMarkup('<option value="">未配置 QQ Bot</option>');
     select.disabled = true;
     return;
   }
@@ -3591,19 +3706,19 @@ if (qqBotWorkspace) {
       renderMessageTrace(null);
       ["statsToday", "statsTotal", "statsFailed"].forEach(function (id) {
         const el = document.getElementById(id);
-        if (el) { el.textContent = "—"; el.title = "正在读取当前账号"; }
+        if (el) { el.textContent = "—"; el.title = window.wrelayT("正在读取当前账号"); }
       });
       const loaded = await jget("/api/settings");
-      if (loaded.ok === false) throw new Error(loaded.msg || "无法读取配置");
+      if (loaded.ok === false) throw new Error(loaded.msg || window.wrelayT("无法读取配置"));
       settings = loaded;
       try { localStorage.setItem(QQ_BOT_WORKSPACE_KEY, activeQQBotId); } catch (e) {}
       const api = window.pywebview && window.pywebview.api;
       if (IS_DESKTOP_HOST && api && api.set_last_qq_bot) {
         try {
           const saved = await api.set_last_qq_bot(activeQQBotId);
-          if (!saved || saved.ok === false) throw new Error((saved && saved.msg) || "无法保存账号选择");
+          if (!saved || saved.ok === false) throw new Error((saved && saved.msg) || window.wrelayT("无法保存账号选择"));
         } catch (error) {
-          showAlert("账号选择未保存", "当前账号已切换，但下次启动可能无法恢复：" + error.message);
+          showAlert(window.wrelayT("账号选择未保存"), window.wrelayT("当前账号已切换，但下次启动可能无法恢复：") + error.message);
         }
       }
       renderSettings();
@@ -3613,7 +3728,7 @@ if (qqBotWorkspace) {
       activeQQBotId = previous;
       workspaceEpoch += 1;
       await Promise.all([refreshStatus(), refreshXStatus(), refreshBilibiliStatus(), refreshYoutubeStatus(), refreshSteamStatus(), refreshMessageTrace()]);
-      showAlert("切换失败", error.message);
+      showAlert(window.wrelayT("切换失败"), error.message);
     } finally {
       endPanelLoading();
       document.body.classList.remove("workspace-switching");
@@ -3639,7 +3754,7 @@ function renderSettings() {
     return memberGrps[String(g.openid)] && groupInActiveQQBotWorkspace(g);
   });
   if (!grpRows.length) {
-    gb.innerHTML = '<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增群，点击下方「新增」按钮来新增第一个群吧！</td></tr>';
+    gb.innerHTML = window.wrelayMarkup('<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增群，点击下方「新增」按钮来新增第一个群吧！</td></tr>');
   }
   grpRows.forEach((g) => {
     const tr = document.createElement("tr");
@@ -3650,14 +3765,14 @@ function renderSettings() {
     const gname = g.name || identityName("groups", g.openid) || "";
     const gacc = g.qq_id || "";
     tr.innerHTML =
-      '<td class="drag-handle" title="拖拽排序">' + SVG_GRIP + '</td>' +
+      window.wrelayMarkup('<td class="drag-handle" title="拖拽排序">') + SVG_GRIP + '</td>' +
       '<td style="text-align:center"><input type="checkbox" data-kind="forwardGroupTarget" data-fg="discord" data-openid="' + escapeHtml(String(g.openid)) + '"' + (fgTargetEnabled(activeFg, g.openid) ? " checked" : "") + '></td>' +
       '<td>' +
         (gname ? '<div style="color:var(--fg);font-size:12px;word-break:break-all;">' + escapeHtml(gname) + '</div>' : '') +
       '</td>' +
       '<td style="font-size:12px;">' + escapeHtml(gacc) + '</td>' +
       '<td>' + renderIdCell(g.openid) + '</td>' +
-      '<td style="text-align:right"><div class="table-actions"><button class="sec rowicon" data-kind="groupEdit" data-id="' + escapeHtml(String(g.openid)) + '" title="编辑群资料" aria-label="编辑群资料">' + SVG_PEN + '</button><button class="danger rowicon" title="移出当前转发组" aria-label="移出当前转发组" data-kind="fgGroupRemove" data-id="' + escapeHtml(String(g.openid)) + '">' + SVG_TRASH + '</button></div></td>';
+      '<td style="text-align:right"><div class="table-actions">' + window.wrelayMarkup('<button class="sec rowicon" data-kind="groupEdit" data-id="' + escapeHtml(String(g.openid)) + '" title="编辑" aria-label="编辑">') + SVG_PEN + window.wrelayMarkup('</button><button class="danger rowicon" title="删除" aria-label="删除" data-kind="fgGroupRemove" data-id="' + escapeHtml(String(g.openid)) + '">') + SVG_TRASH + window.wrelayMarkup('</button></div></td>');
     gb.appendChild(tr);
   });
   const cb = document.getElementById("chanBody");
@@ -3670,7 +3785,7 @@ function renderSettings() {
   const chanRows = settings.discord_channels.filter(function (c) { return memberChans[String(c.id)]; });
   if (!chanRows.length) {
     cb.innerHTML =
-      '<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增频道，点击下方「新增」按钮来新增第一个频道吧！</td></tr>';
+      window.wrelayMarkup('<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增频道，点击下方「新增」按钮来新增第一个频道吧！</td></tr>');
   }
   chanRows.forEach((c) => {
     const tr = document.createElement("tr");
@@ -3682,15 +3797,15 @@ function renderSettings() {
       ? '<a class="source-link discord-channel-link" href="' + escapeHtml(channelUrl) + '" target="_blank" rel="noopener noreferrer" title="打开 Discord 频道">' + escapeHtml(realName) + '</a>'
       : escapeHtml(realName);
     tr.innerHTML =
-      '<td class="drag-handle" title="拖拽排序">' + SVG_GRIP + '</td>' +
+      window.wrelayMarkup('<td class="drag-handle" title="拖拽排序">') + SVG_GRIP + '</td>' +
       '<td style="text-align:center"><input type="checkbox" data-kind="chan" data-i="' + gi + '"' + (c.enabled ? " checked" : "") + '></td>' +
       '<td><span class="chan-name-text">' + escapeHtml(c.name || "") + '</span></td>' +
       '<td class="discord-channel-real-name">' + (realName ? realNameHtml : '') + '</td>' +
       '<td>' + renderIdCell(c.id) + '</td>' +
       '<td><div class="table-actions">' +
-        '<button class="sec rowicon' + (channelFilterActive(c) ? ' filter-active' : '') + '" title="内容筛选" aria-label="内容筛选" data-kind="chanFilter">' + SVG_FUNNEL + '</button>' +
-        '<button class="sec rowicon" title="编辑名称与来源地址" aria-label="编辑名称与来源地址" data-kind="chanEdit">' + SVG_PEN + '</button>' +
-        '<button class="danger rowicon" title="移出当前转发组" aria-label="移出当前转发组" data-kind="fgChanRemove" data-id="' + escapeHtml(String(c.id)) + '">' + SVG_TRASH + '</button>' +
+        window.wrelayMarkup('<button class="sec rowicon' + (channelFilterActive(c) ? ' filter-active' : '') + '" title="筛选" aria-label="筛选" data-kind="chanFilter">') + SVG_FUNNEL + window.wrelayMarkup('</button>') +
+        window.wrelayMarkup('<button class="sec rowicon" title="编辑" aria-label="编辑" data-kind="chanEdit">') + SVG_PEN + '</button>' +
+        window.wrelayMarkup('<button class="danger rowicon" title="删除" aria-label="删除" data-kind="fgChanRemove" data-id="' + escapeHtml(String(c.id)) + '">') + SVG_TRASH + window.wrelayMarkup('</button>') +
       '</div></td>';
     cb.appendChild(tr);
   });
@@ -3698,7 +3813,7 @@ function renderSettings() {
   if (ub) {
     ub.innerHTML = "";
     if (!(settings.qq_user_openids || []).length) {
-      ub.innerHTML = '<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增账号，点击下方「新增」按钮来新增第一个账号吧！</td></tr>';
+      ub.innerHTML = window.wrelayMarkup('<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增账号，点击下方「新增」按钮来新增第一个账号吧！</td></tr>');
     }
     (settings.qq_user_openids || []).forEach((u) => {
       const ui = settings.qq_user_openids.indexOf(u);   // 原始索引：增删改仍按 settings 数组定位
@@ -3709,7 +3824,7 @@ function renderSettings() {
       const uname = u.name || identityName("users", u.openid) || "";
       const uacc = u.qq_id || "";
       tr.innerHTML =
-        '<td class="drag-handle" title="拖拽排序">' + SVG_GRIP + '</td>' +
+        window.wrelayMarkup('<td class="drag-handle" title="拖拽排序">') + SVG_GRIP + '</td>' +
         '<td style="text-align:center"><input type="checkbox" data-kind="user" data-i="' + ui + '"' + (u.enabled ? " checked" : "") + '></td>' +
         '<td>' +
           (uname ? '<div style="color:var(--fg);font-size:12px;word-break:break-all;">' + escapeHtml(uname) + '</div>' : '') +
@@ -3717,9 +3832,9 @@ function renderSettings() {
         '<td style="font-size:12px;">' + escapeHtml(uacc) + '</td>' +
       '<td>' + renderIdCell(u.openid) + '</td>' +
       '<td><div class="table-actions">' +
-        '<button class="sec rowicon manual-relay-filter" title="内容筛选" aria-label="内容筛选" data-kind="manualRelayFilter">' + SVG_FUNNEL + '</button>' +
-        '<button class="sec rowicon" title="编辑用户资料" aria-label="编辑用户资料" data-kind="userEdit">' + SVG_PEN + '</button>' +
-        '<button class="danger rowicon" title="删除用户" aria-label="删除用户" data-kind="userDel">' + SVG_TRASH + '</button>' +
+        window.wrelayMarkup('<button class="sec rowicon manual-relay-filter" title="筛选" aria-label="筛选" data-kind="manualRelayFilter">') + SVG_FUNNEL + '</button>' +
+        window.wrelayMarkup('<button class="sec rowicon" title="编辑" aria-label="编辑" data-kind="userEdit">') + SVG_PEN + '</button>' +
+        window.wrelayMarkup('<button class="danger rowicon" title="删除" aria-label="删除" data-kind="userDel">') + SVG_TRASH + '</button>' +
         '</div></td>';
       ub.appendChild(tr);
     });
@@ -3796,10 +3911,13 @@ function renderTranslationToggleFor(buttonId, on, label, noSources) {
   const btn = document.getElementById(buttonId);
   if (!btn) return;
   btn.disabled = !!noSources;
-  btn.title = noSources ? "暂无来源，添加来源后可批量切换" : "启用或关闭 " + label;
+  const localizedLabel = window.wrelayT(label);
+  const stateLabel = localizedLabel + "：" + (on ? window.wrelayT("已开启") : window.wrelayT("已关闭"));
+  btn.title = stateLabel;
+  btn.setAttribute("aria-label", stateLabel);
   btn.dataset.on = on ? "1" : "0";
   btn.setAttribute("aria-checked", on ? "true" : "false");
-  btn.innerHTML = pillSwitchMarkup(label, on);
+  btn.innerHTML = pillSwitchMarkup(localizedLabel, on);
 }
 
 function saveAIControls() {
@@ -3861,7 +3979,7 @@ function renderQQPage() {
   });
   groupBody.innerHTML = "";
   if (!groupRows.length) {
-    groupBody.innerHTML = '<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增群，点击下方「＋ 新增」来新增第一个群吧！</td></tr>';
+    groupBody.innerHTML = window.wrelayMarkup('<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增群，点击下方「＋ 新增」来新增第一个群吧！</td></tr>');
   }
   groupRows.forEach(function (group) {
     const index = allGroups.indexOf(group);
@@ -3870,12 +3988,12 @@ function renderQQPage() {
     const tr = document.createElement("tr");
     tr.setAttribute("data-id", String(group.openid));
     tr.innerHTML =
-      '<td class="drag-handle" title="拖拽排序">' + SVG_GRIP + '</td>' +
+      window.wrelayMarkup('<td class="drag-handle" title="拖拽排序">') + SVG_GRIP + '</td>' +
       '<td style="text-align:center"><input type="checkbox" data-kind="forwardGroupTarget" data-fg="qq" data-openid="' + escapeHtml(String(group.openid)) + '"' + (fgTargetEnabled(qfg, group.openid) ? " checked" : "") + '></td>' +
       '<td>' + (name ? '<div style="color:var(--fg);font-size:12px;word-break:break-all;">' + escapeHtml(name) + '</div>' : '') + '</td>' +
       '<td style="font-size:12px;">' + escapeHtml(account) + '</td>' +
       '<td>' + renderIdCell(group.openid) + '</td>' +
-      '<td style="text-align:right"><div class="table-actions"><button class="sec rowicon" data-kind="groupEdit" data-id="' + escapeHtml(String(group.openid)) + '" title="编辑群资料" aria-label="编辑群资料">' + SVG_PEN + '</button><button class="danger rowicon" data-kind="qqFgGroupRemove" data-id="' + escapeHtml(String(group.openid)) + '" title="移出当前转发组" aria-label="移出当前转发组">' + SVG_TRASH + '</button></div></td>';
+      '<td style="text-align:right"><div class="table-actions">' + window.wrelayMarkup('<button class="sec rowicon" data-kind="groupEdit" data-id="' + escapeHtml(String(group.openid)) + '" title="编辑" aria-label="编辑">') + SVG_PEN + window.wrelayMarkup('</button><button class="danger rowicon" data-kind="qqFgGroupRemove" data-id="' + escapeHtml(String(group.openid)) + '" title="删除" aria-label="删除">') + SVG_TRASH + window.wrelayMarkup('</button></div></td>');
     groupBody.appendChild(tr);
   });
   syncHeaderAll("qqGroupAllEnabled", groupRows.map(function (group) { return {enabled: fgTargetEnabled(qfg, group.openid)}; }), "enabled");
@@ -3913,7 +4031,7 @@ function renderXPage() {
     xfg && xfg.sources, allSources, function (source) { return xSourceKey(source.source); }
   );
   if (!srcRows.length) {
-    srcBody.innerHTML = '<tr class="fgempty-row"><td colspan="5" class="fgempty-msg">还未新增来源，点击下方「＋ 新增」从已注册来源中加入，或先「注册新源」。</td></tr>';
+    srcBody.innerHTML = window.wrelayMarkup('<tr class="fgempty-row"><td colspan="5" class="fgempty-msg">还未新增来源，点击下方「＋ 新增」从已注册来源中加入，或先「注册新源」。</td></tr>');
   }
   srcRows.forEach((s) => {
     const i = allSources.indexOf(s);
@@ -3923,7 +4041,7 @@ function renderXPage() {
     const tr = document.createElement("tr");
     tr.setAttribute("data-id", handle);
     tr.innerHTML =
-      '<td class="drag-handle" title="拖拽排序">' + SVG_GRIP + '</td>' +
+      window.wrelayMarkup('<td class="drag-handle" title="拖拽排序">') + SVG_GRIP + '</td>' +
       '<td style="text-align:center"><input type="checkbox" data-kind="xSource" data-i="' + i + '"' + (s.enabled ? " checked" : "") + '></td>' +
       '<td><span class="chan-name-text">' + escapeHtml(name) + '</span></td>' +
       '<td class="mono">' +
@@ -3932,9 +4050,9 @@ function renderXPage() {
           : '@' + escapeHtml(handle)) +
       '</td>' +
       '<td style="text-align:right"><div class="table-actions">' +
-        '<button class="sec rowicon' + (xSourceFilterActive(s) ? ' filter-active' : '') + '" title="内容筛选" aria-label="内容筛选" data-kind="xSourceFilter">' + SVG_FUNNEL + '</button>' +
-        '<button class="sec rowicon" title="编辑名称与来源地址" aria-label="编辑名称与来源地址" data-kind="xSourceEdit">' + SVG_PEN + '</button>' +
-        '<button class="danger rowicon" data-kind="xFgSourceRemove" data-id="' + escapeHtml(handle) + '" title="移出当前转发组" aria-label="移出当前转发组">' + SVG_TRASH + '</button></div></td>';
+        window.wrelayMarkup('<button class="sec rowicon' + (xSourceFilterActive(s) ? ' filter-active' : '') + '" title="筛选" aria-label="筛选" data-kind="xSourceFilter">') + SVG_FUNNEL + window.wrelayMarkup('</button>') +
+        window.wrelayMarkup('<button class="sec rowicon" title="编辑" aria-label="编辑" data-kind="xSourceEdit">') + SVG_PEN + '</button>' +
+        window.wrelayMarkup('<button class="danger rowicon" data-kind="xFgSourceRemove" data-id="' + escapeHtml(handle) + '" title="删除" aria-label="删除">') + SVG_TRASH + window.wrelayMarkup('</button></div></td>');
     srcBody.appendChild(tr);
   });
   // 表头全选框状态反映当前组成员，勾选/取消只作用于当前 X 转发组来源
@@ -3948,7 +4066,7 @@ function renderXPage() {
     xfg && xfg.groups, allGroups, function (group) { return group.openid; }, groupInActiveQQBotWorkspace
   );
   if (!grpRows.length) {
-    xgBody.innerHTML = '<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增群，点击下方「＋ 新增」来新增第一个群吧！</td></tr>';
+    xgBody.innerHTML = window.wrelayMarkup('<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增群，点击下方「＋ 新增」来新增第一个群吧！</td></tr>');
   }
   grpRows.forEach((g) => {
     const gi = allGroups.indexOf(g);
@@ -3957,15 +4075,15 @@ function renderXPage() {
     const tr = document.createElement("tr");
     tr.setAttribute("data-id", String(g.openid));
     tr.innerHTML =
-      '<td class="drag-handle" title="拖拽排序">' + SVG_GRIP + '</td>' +
+      window.wrelayMarkup('<td class="drag-handle" title="拖拽排序">') + SVG_GRIP + '</td>' +
       '<td style="text-align:center"><input type="checkbox" data-kind="forwardGroupTarget" data-fg="x" data-openid="' + escapeHtml(String(g.openid)) + '"' + (fgTargetEnabled(xfg, g.openid) ? " checked" : "") + '></td>' +
       '<td>' +
         (gname ? '<div style="color:var(--fg);font-size:12px;word-break:break-all;">' + escapeHtml(gname) + '</div>' : '') +
-        (g.enabled !== true ? '<small class="help-text">全局接收未启用</small>' : '') +
+        (g.enabled !== true ? window.wrelayMarkup('<small class="help-text">全局接收未启用</small>') : '') +
       '</td>' +
       '<td style="font-size:12px;">' + escapeHtml(gacc) + '</td>' +
       '<td>' + renderIdCell(g.openid) + '</td>' +
-      '<td style="text-align:right"><div class="table-actions"><button class="sec rowicon" data-kind="groupEdit" data-id="' + escapeHtml(String(g.openid)) + '" title="编辑群资料" aria-label="编辑群资料">' + SVG_PEN + '</button><button class="danger rowicon" data-kind="xFgGroupRemove" data-id="' + escapeHtml(String(g.openid)) + '" title="移出当前转发组" aria-label="移出当前转发组">' + SVG_TRASH + '</button></div></td>';
+      '<td style="text-align:right"><div class="table-actions">' + window.wrelayMarkup('<button class="sec rowicon" data-kind="groupEdit" data-id="' + escapeHtml(String(g.openid)) + '" title="编辑" aria-label="编辑">') + SVG_PEN + window.wrelayMarkup('</button><button class="danger rowicon" data-kind="xFgGroupRemove" data-id="' + escapeHtml(String(g.openid)) + '" title="删除" aria-label="删除">') + SVG_TRASH + window.wrelayMarkup('</button></div></td>');
     xgBody.appendChild(tr);
   });
   syncHeaderAll("xGroupAllEnabled", grpRows.map(function (group) { return {enabled: fgTargetEnabled(xfg, group.openid)}; }), "enabled");
@@ -3976,7 +4094,7 @@ function renderXPage() {
   if (xb) {
     xb.innerHTML = "";
     if (!(settings.qq_user_openids || []).length) {
-      xb.innerHTML = '<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增账号，点击下方「新增」按钮来新增第一个账号吧！</td></tr>';
+      xb.innerHTML = window.wrelayMarkup('<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增账号，点击下方「新增」按钮来新增第一个账号吧！</td></tr>');
     }
     (settings.qq_user_openids || []).forEach((u) => {
       const ui = settings.qq_user_openids.indexOf(u);   // 原始索引：增删改仍按 settings 数组定位
@@ -3985,14 +4103,14 @@ function renderXPage() {
       const uname = u.name || identityName("users", u.openid) || "";
       const uacc = u.qq_id || "";
       tr.innerHTML =
-        '<td class="drag-handle" title="拖拽排序">' + SVG_GRIP + '</td>' +
+        window.wrelayMarkup('<td class="drag-handle" title="拖拽排序">') + SVG_GRIP + '</td>' +
         '<td style="text-align:center"><input type="checkbox" data-kind="xUser" data-i="' + ui + '"' + (u.enabled ? " checked" : "") + '></td>' +
         '<td>' +
           (uname ? '<div style="color:var(--fg);font-size:12px;word-break:break-all;">' + escapeHtml(uname) + '</div>' : '') +
         '</td>' +
         '<td style="font-size:12px;">' + escapeHtml(uacc) + '</td>' +
         '<td>' + renderIdCell(u.openid) + '</td>' +
-        '<td style="text-align:right"><div class="table-actions"><button class="sec rowicon" data-kind="userEdit" title="编辑用户资料" aria-label="编辑用户资料">' + SVG_PEN + '</button><button class="danger rowicon" data-kind="xUserDel" title="删除用户" aria-label="删除用户">' + SVG_TRASH + '</button></div></td>';
+        window.wrelayMarkup('<td style="text-align:right"><div class="table-actions"><button class="sec rowicon" data-kind="userEdit" title="编辑" aria-label="编辑">') + SVG_PEN + window.wrelayMarkup('</button><button class="danger rowicon" data-kind="xUserDel" title="删除" aria-label="删除">') + SVG_TRASH + '</button></div></td>';
       xb.appendChild(tr);
     });
     syncHeaderAll("xUserAllEnabled", settings.qq_user_openids || [], "enabled");
@@ -4041,7 +4159,7 @@ function renderBilibiliPage() {
   );
   sourceBody.innerHTML = "";
   if (!sourceRows.length) {
-    sourceBody.innerHTML = '<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增来源，请先「注册来源」，再加入当前转发组。</td></tr>';
+    sourceBody.innerHTML = window.wrelayMarkup('<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增来源，请先「注册来源」，再加入当前转发组。</td></tr>');
   }
   sourceRows.forEach(function (source) {
     const index = allSources.indexOf(source);
@@ -4050,14 +4168,14 @@ function renderBilibiliPage() {
     const tr = document.createElement("tr");
     tr.setAttribute("data-id", sourceId);
     tr.innerHTML =
-      '<td class="drag-handle" title="拖拽排序">' + SVG_GRIP + '</td>' +
+      window.wrelayMarkup('<td class="drag-handle" title="拖拽排序">') + SVG_GRIP + '</td>' +
       '<td style="text-align:center"><input type="checkbox" data-kind="biliSource" data-i="' + index + '"' + (source.enabled ? " checked" : "") + '></td>' +
       '<td>' + escapeHtml(bilibiliKindText(source)) + '</td>' +
       '<td><span class="chan-name-text">' + escapeHtml(source.name || "") + '</span></td>' +
       '<td class="mono" title="' + escapeHtml(source.value || "") + '">' + (sourceUrl
         ? '<a class="source-link bilibili-source-link" href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer" title="打开 Bilibili 来源">' + escapeHtml(source.value || source.uid || "") + '</a>'
         : escapeHtml(source.value || source.uid || "")) + '</td>' +
-      '<td style="text-align:right"><div class="table-actions"><button class="sec rowicon' + (bilibiliSourceFilterActive(source) ? ' filter-active' : '') + '" data-kind="biliSourceFilterEdit" title="内容筛选" aria-label="内容筛选">' + SVG_FUNNEL + '</button><button class="sec rowicon" data-kind="biliSourceEdit" title="编辑名称与来源地址" aria-label="编辑名称与来源地址">' + SVG_PEN + '</button><button class="danger rowicon" data-kind="biliFgSourceRemove" data-id="' + escapeHtml(sourceId) + '" title="移出当前转发组" aria-label="移出当前转发组">' + SVG_TRASH + '</button></div></td>';
+      '<td style="text-align:right"><div class="table-actions">' + window.wrelayMarkup('<button class="sec rowicon' + (bilibiliSourceFilterActive(source) ? ' filter-active' : '') + '" data-kind="biliSourceFilterEdit" title="筛选" aria-label="筛选">') + SVG_FUNNEL + window.wrelayMarkup('</button><button class="sec rowicon" data-kind="biliSourceEdit" title="编辑" aria-label="编辑">') + SVG_PEN + window.wrelayMarkup('</button><button class="danger rowicon" data-kind="biliFgSourceRemove" data-id="' + escapeHtml(sourceId) + '" title="删除" aria-label="删除">') + SVG_TRASH + window.wrelayMarkup('</button></div></td>');
     sourceBody.appendChild(tr);
   });
   syncHeaderAll("bilibiliSourceAllEnabled", sourceRows, "enabled");
@@ -4069,7 +4187,7 @@ function renderBilibiliPage() {
   );
   groupBody.innerHTML = "";
   if (!groupRows.length) {
-    groupBody.innerHTML = '<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增群，请加入一个 QQ 接收群。</td></tr>';
+    groupBody.innerHTML = window.wrelayMarkup('<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增群，请加入一个 QQ 接收群。</td></tr>');
   }
   groupRows.forEach(function (group) {
     const index = allGroups.indexOf(group);
@@ -4078,12 +4196,12 @@ function renderBilibiliPage() {
     const tr = document.createElement("tr");
     tr.setAttribute("data-id", String(group.openid));
     tr.innerHTML =
-      '<td class="drag-handle" title="拖拽排序">' + SVG_GRIP + '</td>' +
+      window.wrelayMarkup('<td class="drag-handle" title="拖拽排序">') + SVG_GRIP + '</td>' +
       '<td style="text-align:center"><input type="checkbox" data-kind="forwardGroupTarget" data-fg="bilibili" data-openid="' + escapeHtml(String(group.openid)) + '"' + (fgTargetEnabled(fg, group.openid) ? " checked" : "") + '></td>' +
       '<td>' + (name ? '<div style="color:var(--fg);font-size:12px;word-break:break-all;">' + escapeHtml(name) + '</div>' : '') + '</td>' +
       '<td style="font-size:12px;">' + escapeHtml(account) + '</td>' +
       '<td>' + renderIdCell(group.openid) + '</td>' +
-      '<td style="text-align:right"><div class="table-actions"><button class="sec rowicon" data-kind="groupEdit" data-id="' + escapeHtml(String(group.openid)) + '" title="编辑群资料" aria-label="编辑群资料">' + SVG_PEN + '</button><button class="danger rowicon" data-kind="biliFgGroupRemove" data-id="' + escapeHtml(String(group.openid)) + '" title="移出当前转发组" aria-label="移出当前转发组">' + SVG_TRASH + '</button></div></td>';
+      '<td style="text-align:right"><div class="table-actions">' + window.wrelayMarkup('<button class="sec rowicon" data-kind="groupEdit" data-id="' + escapeHtml(String(group.openid)) + '" title="编辑" aria-label="编辑">') + SVG_PEN + window.wrelayMarkup('</button><button class="danger rowicon" data-kind="biliFgGroupRemove" data-id="' + escapeHtml(String(group.openid)) + '" title="删除" aria-label="删除">') + SVG_TRASH + window.wrelayMarkup('</button></div></td>');
     groupBody.appendChild(tr);
   });
   syncHeaderAll("bilibiliGroupAllEnabled", groupRows.map(function (group) { return {enabled: fgTargetEnabled(fg, group.openid)}; }), "enabled");
@@ -4123,8 +4241,9 @@ function renderBilibiliAutoResolveToggle(on) {
   btn.dataset.on = on ? "1" : "0";
   btn.dataset.state = on ? "on" : "neutral";
   btn.setAttribute("aria-checked", on ? "true" : "false");
-  btn.setAttribute("aria-label", "Bilibili 自动解析：" + (on ? "已开启" : "已关闭"));
-  btn.title = "Bilibili 自动解析：" + (on ? "已开启" : "已关闭") + " · 群内视频链接发回本群；需在机器人资料页开启接收所有消息，拿不到视频时不回复 · 点击切换";
+  const label = window.wrelayT("Bilibili 自动解析：") + (on ? window.wrelayT("已开启") : window.wrelayT("已关闭"));
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
 }
 
 // ---------------- YouTube → QQ 页面 ----------------
@@ -4183,7 +4302,7 @@ function renderYoutubePage() {
   );
   sourceBody.innerHTML = "";
   if (!sourceRows.length) {
-    sourceBody.innerHTML = '<tr class="fgempty-row"><td colspan="5" class="fgempty-msg">还未新增频道，请先「注册频道」，再加入当前转发组。</td></tr>';
+    sourceBody.innerHTML = window.wrelayMarkup('<tr class="fgempty-row"><td colspan="5" class="fgempty-msg">还未新增频道，请先「注册频道」，再加入当前转发组。</td></tr>');
   }
   sourceRows.forEach(function (source) {
     const index = allSources.indexOf(source);
@@ -4192,16 +4311,16 @@ function renderYoutubePage() {
     const tr = document.createElement("tr");
     tr.setAttribute("data-id", sourceId);
     tr.innerHTML =
-      '<td class="drag-handle" title="拖拽排序">' + SVG_GRIP + '</td>' +
+      window.wrelayMarkup('<td class="drag-handle" title="拖拽排序">') + SVG_GRIP + '</td>' +
       '<td style="text-align:center"><input type="checkbox" data-kind="youtubeSource" data-i="' + index + '"' + (source.enabled ? " checked" : "") + '></td>' +
       '<td><span class="chan-name-text">' + escapeHtml(source.name || source.value || "") + '</span></td>' +
       '<td class="mono">' + (channelUrl
         ? '<a class="source-link youtube-source-link" href="' + escapeHtml(channelUrl) + '" target="_blank" rel="noopener noreferrer" title="打开 YouTube 频道">' + escapeHtml(source.value || "") + '</a>'
         : escapeHtml(source.value || "")) + '</td>' +
       '<td style="text-align:right"><div class="table-actions">' +
-        '<button class="sec rowicon' + (youtubeSourceFilterActive(source) ? ' filter-active' : '') + '" title="内容筛选" aria-label="内容筛选" data-kind="youtubeSourceFilterEdit">' + SVG_FUNNEL + '</button>' +
-        '<button class="sec rowicon" title="编辑名称与来源地址" aria-label="编辑名称与来源地址" data-kind="youtubeSourceEdit">' + SVG_PEN + '</button>' +
-        '<button class="danger rowicon" data-kind="youtubeFgSourceRemove" data-id="' + escapeHtml(sourceId) + '" title="移出当前转发组" aria-label="移出当前转发组">' + SVG_TRASH + '</button></div></td>';
+        window.wrelayMarkup('<button class="sec rowicon' + (youtubeSourceFilterActive(source) ? ' filter-active' : '') + '" title="筛选" aria-label="筛选" data-kind="youtubeSourceFilterEdit">') + SVG_FUNNEL + window.wrelayMarkup('</button>') +
+        window.wrelayMarkup('<button class="sec rowicon" title="编辑" aria-label="编辑" data-kind="youtubeSourceEdit">') + SVG_PEN + '</button>' +
+        window.wrelayMarkup('<button class="danger rowicon" data-kind="youtubeFgSourceRemove" data-id="' + escapeHtml(sourceId) + '" title="删除" aria-label="删除">') + SVG_TRASH + window.wrelayMarkup('</button></div></td>');
     sourceBody.appendChild(tr);
   });
   syncHeaderAll("youtubeSourceAllEnabled", sourceRows, "enabled");
@@ -4213,7 +4332,7 @@ function renderYoutubePage() {
   );
   groupBody.innerHTML = "";
   if (!groupRows.length) {
-    groupBody.innerHTML = '<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增群，请加入一个 QQ 接收群。</td></tr>';
+    groupBody.innerHTML = window.wrelayMarkup('<tr class="fgempty-row"><td colspan="6" class="fgempty-msg">还未新增群，请加入一个 QQ 接收群。</td></tr>');
   }
   groupRows.forEach(function (group) {
     const index = allGroups.indexOf(group);
@@ -4222,12 +4341,12 @@ function renderYoutubePage() {
     const tr = document.createElement("tr");
     tr.setAttribute("data-id", String(group.openid));
     tr.innerHTML =
-      '<td class="drag-handle" title="拖拽排序">' + SVG_GRIP + '</td>' +
+      window.wrelayMarkup('<td class="drag-handle" title="拖拽排序">') + SVG_GRIP + '</td>' +
       '<td style="text-align:center"><input type="checkbox" data-kind="forwardGroupTarget" data-fg="youtube" data-openid="' + escapeHtml(String(group.openid)) + '"' + (fgTargetEnabled(fg, group.openid) ? " checked" : "") + '></td>' +
       '<td>' + (name ? '<div style="color:var(--fg);font-size:12px;word-break:break-all;">' + escapeHtml(name) + '</div>' : '') + '</td>' +
       '<td style="font-size:12px;">' + escapeHtml(account) + '</td>' +
       '<td>' + renderIdCell(group.openid) + '</td>' +
-      '<td style="text-align:right"><div class="table-actions"><button class="sec rowicon" data-kind="groupEdit" data-id="' + escapeHtml(String(group.openid)) + '" title="编辑群资料" aria-label="编辑群资料">' + SVG_PEN + '</button><button class="danger rowicon" data-kind="youtubeFgGroupRemove" data-id="' + escapeHtml(String(group.openid)) + '" title="移出当前转发组" aria-label="移出当前转发组">' + SVG_TRASH + '</button></div></td>';
+      '<td style="text-align:right"><div class="table-actions">' + window.wrelayMarkup('<button class="sec rowicon" data-kind="groupEdit" data-id="' + escapeHtml(String(group.openid)) + '" title="编辑" aria-label="编辑">') + SVG_PEN + window.wrelayMarkup('</button><button class="danger rowicon" data-kind="youtubeFgGroupRemove" data-id="' + escapeHtml(String(group.openid)) + '" title="删除" aria-label="删除">') + SVG_TRASH + window.wrelayMarkup('</button></div></td>');
     groupBody.appendChild(tr);
   });
   syncHeaderAll("youtubeGroupAllEnabled", groupRows.map(function (group) { return {enabled: fgTargetEnabled(fg, group.openid)}; }), "enabled");
@@ -4257,19 +4376,6 @@ function xrssFmtTime(ts) {
 function xrssSet(id, text) {
   const el = document.getElementById(id);
   if (el) el.textContent = text;
-}
-
-// Keep diagnostic counters visible beside an RSS error, without changing the
-// polling state or the existing badge's priority rules.
-function appendRssCounters(summary, st, srcText, sourceLabel, includeQueue) {
-  if (!document.body.classList.contains("desktop-host")) return;
-  const metrics = document.createElement("span");
-  metrics.className = "rss-secondary-metrics";
-  metrics.textContent = sourceLabel + " " + srcText
-    + " · 发现 " + (Number(st.last_new_count) || 0)
-    + " · 发送 " + (Number(st.last_sent_count) || 0)
-    + (includeQueue ? " · 积压 " + (Number(st.protection_queue_pending) || 0) : "");
-  summary.append(metrics);
 }
 
 function conciseChainStatusError(st, chain) {
@@ -4303,6 +4409,7 @@ function conciseChainStatusError(st, chain) {
 function renderXStatus(st) {
   const badge = document.getElementById("xrssBadge");
   if (!badge || !st) return;
+  latestXStatus = st;
 
   const botUp = st.bot_running === true;
   const pollTs = Number(st.last_poll_ts) || 0;
@@ -4359,13 +4466,13 @@ function renderXStatus(st) {
     badgeText = "运行中";
     badgeCls = "badge on";
   }
-  badge.textContent = badgeText;
+  badge.textContent = window.wrelayT(badgeText);
   badge.className = badgeCls;
-  const errorHint = conciseChainStatusError(st, "X");
-  badge.title = failed || st.ok === false ? errorHint : badgeText;
+  const errorHint = window.wrelayT(conciseChainStatusError(st, "X"));
+  badge.title = failed || st.ok === false ? errorHint : "";
   setStatusCardAmbient(badge, badgeCls === "badge on");
   const overviewX = document.getElementById("overviewX");
-  setOverviewRouteStatus(overviewX, badgeText, "X RSS",
+  setOverviewRouteStatus(overviewX, window.wrelayT(badgeText), window.wrelayT("X RSS"),
     badgeCls.includes("neutral") ? "neutral" : badgeCls.includes("on") ? "on" : badgeCls.includes("off") ? "off" : "warn");
 
   // 摘要行：正常态一行概况（订阅源 / 上次轮询 / 发现 / 发送）；
@@ -4376,25 +4483,25 @@ function renderXStatus(st) {
     const sendFailed = Number(st.last_failed_count) || 0;
     const err = failed || sendFailed > 0;
     summary.classList.toggle("err", err || st.ok === false);
-    summary.title = failed || st.ok === false ? errorHint : "";
+    summary.removeAttribute("title");
     if (!botUp) {
       summary.textContent = "—";
     } else if (failed) {
       const errorLabel = (st.config_error || st.last_result === "config_failed") ? "账号配置读取失败" : st.protection_error ? "投递保护异常"
         : st.last_result === "parse_failed" ? "解析异常" : "请求异常";
-      summary.innerHTML = '<strong>' + errorLabel + '</strong><span>' + escapeHtml(errorHint) + '</span><small class="xrss-time">上次轮询 ' + escapeHtml(pollText) + '</small>';
+      summary.innerHTML = '<strong>' + window.wrelayT(errorLabel) + '</strong><span>' + escapeHtml(errorHint) + window.wrelayMarkup('</span><small class="xrss-time">上次轮询 ') + escapeHtml(pollText) + '</small>';
     } else if (st.ok === false) {
-      summary.title = errorHint;
-      summary.innerHTML = '<strong>请求异常</strong><span>' + escapeHtml(errorHint) + '</span><small class="xrss-time">上次轮询 ' + escapeHtml(pollText) + '</small>';
+      summary.innerHTML = window.wrelayMarkup('<strong>请求异常</strong><span>') + escapeHtml(errorHint) + window.wrelayMarkup('</span><small class="xrss-time">上次轮询 ') + escapeHtml(pollText) + '</small>';
+    } else if (sendFailed > 0) {
+      summary.innerHTML = '<strong>' + escapeHtml(window.wrelayT("发送失败：{count}", {count: sendFailed})) + '</strong>' + window.wrelayMarkup('<small class="xrss-time">上次轮询 ') + escapeHtml(pollText) + '</small>';
     } else {
-      summary.innerHTML = '<span>订阅源 ' + escapeHtml(srcText) + '</span>'
-        + '<small class="xrss-time">上次轮询 ' + escapeHtml(pollText) + '</small>'
-        + '<span>发现 ' + (Number(st.last_new_count) || 0) + ' 条</span>'
-        + '<span>发送 ' + (Number(st.last_sent_count) || 0) + ' 条</span>'
-        + '<span>积压 ' + (Number(st.protection_queue_pending) || 0) + ' 条</span>'
-        + (sendFailed > 0 ? '<span class="rss-send-fail">发送失败 ' + sendFailed + ' 条</span>' : '');
+      summary.innerHTML = window.wrelayMarkup('<span>订阅源 ') + escapeHtml(srcText) + '</span>'
+        + window.wrelayMarkup('<small class="xrss-time">上次轮询 ') + escapeHtml(pollText) + '</small>'
+        + window.wrelayMarkup('<span>发现 ') + (Number(st.last_new_count) || 0) + window.wrelayMarkup(' 条</span>')
+        + window.wrelayMarkup('<span>发送 ') + (Number(st.last_sent_count) || 0) + window.wrelayMarkup(' 条</span>')
+        + window.wrelayMarkup('<span>积压 ') + (Number(st.protection_queue_pending) || 0) + window.wrelayMarkup(' 条</span>')
+        + (sendFailed > 0 ? window.wrelayMarkup('<span class="rss-send-fail">发送失败 ') + sendFailed + window.wrelayMarkup(' 条</span>') : '');
     }
-    if (failed || st.ok === false) appendRssCounters(summary, st, srcText, "订阅源", true);
   }
   renderChainStatusShortcut();
 }
@@ -4411,6 +4518,7 @@ async function refreshXStatus() {
 function renderBilibiliStatus(st) {
   const badge = document.getElementById("bilibiliBadge");
   if (!badge || !st) return;
+  latestBilibiliStatus = st;
   const botUp = st.bot_running === true;
   const pollTs = Number(st.last_poll_ts) || 0;
   const pollText = pollTs ? xrssFmtTime(pollTs) : "—";
@@ -4465,40 +4573,40 @@ function renderBilibiliStatus(st) {
     badgeText = "运行中";
     badgeCls = "badge on";
   }
-  badge.textContent = badgeText;
+  badge.textContent = window.wrelayT(badgeText);
   badge.className = badgeCls;
-  const errorHint = conciseChainStatusError(st, "Bilibili");
+  const errorHint = window.wrelayT(conciseChainStatusError(st, "Bilibili"));
   badge.title = failed || st.ok === false ? errorHint
-    : badgeText === "无启用来源" ? "请在启用的转发组中加入已启用的来源和 QQ 接收群。" : badgeText;
+    : badgeText === "无启用来源" ? window.wrelayT("请在启用的转发组中加入已启用的来源和 QQ 接收群。") : "";
   setStatusCardAmbient(badge, badgeCls === "badge on");
   const overviewBilibili = document.getElementById("overviewBilibili");
-  setOverviewRouteStatus(overviewBilibili, badgeText, "Bilibili RSS",
+  setOverviewRouteStatus(overviewBilibili, window.wrelayT(badgeText), window.wrelayT("Bilibili RSS"),
     badgeCls.includes("neutral") ? "neutral" : badgeCls.includes("on") ? "on" : badgeCls.includes("off") ? "off" : "warn");
 
   const summary = document.getElementById("bilibiliSummary");
   if (summary) {
     const sendFailed = Number(st.last_failed_count) || 0;
     summary.classList.toggle("err", failed || sendFailed > 0 || st.ok === false);
-    summary.title = failed || st.ok === false ? errorHint : "";
+    summary.removeAttribute("title");
     if (!botUp) {
       summary.textContent = "—";
     } else if (failed) {
       const configFailed = !!st.config_error || st.last_result === "config_failed";
       const protectionFailed = !configFailed && (!!st.protection_error || st.last_result === "protection_failed");
       const errorLabel = configFailed ? "配置异常" : protectionFailed ? "队列异常" : (st.last_result === "parse_failed" ? "解析异常" : "原因");
-      summary.innerHTML = '<strong>' + errorLabel + '</strong><span>' + escapeHtml(errorHint) + '</span><small class="xrss-time">上次轮询 ' + escapeHtml(pollText) + '</small>';
+      summary.innerHTML = '<strong>' + window.wrelayT(errorLabel) + '</strong><span>' + escapeHtml(errorHint) + window.wrelayMarkup('</span><small class="xrss-time">上次轮询 ') + escapeHtml(pollText) + '</small>';
     } else if (st.ok === false) {
-      summary.title = errorHint;
-      summary.innerHTML = '<strong>请求异常</strong><span>' + escapeHtml(errorHint) + '</span><small class="xrss-time">上次轮询 ' + escapeHtml(pollText) + '</small>';
+      summary.innerHTML = window.wrelayMarkup('<strong>请求异常</strong><span>') + escapeHtml(errorHint) + window.wrelayMarkup('</span><small class="xrss-time">上次轮询 ') + escapeHtml(pollText) + '</small>';
+    } else if (sendFailed > 0) {
+      summary.innerHTML = '<strong>' + escapeHtml(window.wrelayT("发送失败：{count}", {count: sendFailed})) + '</strong>' + window.wrelayMarkup('<small class="xrss-time">上次轮询 ') + escapeHtml(pollText) + '</small>';
     } else {
-      summary.innerHTML = '<span>来源 ' + escapeHtml(srcText) + '</span>'
-        + '<small class="xrss-time">上次轮询 ' + escapeHtml(pollText) + '</small>'
-        + '<span>发现 ' + (Number(st.last_new_count) || 0) + ' 条</span>'
-        + '<span>发送 ' + (Number(st.last_sent_count) || 0) + ' 条</span>'
-        + '<span>积压 ' + (Number(st.protection_queue_pending) || 0) + ' 条</span>'
-        + (sendFailed > 0 ? '<span class="rss-send-fail">发送失败 ' + sendFailed + ' 条</span>' : '');
+      summary.innerHTML = window.wrelayMarkup('<span>来源 ') + escapeHtml(srcText) + '</span>'
+        + window.wrelayMarkup('<small class="xrss-time">上次轮询 ') + escapeHtml(pollText) + '</small>'
+        + window.wrelayMarkup('<span>发现 ') + (Number(st.last_new_count) || 0) + window.wrelayMarkup(' 条</span>')
+        + window.wrelayMarkup('<span>发送 ') + (Number(st.last_sent_count) || 0) + window.wrelayMarkup(' 条</span>')
+        + window.wrelayMarkup('<span>积压 ') + (Number(st.protection_queue_pending) || 0) + window.wrelayMarkup(' 条</span>')
+        + (sendFailed > 0 ? window.wrelayMarkup('<span class="rss-send-fail">发送失败 ') + sendFailed + window.wrelayMarkup(' 条</span>') : '');
     }
-    if (failed || st.ok === false) appendRssCounters(summary, st, srcText, "来源", true);
   }
   renderChainStatusShortcut();
 }
@@ -4555,7 +4663,7 @@ function renderYoutubeStatus(st) {
   } else if (pollTotal > 0) {
     badgeText = "正在检查频道";
     badgeCls = "badge warn";
-    progressText = "已完成 " + pollCompleted.length + "/" + pollTotal + " 个频道";
+    progressText = window.wrelayT("已完成 ") + pollCompleted.length + "/" + pollTotal + window.wrelayT(" 个频道");
   } else if (st.last_result === "fetch_failed") {
     badgeText = "YouTube 请求失败";
     badgeCls = "badge off";
@@ -4574,20 +4682,20 @@ function renderYoutubeStatus(st) {
     badgeText = "运行中";
     badgeCls = "badge on";
   }
-  badge.textContent = badgeText;
+  badge.textContent = window.wrelayT(badgeText);
   badge.className = badgeCls;
-  const errorHint = conciseChainStatusError(st, "YouTube");
-  badge.title = failed || st.ok === false ? errorHint : badgeText;
+  const errorHint = window.wrelayT(conciseChainStatusError(st, "YouTube"));
+  badge.title = failed || st.ok === false ? errorHint : "";
   setStatusCardAmbient(badge, badgeCls === "badge on");
   const overviewYoutube = document.getElementById("overviewYoutube");
-  setOverviewRouteStatus(overviewYoutube, badgeText, progressText || "YouTube RSS",
+  setOverviewRouteStatus(overviewYoutube, window.wrelayT(badgeText), progressText || window.wrelayT("YouTube RSS"),
     badgeCls.includes("neutral") ? "neutral" : badgeCls.includes("on") ? "on" : badgeCls.includes("off") ? "off" : "warn");
 
   const summary = document.getElementById("youtubeSummary");
   if (summary) {
     const sendFailed = Number(st.last_failed_count) || 0;
     summary.classList.toggle("err", failed || (!progressText && sendFailed > 0) || st.ok === false);
-    summary.title = failed || st.ok === false ? errorHint : "";
+    summary.removeAttribute("title");
     if (!botUp) {
       summary.textContent = "—";
     } else if (progressText) {
@@ -4601,29 +4709,29 @@ function renderYoutubeStatus(st) {
       const visibleResults = pollCompleted.slice(-3);
       const otherCount = pollCompleted.length - visibleResults.length;
       summary.innerHTML = '<strong>' + escapeHtml(progressText) + '</strong>'
-        + (failedCount ? '<span class="rss-send-fail">检查失败 ' + failedCount + ' 个</span>' : '')
+        + (failedCount ? window.wrelayMarkup('<span class="rss-send-fail">检查失败 ') + failedCount + window.wrelayMarkup(' 个</span>') : '')
         + visibleResults.map(function (item) {
-          const label = resultLabels[item.result] || "检查结束";
+          const label = window.wrelayT(resultLabels[item.result] || "检查结束");
           return '<span>' + escapeHtml(item.name || item.id || "未命名频道") + ' · ' + escapeHtml(label) + '</span>';
         }).join("")
-        + (otherCount ? '<span>还有 ' + otherCount + ' 个频道已完成</span>' : '');
+        + (otherCount ? window.wrelayMarkup('<span>还有 ') + otherCount + window.wrelayMarkup(' 个频道已完成</span>') : '');
     } else if (failed) {
       const configFailed = !!st.config_error || st.last_result === "config_failed";
       const protectionFailed = !configFailed && (!!st.protection_error || st.last_result === "protection_failed");
       const errorLabel = configFailed ? "账号配置读取失败" : protectionFailed ? "投递保护异常" : (st.last_result === "parse_failed" ? "解析异常" : "请求异常");
-      summary.innerHTML = '<strong>' + errorLabel + '</strong><span>' + escapeHtml(errorHint) + '</span><small class="xrss-time">上次轮询 ' + escapeHtml(pollText) + '</small>';
+      summary.innerHTML = '<strong>' + window.wrelayT(errorLabel) + '</strong><span>' + escapeHtml(errorHint) + window.wrelayMarkup('</span><small class="xrss-time">上次轮询 ') + escapeHtml(pollText) + '</small>';
     } else if (st.ok === false) {
-      summary.title = errorHint;
-      summary.innerHTML = '<strong>请求异常</strong><span>' + escapeHtml(errorHint) + '</span><small class="xrss-time">上次轮询 ' + escapeHtml(pollText) + '</small>';
+      summary.innerHTML = window.wrelayMarkup('<strong>请求异常</strong><span>') + escapeHtml(errorHint) + window.wrelayMarkup('</span><small class="xrss-time">上次轮询 ') + escapeHtml(pollText) + '</small>';
+    } else if (sendFailed > 0) {
+      summary.innerHTML = '<strong>' + escapeHtml(window.wrelayT("发送失败：{count}", {count: sendFailed})) + '</strong>' + window.wrelayMarkup('<small class="xrss-time">上次轮询 ') + escapeHtml(pollText) + '</small>';
     } else {
-      summary.innerHTML = '<span>来源 ' + escapeHtml(srcText) + '</span>'
-        + '<small class="xrss-time">上次轮询 ' + escapeHtml(pollText) + '</small>'
-        + '<span>发现 ' + (Number(st.last_new_count) || 0) + ' 条</span>'
-        + '<span>发送 ' + (Number(st.last_sent_count) || 0) + ' 条</span>'
-        + '<span>积压 ' + (Number(st.protection_queue_pending) || 0) + ' 条</span>'
-        + (sendFailed > 0 ? '<span class="rss-send-fail">发送失败 ' + sendFailed + ' 条</span>' : '');
+      summary.innerHTML = window.wrelayMarkup('<span>来源 ') + escapeHtml(srcText) + '</span>'
+        + window.wrelayMarkup('<small class="xrss-time">上次轮询 ') + escapeHtml(pollText) + '</small>'
+        + window.wrelayMarkup('<span>发现 ') + (Number(st.last_new_count) || 0) + window.wrelayMarkup(' 条</span>')
+        + window.wrelayMarkup('<span>发送 ') + (Number(st.last_sent_count) || 0) + window.wrelayMarkup(' 条</span>')
+        + window.wrelayMarkup('<span>积压 ') + (Number(st.protection_queue_pending) || 0) + window.wrelayMarkup(' 条</span>')
+        + (sendFailed > 0 ? window.wrelayMarkup('<span class="rss-send-fail">发送失败 ') + sendFailed + window.wrelayMarkup(' 条</span>') : '');
     }
-    if (failed || st.ok === false) appendRssCounters(summary, st, srcText, "来源", true);
   }
   renderChainStatusShortcut();
   renderPageCredentialShortcut();
@@ -4634,6 +4742,7 @@ function renderSteamStatus(st) {
   const badge = document.getElementById("steamBadge");
   const overview = document.getElementById("overviewSteam");
   const health = Array.isArray(st.source_health) ? st.source_health.filter(Boolean) : [];
+  latestSteamStatus = st;
   const firstSourceError = health.find(item => item.error)?.error;
   const hasError = !!(st.ok === false || st.last_error || firstSourceError);
   const botUp = st.bot_running === true || (st.bot_running === undefined && st.running === true);
@@ -4655,7 +4764,7 @@ function renderSteamStatus(st) {
     const total = Number(st.scan_total) || 0;
     if (total > 0) {
       const scanned = Math.max(0, Math.min(total, Number(st.scanned) || 0));
-      scanProgress = "已检查 " + scanned + "/" + total + " 个游戏";
+      scanProgress = window.wrelayT("已检查 ") + scanned + "/" + total + window.wrelayT(" 个游戏");
     }
   } else if (st.sources_enabled === 0) {
     label = "无启用来源";
@@ -4668,33 +4777,35 @@ function renderSteamStatus(st) {
   const errorHint = state === "off" ? conciseChainStatusError({
     ...st, last_error: st.last_error || firstSourceError, last_result: st.running === true ? "fetch_failed" : "",
   }, "Steam") : "";
+  const localizedLabel = window.wrelayT(label);
+  const localizedErrorHint = errorHint ? window.wrelayT(errorHint) : "";
   const source = st.scanning ? String(st.current_source || "") : "";
-  const tooltip = [label, source, scanProgress, errorHint].filter(Boolean).join(" · ");
-  setOverviewRouteStatus(overview, label, scanProgress || "Steam 游戏与商店监控", state);
+  const tooltip = localizedErrorHint;
+  setOverviewRouteStatus(overview, localizedLabel, scanProgress || window.wrelayT("Steam 游戏与商店监控"), state);
   if (overview) overview.title = tooltip;
   if (badge) {
-    badge.textContent = label;
+    badge.textContent = localizedLabel;
     badge.className = "badge " + state;
     badge.title = tooltip;
   }
   if (summary) {
     summary.classList.toggle("err", state === "off");
     summary.dataset.state = state;
-    summary.title = tooltip;
+    summary.removeAttribute("title");
     const pollText = completedAt ? xrssFmtTime(completedAt) : "—";
-    const lastPoll = '<small class="xrss-time">上次轮询 ' + escapeHtml(pollText) + '</small>';
+    const lastPoll = window.wrelayMarkup('<small class="xrss-time">上次轮询 ') + escapeHtml(pollText) + '</small>';
     if (label === "未运行") {
       summary.textContent = "—";
     } else if (errorHint) {
-      summary.innerHTML = '<strong>' + escapeHtml(label) + '</strong><span>' + escapeHtml(errorHint) + '</span>' + lastPoll;
+      summary.innerHTML = '<strong>' + escapeHtml(localizedLabel) + '</strong><span>' + escapeHtml(localizedErrorHint) + '</span>' + lastPoll;
     } else {
       const scanDetails = [source, scanProgress].filter(Boolean).join(" · ");
       summary.innerHTML = (scanDetails ? '<span>' + escapeHtml(scanDetails) + '</span>' : '')
-        + '<span>来源 ' + (Number(st.sources_enabled) || 0) + ' / ' + (Number(st.sources_total) || 0) + '</span>'
+        + window.wrelayMarkup('<span>来源 ') + (Number(st.sources_enabled) || 0) + ' / ' + (Number(st.sources_total) || 0) + '</span>'
         + lastPoll
-        + '<span>发现 ' + (Number(st.last_new_count) || 0) + ' 条</span>'
-        + '<span>发送 ' + (Number(st.last_sent_count) || 0) + ' 条</span>'
-        + '<span>积压 ' + (Number(st.protection_queue_pending) || 0) + ' 条</span>';
+        + window.wrelayMarkup('<span>发现 ') + (Number(st.last_new_count) || 0) + window.wrelayMarkup(' 条</span>')
+        + window.wrelayMarkup('<span>发送 ') + (Number(st.last_sent_count) || 0) + window.wrelayMarkup(' 条</span>')
+        + window.wrelayMarkup('<span>积压 ') + (Number(st.protection_queue_pending) || 0) + window.wrelayMarkup(' 条</span>');
     }
   }
   renderChainStatusShortcut();
@@ -4798,15 +4909,15 @@ function renderMessageTrace(data) {
   if (!body || !summary) return;
 
   if (!data || data.ok === false) {
-    summary.textContent = localizeUserError(data && data.msg, "机器人未运行");
-    body.innerHTML = '<tr><td colspan="5" class="message-trace-empty">暂时无法读取投递记录</td></tr>';
+    summary.textContent = localizeUserError(data && data.msg, window.wrelayT("机器人未运行"));
+    body.innerHTML = window.wrelayMarkup('<tr><td colspan="5" class="message-trace-empty">暂时无法读取投递记录</td></tr>');
     return;
   }
 
   const entries = Array.isArray(data.entries) ? data.entries : [];
-  summary.textContent = entries.length ? "最近 " + entries.length + " 条投递" : "暂无投递记录";
+  summary.textContent = entries.length ? window.wrelayT("最近 ") + entries.length + window.wrelayT(" 条投递") : window.wrelayT("暂无投递记录");
   if (!entries.length) {
-    body.innerHTML = '<tr><td colspan="5" class="message-trace-empty">暂无投递记录</td></tr>';
+    body.innerHTML = window.wrelayMarkup('<tr><td colspan="5" class="message-trace-empty">暂无投递记录</td></tr>');
     return;
   }
 
@@ -4836,9 +4947,9 @@ function renderRecentMessage(data) {
   const time = document.getElementById("recentMessageTime");
   const entry = data && data.ok !== false && Array.isArray(data.entries) ? data.entries[0] : null;
   if (!entry) {
-    badge.textContent = "暂无投递";
+    badge.textContent = window.wrelayT("暂无投递");
     badge.className = "badge neutral";
-    text.textContent = data && data.ok === false ? "机器人未运行，暂时无法读取投递记录" : "暂无消息记录";
+    text.textContent = data && data.ok === false ? window.wrelayT("机器人未运行，暂时无法读取投递记录") : window.wrelayT("暂无消息记录");
     time.textContent = "";
     return;
   }
@@ -4905,7 +5016,7 @@ async function refreshMessageTrace() {
 // 字段含义 / placeholder 说明 / 校验与错误提示 / 注册逻辑均与原主界面版本一致：
 // 登记为全局 X 转发账号（默认启用），不自动加入任何转发组。
 function openXSourceRegister() {
-  document.getElementById("confirmTitle").textContent = "注册 X 转发账号";
+  document.getElementById("confirmTitle").textContent = window.wrelayT("注册 X 转发账号");
   const body = document.getElementById("confirmBody");
   body.innerHTML = "";
   function field(labelText, placeholder) {
@@ -4913,7 +5024,7 @@ function openXSourceRegister() {
     wrap.style.marginBottom = "10px";
     const label = document.createElement("div");
     label.className = "bf-limit-label";
-    label.textContent = labelText;
+    label.textContent = window.wrelayT(labelText);
     const input = document.createElement("input");
     input.type = "text";
     input.placeholder = placeholder;
@@ -4928,12 +5039,12 @@ function openXSourceRegister() {
   setConfirmButtons("注册", true);
   confirmAction = async function () {
     const handle = input.value.trim().replace(/^@/, "");
-    if (!handle) { showAlert("注册新源", "请先填写 X 账号"); return; }
+    if (!handle) { showAlert(window.wrelayT("注册新源"), window.wrelayT("请先填写 X 账号")); return; }
     if (!Array.isArray(settings.x_rss_sources)) settings.x_rss_sources = [];
     const dup = settings.x_rss_sources.some(function (s) {
       return xSourceKey(s.source).toLowerCase() === handle.toLowerCase();
     });
-    if (dup) { showAlert("注册新源", "该账号已在源列表中"); return; }
+    if (dup) { showAlert(window.wrelayT("注册新源"), window.wrelayT("该账号已在源列表中")); return; }
     settings.x_rss_sources.push({
       source: handle, name: nameInput.value.trim(), enabled: true,
       translation_enabled: true, translation_append_original: true, translation_show_datetime: false,
@@ -4957,9 +5068,9 @@ function openBilibiliSourceRegister() {
   kindWrap.className = "bilibili-source-field";
   const kindLabel = document.createElement("div");
   kindLabel.className = "bilibili-source-field-label";
-  kindLabel.textContent = "来源范围";
+  kindLabel.textContent = window.wrelayT("来源范围");
   const kind = document.createElement("select");
-  kind.innerHTML = '<option value="up">UP 主投稿（UID）</option><option value="tag">标签搜索</option><option value="keyword">关键词搜索</option>';
+  kind.innerHTML = window.wrelayMarkup('<option value="up">UP 主投稿（UID）</option><option value="tag">标签搜索</option><option value="keyword">关键词搜索</option>');
   kindWrap.appendChild(kindLabel);
   kindWrap.appendChild(kind);
   form.appendChild(kindWrap);
@@ -4986,7 +5097,7 @@ function openBilibiliSourceRegister() {
       keyword: ["搜索关键词", ""],
     };
     const prompt = prompts[kind.value] || prompts.up;
-    valueLabel.textContent = prompt[0];
+    valueLabel.textContent = window.wrelayT(prompt[0]);
     valueInput.placeholder = prompt[1];
   }
   kind.addEventListener("change", updateValuePrompt);
@@ -4996,16 +5107,16 @@ function openBilibiliSourceRegister() {
   async function saveSource() {
     const type = kind.value;
     const value = valueInput.value.trim();
-    if (!value) { showAlert("注册 Bilibili 来源", "请填写对应的 UID、标签名称或关键词"); return; }
+    if (!value) { showAlert(window.wrelayT("注册 Bilibili 来源"), window.wrelayT("请填写对应的 UID、标签名称或关键词")); return; }
     if (type === "up" && !/^\d+$/.test(value)) {
-      showAlert("注册 Bilibili 来源", "UP 主来源需要填写数字 UID");
+      showAlert(window.wrelayT("注册 Bilibili 来源"), window.wrelayT("UP 主来源需要填写数字 UID"));
       return;
     }
     if (!Array.isArray(settings.bilibili_sources)) settings.bilibili_sources = [];
     const duplicate = settings.bilibili_sources.some(function (source) {
       return String(source.kind || "up") === type && String(source.value || "").toLowerCase() === value.toLowerCase();
     });
-    if (duplicate) { showAlert("注册 Bilibili 来源", "该来源已经在列表中"); return; }
+    if (duplicate) { showAlert(window.wrelayT("注册 Bilibili 来源"), window.wrelayT("该来源已经在列表中")); return; }
     settings.bilibili_sources.push({
       id: bilibiliSourceId(type, value),
       kind: type,
@@ -5019,7 +5130,7 @@ function openBilibiliSourceRegister() {
     closeBilibiliSourceModal();
     await saveAndReload();
   }
-  document.getElementById("bilibiliSourceModalTitle").textContent = "注册 Bilibili 来源";
+  document.getElementById("bilibiliSourceModalTitle").textContent = window.wrelayT("注册 Bilibili 来源");
   document.getElementById("bilibiliSourceSave").onclick = saveSource;
   document.getElementById("bilibiliSourceModal").style.display = "flex";
 }
@@ -5038,7 +5149,7 @@ function openYoutubeSourceRegister() {
   valueWrap.className = "bilibili-source-field";
   const valueLabel = document.createElement("div");
   valueLabel.className = "bilibili-source-field-label";
-  valueLabel.textContent = "频道链接、用户名或频道 ID";
+  valueLabel.textContent = window.wrelayT("频道链接、用户名或频道 ID");
   const valueInput = document.createElement("input");
   valueInput.type = "text";
   valueInput.autocomplete = "off";
@@ -5051,7 +5162,7 @@ function openYoutubeSourceRegister() {
   nameWrap.className = "bilibili-source-field";
   const nameLabel = document.createElement("div");
   nameLabel.className = "bilibili-source-field-label";
-  nameLabel.textContent = "显示名称（留空使用频道地址）";
+  nameLabel.textContent = window.wrelayT("显示名称（留空使用频道地址）");
   const nameInput = document.createElement("input");
   nameInput.type = "text";
   nameInput.autocomplete = "off";
@@ -5072,7 +5183,7 @@ function openYoutubeSourceRegister() {
   async function saveSource() {
     const value = normalizeYoutubeChannelValue(valueInput.value);
     if (!value) {
-      showAlert("注册 YouTube 频道", "请输入有效的频道主页链接、@开头的频道用户名或频道 ID");
+      showAlert(window.wrelayT("注册 YouTube 频道"), window.wrelayT("请输入有效的频道主页链接、@开头的频道用户名或频道 ID"));
       return;
     }
     if (!Array.isArray(settings.youtube_sources)) settings.youtube_sources = [];
@@ -5080,7 +5191,7 @@ function openYoutubeSourceRegister() {
     const duplicate = settings.youtube_sources.some(function (source) {
       return String(source.id || youtubeSourceId(source.value)) === sourceId;
     });
-    if (duplicate) { showAlert("注册 YouTube 频道", "该频道已经在列表中"); return; }
+    if (duplicate) { showAlert(window.wrelayT("注册 YouTube 频道"), window.wrelayT("该频道已经在列表中")); return; }
     settings.youtube_sources.push({
       id: sourceId,
       kind: "channel",
@@ -5094,8 +5205,8 @@ function openYoutubeSourceRegister() {
     closeYoutubeSourceModal();
     await saveAndReload();
   }
-  document.getElementById("youtubeSourceModalTitle").textContent = "注册 YouTube 频道";
-  document.getElementById("youtubeSourceModalContext").textContent = "填写频道主页链接，或输入 @开头的频道用户名";
+  document.getElementById("youtubeSourceModalTitle").textContent = window.wrelayT("注册 YouTube 频道");
+  document.getElementById("youtubeSourceModalContext").textContent = window.wrelayT("填写频道主页链接，或输入 @开头的频道用户名");
   document.getElementById("youtubeSourceSave").onclick = saveSource;
   document.getElementById("youtubeSourceModal").style.display = "flex";
   valueInput.focus();
@@ -5135,7 +5246,7 @@ function renderIdCell(value) {
   const prefix = escapeHtml(characters.slice(0, -tailLength).join(""));
   const suffix = escapeHtml(characters.slice(-tailLength).join(""));
   return '<div class="id-cell">' +
-    '<span class="mono id-value" role="button" tabindex="0" data-copy-value="' + safe + '" aria-label="' + safe + '，右键复制；聚焦后按 Enter 或空格复制"><span class="middle-value-prefix">' + prefix + '</span><span class="middle-value-suffix">' + suffix + '</span></span>' +
+    '<span class="mono id-value" role="button" tabindex="0" data-copy-value="' + safe + '" aria-label="' + safe + '"><span class="middle-value-prefix">' + prefix + '</span><span class="middle-value-suffix">' + suffix + '</span></span>' +
     '</div>';
 }
 
@@ -5161,7 +5272,7 @@ async function copyTextToClipboard(value) {
       previousFocus.focus({preventScroll: true});
     }
   }
-  if (!copied) throw new Error("复制失败");
+  if (!copied) throw new Error(window.wrelayT("复制失败"));
 }
 
 async function copyForwardingValue(control) {
@@ -5523,24 +5634,24 @@ let confirmAction = null;
 
 function setConfirmButtons(okText, showCancel, cancelText, showOk) {
   const ok = document.getElementById("confirmOk");
-  ok.textContent = okText;
+  ok.textContent = window.wrelayExact(okText);
   ok.classList.toggle("danger", /删除|清空|移出/.test(okText));
   ok.dataset.saveForm = String(okText === "保存");
   ok.style.display = showOk === false ? "none" : "";
   const cancel = document.getElementById("confirmCancel");
   cancel.hidden = !showCancel;
-  cancel.textContent = cancelText || "取消";
+  cancel.textContent = window.wrelayExact(cancelText || "取消");
 }
 
 function showAlert(title, message, opts) {
   scheduledMessageTargetPickerOpen = false;
-  document.getElementById("confirmTitle").textContent = title;
+  document.getElementById("confirmTitle").textContent = window.wrelayExact(title);
   const body = document.getElementById("confirmBody");
   body.innerHTML = "";
   const p = document.createElement("div");
   p.style.whiteSpace = "pre-wrap";
   if (opts && opts.emptyState) p.className = "registration-empty-state";
-  p.textContent = localizeUserError(message);
+  p.textContent = window.wrelayExact(localizeUserError(message));
   body.appendChild(p);
   setConfirmButtons("确定", false);
   confirmAction = null;
@@ -5550,12 +5661,12 @@ function showAlert(title, message, opts) {
 function showConfirmDlg(title, message, onOk, okText) {
   scheduledMessageTargetPickerOpen = false;
   const alreadyOpen = getComputedStyle(document.getElementById("confirmModal")).display !== "none";
-  document.getElementById("confirmTitle").textContent = title;
+  document.getElementById("confirmTitle").textContent = window.wrelayExact(title);
   const body = document.getElementById("confirmBody");
   body.innerHTML = "";
   const p = document.createElement("div");
   p.style.whiteSpace = "pre-wrap";
-  p.textContent = localizeUserError(message);
+  p.textContent = window.wrelayExact(localizeUserError(message));
   body.appendChild(p);
   setConfirmButtons(okText || "确定", true);
   confirmAction = onOk;
@@ -5569,12 +5680,12 @@ function editGroupDetails(group) { editQQDetails(group, true); }
 function editQQDetails(user, isGroup) {
   const openid = String(user.openid);
   const epoch = workspaceEpoch;
-  document.getElementById("confirmTitle").textContent = isGroup ? "编辑群资料" : "编辑用户资料";
+  document.getElementById("confirmTitle").textContent = isGroup ? window.wrelayT("编辑群资料") : window.wrelayT("编辑用户资料");
   const body = document.getElementById("confirmBody");
   body.innerHTML = "";
   function field(labelText, value, maxLength, inputMode) {
     const label = document.createElement("label");
-    label.textContent = labelText;
+    label.textContent = window.wrelayT(labelText);
     label.style.display = "block";
     const input = document.createElement("input");
     input.type = "text";
@@ -5593,12 +5704,12 @@ function editQQDetails(user, isGroup) {
     if (epoch !== workspaceEpoch) return;
     const value = account.value.trim();
     if (value && !/^[0-9]+$/.test(value)) {
-      showAlert("保存失败", (isGroup ? "QQ群号" : "QQ 账号") + "请填写数字，或留空。");
+      showAlert(window.wrelayT("保存失败"), (isGroup ? window.wrelayT("QQ群号") : window.wrelayT("QQ 账号")) + window.wrelayT("请填写数字，或留空。"));
       return;
     }
     const current = (settings[isGroup ? "qq_group_openids" : "qq_user_openids"] || []).find(function (item) { return String(item.openid) === openid; });
     if (!current) {
-      showAlert("保存失败", "该用户已不存在，请刷新后重试。");
+      showAlert(window.wrelayT("保存失败"), window.wrelayT("该用户已不存在，请刷新后重试。"));
       return;
     }
     current.name = name.value.trim();
@@ -5614,7 +5725,7 @@ function showConfirmSelect(title, items, labelFn, onOkSelected, opts) {
   opts = opts || {};
   const defaultChecked = opts.defaultChecked;
   const groupBy = opts.groupBy || null;
-  document.getElementById("confirmTitle").textContent = title;
+  document.getElementById("confirmTitle").textContent = window.wrelayT(title);
   const body = document.getElementById("confirmBody");
   body.innerHTML = "";
   const rows = [];
@@ -5646,7 +5757,7 @@ function showConfirmSelect(title, items, labelFn, onOkSelected, opts) {
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.textContent = displayLabel;
-      link.title = "打开 X 主页";
+      link.title = window.wrelayT("打开 X 主页");
       link.addEventListener("click", function (e) { e.stopPropagation(); });
       name.appendChild(link);
     } else {
@@ -5668,8 +5779,8 @@ function showConfirmSelect(title, items, labelFn, onOkSelected, opts) {
       edit.type = "button";
       edit.innerHTML = SVG_PEN;
        edit.className = "sec rowicon registry-edit-icon";
-      edit.title = "编辑群资料";
-      edit.setAttribute("aria-label", "编辑群资料");
+      edit.title = window.wrelayT("编辑群资料");
+      edit.setAttribute("aria-label", window.wrelayT("编辑群资料"));
       edit.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); opts.onRowEdit(it); });
       row.appendChild(edit);
     }
@@ -5680,8 +5791,8 @@ function showConfirmSelect(title, items, labelFn, onOkSelected, opts) {
       del.innerHTML = opts.rowDeleteIcon || SVG_ORIGINAL_OFF;
       del.className = "danger rowicon";
       del.style.flex = "none";
-      del.title = "删除注册记录";
-      del.setAttribute("aria-label", "删除注册记录");
+      del.title = window.wrelayT("删除注册记录");
+      del.setAttribute("aria-label", window.wrelayT("删除注册记录"));
       del.addEventListener("click", function (e) {
         e.preventDefault();
         e.stopPropagation();
@@ -5740,7 +5851,7 @@ function openBilibiliProtectionModal() {
     const wrapper = document.createElement("label");
     wrapper.className = "bilibili-protection-modal-field";
     const labelText = document.createElement("span");
-    labelText.textContent = label;
+    labelText.textContent = window.wrelayT(label);
     const control = document.createElement("span");
     const input = document.createElement("input");
     input.id = id;
@@ -5750,7 +5861,7 @@ function openBilibiliProtectionModal() {
     input.step = "1";
     input.value = String(value);
     const unitText = document.createElement("span");
-    unitText.textContent = unit;
+    unitText.textContent = window.wrelayT(unit);
     control.appendChild(input);
     control.appendChild(unitText);
     wrapper.appendChild(labelText);
@@ -5772,7 +5883,7 @@ function openBilibiliProtectionModal() {
   const policy = document.createElement("label");
   policy.className = "bilibili-protection-modal-policy";
   const policyText = document.createElement("span");
-  policyText.textContent = "超出时";
+  policyText.textContent = window.wrelayT("超出时");
   const select = document.createElement("select");
   select.id = "bilibiliProtectionOverflowPolicy";
   [
@@ -5781,7 +5892,7 @@ function openBilibiliProtectionModal() {
   ].forEach(function (item) {
     const option = document.createElement("option");
     option.value = item[0];
-    option.textContent = item[1];
+    option.textContent = window.wrelayT(item[1]);
     select.appendChild(option);
   });
   select.value = protection.overflow_policy === "oldest" ? "oldest" : "latest";
@@ -5791,11 +5902,11 @@ function openBilibiliProtectionModal() {
 
   const hint = document.createElement("div");
   hint.style.cssText = "font-size:12px;color:var(--muted);line-height:1.5;";
-  hint.textContent = "保护参数按全部 Bilibili 来源合计生效；积压上限按每个来源计算。";
+  hint.textContent = window.wrelayT("保护参数按全部 Bilibili 来源合计生效；积压上限按每个来源计算。");
   form.appendChild(hint);
   body.appendChild(form);
 
-  document.getElementById("confirmTitle").textContent = "Bilibili 转发保护";
+  document.getElementById("confirmTitle").textContent = window.wrelayT("Bilibili 转发保护");
   setConfirmButtons("保存", true);
   confirmAction = async function () {
     let minInterval = parseInt(document.getElementById("bilibiliProtectionMinSendInterval").value, 10);
@@ -5836,7 +5947,7 @@ function openYoutubeProtectionModal() {
     const wrapper = document.createElement("label");
     wrapper.className = "bilibili-protection-modal-field";
     const labelText = document.createElement("span");
-    labelText.textContent = label;
+    labelText.textContent = window.wrelayT(label);
     const control = document.createElement("span");
     const input = document.createElement("input");
     input.id = id;
@@ -5846,7 +5957,7 @@ function openYoutubeProtectionModal() {
     input.step = "1";
     input.value = String(value);
     const unitText = document.createElement("span");
-    unitText.textContent = unit;
+    unitText.textContent = window.wrelayT(unit);
     control.appendChild(input);
     control.appendChild(unitText);
     wrapper.appendChild(labelText);
@@ -5868,7 +5979,7 @@ function openYoutubeProtectionModal() {
   const policy = document.createElement("label");
   policy.className = "bilibili-protection-modal-policy";
   const policyText = document.createElement("span");
-  policyText.textContent = "超出时";
+  policyText.textContent = window.wrelayT("超出时");
   const select = document.createElement("select");
   select.id = "youtubeProtectionOverflowPolicy";
   [
@@ -5877,7 +5988,7 @@ function openYoutubeProtectionModal() {
   ].forEach(function (item) {
     const option = document.createElement("option");
     option.value = item[0];
-    option.textContent = item[1];
+    option.textContent = window.wrelayT(item[1]);
     select.appendChild(option);
   });
   select.value = protection.overflow_policy === "oldest" ? "oldest" : "latest";
@@ -5887,11 +5998,11 @@ function openYoutubeProtectionModal() {
 
   const hint = document.createElement("div");
   hint.style.cssText = "font-size:12px;color:var(--muted);line-height:1.5;";
-  hint.textContent = "保护参数按全部 YouTube 来源合计生效；积压上限按每个来源计算。";
+  hint.textContent = window.wrelayT("保护参数按全部 YouTube 来源合计生效；积压上限按每个来源计算。");
   form.appendChild(hint);
   body.appendChild(form);
 
-  document.getElementById("confirmTitle").textContent = "YouTube 转发保护";
+  document.getElementById("confirmTitle").textContent = window.wrelayT("YouTube 转发保护");
   setConfirmButtons("保存", true);
   confirmAction = async function () {
     let minInterval = parseInt(document.getElementById("youtubeProtectionMinSendInterval").value, 10);
@@ -5932,7 +6043,7 @@ function openXProtectionModal() {
     const wrapper = document.createElement("label");
     wrapper.className = "bilibili-protection-modal-field";
     const labelText = document.createElement("span");
-    labelText.textContent = label;
+    labelText.textContent = window.wrelayT(label);
     const control = document.createElement("span");
     const input = document.createElement("input");
     input.id = id;
@@ -5942,7 +6053,7 @@ function openXProtectionModal() {
     input.step = "1";
     input.value = String(value);
     const unitText = document.createElement("span");
-    unitText.textContent = unit;
+    unitText.textContent = window.wrelayT(unit);
     control.appendChild(input);
     control.appendChild(unitText);
     wrapper.appendChild(labelText);
@@ -5964,7 +6075,7 @@ function openXProtectionModal() {
   const policy = document.createElement("label");
   policy.className = "bilibili-protection-modal-policy";
   const policyText = document.createElement("span");
-  policyText.textContent = "超出时";
+  policyText.textContent = window.wrelayT("超出时");
   const select = document.createElement("select");
   select.id = "xProtectionOverflowPolicy";
   [
@@ -5973,7 +6084,7 @@ function openXProtectionModal() {
   ].forEach(function (item) {
     const option = document.createElement("option");
     option.value = item[0];
-    option.textContent = item[1];
+    option.textContent = window.wrelayT(item[1]);
     select.appendChild(option);
   });
   select.value = protection.overflow_policy === "oldest" ? "oldest" : "latest";
@@ -5983,11 +6094,11 @@ function openXProtectionModal() {
 
   const hint = document.createElement("div");
   hint.style.cssText = "font-size:12px;color:var(--muted);line-height:1.5;";
-  hint.textContent = "限速按全部 X 来源合计；积压按每个来源计算。默认 5 秒间隔、每小时 300 条、每源 100 条。";
+  hint.textContent = window.wrelayT("限速按全部 X 来源合计；积压按每个来源计算。默认 5 秒间隔、每小时 300 条、每源 100 条。");
   form.appendChild(hint);
   body.appendChild(form);
 
-  document.getElementById("confirmTitle").textContent = "X 投递保护";
+  document.getElementById("confirmTitle").textContent = window.wrelayT("X 投递保护");
   setConfirmButtons("保存", true);
   confirmAction = async function () {
     let minInterval = parseInt(document.getElementById("xProtectionMinSendInterval").value, 10);
@@ -6027,7 +6138,7 @@ async function openRegistrationReview(kind) {
   regReviewKind = kind;
   // 隐藏"确定"，显示"关闭"（审核按钮在每条申请右侧）
   setConfirmButtons("", true, "关闭", false);
-  document.getElementById("confirmTitle").textContent = "加载中…";
+  document.getElementById("confirmTitle").textContent = window.wrelayT("加载中…");
   document.getElementById("confirmBody").innerHTML = "";
   document.getElementById("confirmModal").style.display = "flex";
   let data = null;
@@ -6041,13 +6152,13 @@ function renderRegistrationReview(data) {
   const body = document.getElementById("confirmBody");
   const items = (data && data[regReviewKind]) || [];
   document.getElementById("confirmTitle").textContent =
-    (regReviewKind === "groups" ? "群注册审核" : "用户注册审核")
-    + (items.length ? "（" + items.length + " 条待审）" : "");
+    (regReviewKind === "groups" ? window.wrelayT("群注册审核") : window.wrelayT("用户注册审核"))
+    + (items.length ? "（" + items.length + window.wrelayT(" 条待审）") : "");
   body.innerHTML = "";
   if (!items.length) {
     const empty = document.createElement("div");
     empty.className = "registration-empty-state";
-    empty.textContent = "暂无待审核申请";
+    empty.textContent = window.wrelayT("暂无待审核申请");
     body.appendChild(empty);
   }
   let codeFilter = null;
@@ -6055,17 +6166,17 @@ function renderRegistrationReview(data) {
   if (items.length) {
     const filterHint = document.createElement("div");
     filterHint.style.cssText = "font-size:12px;color:var(--muted);margin:0 0 6px;";
-    filterHint.textContent = "输入申请人提供的识别码，可快速定位待审核记录。";
+    filterHint.textContent = window.wrelayT("输入申请人提供的识别码，可快速定位待审核记录。");
     body.appendChild(filterHint);
     codeFilter = document.createElement("input");
     codeFilter.type = "search";
-    codeFilter.setAttribute("aria-label", "按申请识别码筛选");
+    codeFilter.setAttribute("aria-label", window.wrelayT("按申请识别码筛选"));
     codeFilter.style.cssText = "width:100%;box-sizing:border-box;margin:0 0 8px;";
     body.appendChild(codeFilter);
     noMatch = document.createElement("div");
     noMatch.className = "registration-empty-state";
     noMatch.style.display = "none";
-    noMatch.textContent = "暂无匹配的申请";
+    noMatch.textContent = window.wrelayT("暂无匹配的申请");
     body.appendChild(noMatch);
   }
   const reviewRows = [];
@@ -6085,21 +6196,21 @@ function renderRegistrationReview(data) {
     info.className = "registration-review-info";
     info.innerHTML =
       '<div>' + escapeHtml(label) + (it.bot_id ? '' : ' · 历史申请，归属未知，审核将加入当前账号') + '</div>' +
-      '<div style="font-size:12px;color:var(--name-green);">申请识别码：' + escapeHtml(it.application_code || "旧申请需重新提交") + '</div>' +
+      window.wrelayMarkup('<div style="font-size:12px;color:var(--name-green);">申请识别码：') + escapeHtml(it.application_code || "旧申请需重新提交") + '</div>' +
       '<div class="mono" style="font-size:11px;color:var(--muted);word-break:break-all;">' + escapeHtml(it.openid) + '</div>';
     row.appendChild(info);
     const ok = document.createElement("button");
     ok.className = "sec rowicon";
     ok.innerHTML = SVG_ORIGINAL_ON;
-    ok.title = "通过审核";
-    ok.setAttribute("aria-label", "通过审核");
+    ok.title = window.wrelayT("通过审核");
+    ok.setAttribute("aria-label", window.wrelayT("通过审核"));
     ok.style.cssText = "color:var(--name-green);border-color:var(--ok-border);";
     ok.addEventListener("click", function () { reviewRegistration(it.openid, "approve"); });
     const no = document.createElement("button");
     no.className = "danger rowicon";
     no.innerHTML = SVG_ORIGINAL_OFF;
-    no.title = "拒绝审核";
-    no.setAttribute("aria-label", "拒绝审核");
+    no.title = window.wrelayT("拒绝审核");
+    no.setAttribute("aria-label", window.wrelayT("拒绝审核"));
     no.addEventListener("click", function () { reviewRegistration(it.openid, "reject"); });
     row.appendChild(ok);
     row.appendChild(no);
@@ -6123,7 +6234,7 @@ function renderRegistrationReview(data) {
 async function reviewRegistration(openid, action) {
   const r = await jpost("/api/registrations/review", {kind: regReviewKind, openid: openid, action: action});
   if (!r.ok) {
-    showAlert("审核失败", r.msg || "操作失败");
+    showAlert(window.wrelayT("审核失败"), r.msg || window.wrelayT("操作失败"));
     return;
   }
   if (r.settings) {
@@ -6222,10 +6333,10 @@ function renderFilterList(kind) {
     del.type = "button";
     del.className = "flt-chip-x";
     del.innerHTML = SVG_ORIGINAL_OFF;
-    del.title = "删除这条筛选规则";
+    del.title = window.wrelayT("删除这条筛选规则");
     del.setAttribute("aria-label", del.title);
     del.addEventListener("click", function () {
-      showConfirmDlg("删除筛选规则", "删除这条筛选规则？保存后生效。", function () {
+      showConfirmDlg(window.wrelayT("删除筛选规则"), window.wrelayT("删除这条筛选规则？保存后生效。"), function () {
         items.splice(i, 1);
         renderFilterList(kind);
       }, "删除");
@@ -6265,7 +6376,7 @@ function makeFilterCheckbox(type, selected, onChange, disabled) {
   input.addEventListener("change", function () {
     if (onChange(input.checked) === false) input.checked = !input.checked;
   });
-  label.append(input, document.createTextNode(type));
+  label.append(input, document.createTextNode(window.wrelayT(type)));
   return label;
 }
 
@@ -6421,7 +6532,7 @@ const MULTI_LINK_SCOPE_META = Object.freeze({
 function renderMultiLinkScopeSwitch(tabs, scopeAttribute, activeScope) {
   tabs.classList.add("multi-chain-switch");
   tabs.setAttribute("role", "group");
-  tabs.setAttribute("aria-label", "选择转发链路");
+  tabs.setAttribute("aria-label", window.wrelayT("选择转发链路"));
   tabs.querySelectorAll(".fscope-tab").forEach(function (tab) {
     const scope = tab.dataset[scopeAttribute];
     const meta = MULTI_LINK_SCOPE_META[scope];
@@ -6438,8 +6549,8 @@ function renderMultiLinkScopeSwitch(tabs, scopeAttribute, activeScope) {
     }
     const active = scope === activeScope;
     tab.classList.toggle("active", active);
-    tab.setAttribute("aria-label", meta.label);
-    tab.setAttribute("title", meta.label);
+    tab.setAttribute("aria-label", window.wrelayT(meta.label));
+    tab.setAttribute("title", window.wrelayT(meta.label));
     tab.setAttribute("aria-pressed", active ? "true" : "false");
   });
 }
@@ -6460,7 +6571,7 @@ function renderRelayChannelsList() {
   const saveButton = document.getElementById("relayChannelsSave");
   const doneButton = document.querySelector("#relayChannelsModal .relay-channels-actions [data-close]");
   if (saveButton) saveButton.style.display = isBilibili ? "none" : "";
-  if (doneButton) doneButton.textContent = isBilibili ? "完成" : "取消";
+  if (doneButton) doneButton.textContent = isBilibili ? window.wrelayT("完成") : window.wrelayT("取消");
   const items = !settings
     ? []
     : isX
@@ -6470,16 +6581,17 @@ function renderRelayChannelsList() {
         : settings.discord_channels;
   const channels = Array.isArray(items) ? items : [];
   const entryName = isX ? "账号" : isBilibili ? "来源" : "频道";
-  document.getElementById("relayChannelsTitle").textContent = "已注册" + entryName;
+  const localizedEntryName = window.wrelayT(entryName);
+  document.getElementById("relayChannelsTitle").textContent = window.wrelayT("已注册") + localizedEntryName;
   const description = document.querySelector("#relayChannelsModal .relay-channels-desc");
   description.style.display = isX || isBilibili ? "" : "none";
   description.textContent = isX
-    ? "这里显示全部已登记的 X 账号。修改备注后点击保存即可。"
+    ? window.wrelayT("这里显示全部已登记的 X 账号。修改备注后点击保存即可。")
     : isBilibili
-      ? "这里显示全部已登记的 Bilibili 来源；来源名称直接使用 UID、标签或关键词。"
+      ? window.wrelayT("这里显示全部已登记的 Bilibili 来源；来源名称直接使用 UID、标签或关键词。")
       : "";
   if (!channels.length) {
-    list.innerHTML = '<div class="relay-channels-empty">当前没有已注册' + entryName + "</div>";
+    list.innerHTML = window.wrelayMarkup('<div class="relay-channels-empty">当前没有已注册') + localizedEntryName + "</div>";
   } else {
     channels.forEach(function (channel, index) {
       const id = isX
@@ -6502,7 +6614,7 @@ function renderRelayChannelsList() {
           link.target = "_blank";
           link.rel = "noopener noreferrer";
           link.textContent = "@" + id;
-          link.title = "打开 X 主页";
+          link.title = window.wrelayT("打开 X 主页");
           name.appendChild(link);
         } else {
           name.textContent = "@" + id;
@@ -6520,7 +6632,7 @@ function renderRelayChannelsList() {
           link.target = "_blank";
           link.rel = "noopener noreferrer";
           link.textContent = "# " + realName;
-          link.title = "打开 Discord 频道";
+          link.title = window.wrelayT("打开 Discord 频道");
           name.appendChild(link);
         } else {
           name.textContent = realName ? "# " + realName : "# " + (channel.name || id);
@@ -6539,7 +6651,7 @@ function renderRelayChannelsList() {
         input.type = "text";
         input.value = channel.name || "";
         input.dataset.index = String(index);
-        input.setAttribute("aria-label", isX ? "账号中文备注" : "频道中文备注");
+        input.setAttribute("aria-label", isX ? window.wrelayT("账号中文备注") : window.wrelayT("频道中文备注"));
         row.appendChild(input);
       }
       list.appendChild(row);
@@ -6680,12 +6792,12 @@ function openSourceContentEditor(scope, sourceId) {
     const label = document.createElement("label");
     label.className = "source-content-field";
     const caption = document.createElement("span");
-    caption.textContent = labelText;
+    caption.textContent = window.wrelayT(labelText);
     input.type = "text";
     input.value = value || "";
     input.maxLength = 300;
     input.autocomplete = "off";
-    if (placeholder) input.placeholder = placeholder;
+    if (placeholder) input.placeholder = window.wrelayT(placeholder);
     label.append(caption, input);
     form.appendChild(label);
   }
@@ -6703,18 +6815,18 @@ function openSourceContentEditor(scope, sourceId) {
         : "@example";
   field(addressLabel, addressInput, addressValue, addressPlaceholder);
   body.appendChild(form);
-  document.getElementById("confirmTitle").textContent = "编辑来源内容";
+  document.getElementById("confirmTitle").textContent = window.wrelayT("编辑来源内容");
   setConfirmButtons("保存", true);
   confirmAction = async function () {
     if (epoch !== workspaceEpoch) return;
     const source = findSourceById(scope, sourceId);
     if (!source) {
-      showAlert("保存失败", "该来源已变化，请重新打开编辑窗口。");
+      showAlert(window.wrelayT("保存失败"), window.wrelayT("该来源已变化，请重新打开编辑窗口。"));
       return;
     }
     let nextAddress = addressInput.value.trim();
     if (!nextAddress) {
-      showAlert("无法保存", "来源地址不能为空。");
+      showAlert(window.wrelayT("无法保存"), window.wrelayT("来源地址不能为空。"));
       return;
     }
     if (scope === "channel" && /^https?:\/\//i.test(nextAddress)) {
@@ -6723,25 +6835,25 @@ function openSourceContentEditor(scope, sourceId) {
         nextAddress = segments.length >= 3 && segments[0].toLowerCase() === "channels" ? segments[2] : "";
       } catch (error) { nextAddress = ""; }
       if (!/^\d{15,22}$/.test(nextAddress)) {
-        showAlert("无法保存", "请输入有效的 Discord 频道 ID 或频道链接。");
+        showAlert(window.wrelayT("无法保存"), window.wrelayT("请输入有效的 Discord 频道 ID 或频道链接。"));
         return;
       }
     } else if (scope === "channel" && !/^\d{15,22}$/.test(nextAddress)) {
-      showAlert("无法保存", "请输入有效的 Discord 频道 ID 或频道链接。");
+      showAlert(window.wrelayT("无法保存"), window.wrelayT("请输入有效的 Discord 频道 ID 或频道链接。"));
       return;
     } else if (scope === "xsource") {
       if (/^@/.test(nextAddress)) nextAddress = nextAddress.replace(/^@+/, "");
       if (/\s/.test(nextAddress)) {
-        showAlert("无法保存", "X 来源地址中不能包含空格。");
+        showAlert(window.wrelayT("无法保存"), window.wrelayT("X 来源地址中不能包含空格。"));
         return;
       }
     } else if (scope === "bsource" && source.kind === "up" && !/^\d+$/.test(nextAddress)) {
-      showAlert("无法保存", "UP 主来源地址必须是数字 UID。");
+      showAlert(window.wrelayT("无法保存"), window.wrelayT("UP 主来源地址必须是数字 UID。"));
       return;
     } else if (scope === "youtubeSource") {
       nextAddress = normalizeYoutubeChannelValue(nextAddress);
       if (!nextAddress) {
-        showAlert("无法保存", "请输入有效的 YouTube 频道 ID、@handle 或频道地址。");
+        showAlert(window.wrelayT("无法保存"), window.wrelayT("请输入有效的 YouTube 频道 ID、@handle 或频道地址。"));
         return;
       }
     }
@@ -6759,7 +6871,7 @@ function openSourceContentEditor(scope, sourceId) {
       return scope === "xsource" ? candidate.toLowerCase() === nextId.toLowerCase() : candidate === nextId;
     });
     if (duplicate) {
-      showAlert("无法保存", "该来源地址已存在。");
+      showAlert(window.wrelayT("无法保存"), window.wrelayT("该来源地址已存在。"));
       return;
     }
 
@@ -6797,8 +6909,8 @@ function prepareFilterModal(config, label) {
   const c = config || {};
   document.getElementById("filterModal").classList.toggle("manual-relay-filter-modal", !!MANUAL_RELAY_SCOPE_META[filterEditScope]);
   document.getElementById("filterTypeHint").textContent = MANUAL_RELAY_SCOPE_META[filterEditScope]
-    ? "（只对当前授权用户生效；未选择时不转发任何类型）"
-    : "（未选择时转发全部类型；与推文/投稿类型同时启用时需同时符合）";
+    ? window.wrelayT("（只对当前授权用户生效；未选择时不转发任何类型）")
+    : window.wrelayT("（未选择时转发全部类型；与推文/投稿类型同时启用时需同时符合）");
   document.getElementById("filterChanName").textContent = label;
   // 受众筛选（用户名/关键词）只在 Discord 频道与 X/Bilibili/YouTube 来源弹窗出现。
   const showAudienceFields = ["channel", "xsource", "bsource", "youtubeSource"].includes(filterEditScope);
@@ -6809,9 +6921,9 @@ function prepareFilterModal(config, label) {
   const keywordField = document.getElementById("filterKeywordField");
   if (keywordField) keywordField.style.display = showAudienceFields ? "flex" : "none";
   const keywordTitle = document.getElementById("filterKeywordTitle");
-  if (keywordTitle) keywordTitle.firstChild.textContent = filterEditScope === "xsource" ? "关键词/话题 " : "关键词筛选 ";
+  if (keywordTitle) keywordTitle.firstChild.textContent = filterEditScope === "xsource" ? window.wrelayT("关键词/话题 ") : window.wrelayT("关键词筛选 ");
   const keywordInput = document.getElementById("filterKeywordInput");
-  if (keywordInput) keywordInput.setAttribute("aria-label", filterEditScope === "xsource" ? "关键词或话题" : "关键词");
+  if (keywordInput) keywordInput.setAttribute("aria-label", filterEditScope === "xsource" ? window.wrelayT("关键词或话题") : window.wrelayT("关键词"));
   // 消息类型筛选对所有 scope 都可用：Discord 频道与手动转发用六类型集合，
   // X 用文字/图片/视频，Bilibili 用文字/图片/链接/视频。
   // 曾误写成只允许 channel/xsource/bsource，导致手动转发（relay/xrelay/birelay）
@@ -6986,7 +7098,7 @@ document.getElementById("filterSave").addEventListener("click", async function (
   if (MANUAL_RELAY_SCOPE_META[filterEditScope]) {
     const user = filterManualTarget && (settings.qq_user_openids || []).find(item => String(item.openid) === filterManualTarget.id);
     if (!user || filterManualTarget.epoch !== workspaceEpoch) {
-      showAlert("保存失败", "用户或账号已变化，请重新打开内容筛选。");
+      showAlert(window.wrelayT("保存失败"), window.wrelayT("用户或账号已变化，请重新打开内容筛选。"));
       return;
     }
     const key = MANUAL_RELAY_SCOPE_META[filterEditScope].key;
@@ -7007,7 +7119,7 @@ document.getElementById("filterSave").addEventListener("click", async function (
     if (!filterSourceTarget || filterSourceTarget.epoch !== workspaceEpoch) return;
     const c = findSourceById(filterEditScope, filterSourceTarget.id);
     if (!c) {
-      showAlert("保存失败", "该来源已变化，请重新打开内容筛选。");
+      showAlert(window.wrelayT("保存失败"), window.wrelayT("该来源已变化，请重新打开内容筛选。"));
       return;
     }
     c.translation_enabled = document.getElementById("filterTranslationEnabled").checked;
@@ -7070,7 +7182,7 @@ async function saveAndReloadWithImageCard(changes) {
 
 async function saveAndReload() {
   if (settings?._profile_bot && settings._profile_bot !== currentQQBotId()) {
-    showAlert("保存失败", "账号正在切换，请等待配置加载完成"); return false;
+    showAlert(window.wrelayT("保存失败"), window.wrelayT("账号正在切换，请等待配置加载完成")); return false;
   }
   const epoch = workspaceEpoch;
   const result = await jpost("/api/settings/save", settings);
@@ -7081,9 +7193,9 @@ async function saveAndReload() {
       if (epoch !== workspaceEpoch) return false;
       settings = loaded;
       renderSettings();
-      showAlert("配置已刷新", "配置已被其他操作修改，当前页面已刷新，请重新确认本次修改。");
+      showAlert(window.wrelayT("配置已刷新"), window.wrelayT("配置已被其他操作修改，当前页面已刷新，请重新确认本次修改。"));
     } else {
-      showAlert("保存失败", result.msg || "配置保存失败");
+      showAlert(window.wrelayT("保存失败"), result.msg || window.wrelayT("配置保存失败"));
     }
     return false;
   }
@@ -7114,15 +7226,15 @@ function renderQQBotRows() {
   const body = document.getElementById("qqConfigBots");
   body.innerHTML = qqBotDraft.map(function (bot, index) {
     return '<div class="qq-bot-form-row">' +
-      '<label class="credential-enabled"><input type="checkbox" class="qq-bot-enabled" data-i="' + index + '"' + (bot.enabled !== false ? ' checked' : '') + ' aria-label="启用此 QQ Bot"></label>' +
-      '<label style="font-size:13px;color:var(--muted);">账号名称<input class="qq-bot-name" data-i="' + index + '" maxlength="80" value="' + escapeHtml(bot.name || "") + '" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;"></label>' +
+      '<label class="credential-enabled"><input type="checkbox" class="qq-bot-enabled" data-i="' + index + '"' + (bot.enabled !== false ? ' checked' : '') + window.wrelayMarkup(' aria-label="启用此 QQ Bot"></label>') +
+      window.wrelayMarkup('<label style="font-size:13px;color:var(--muted);">账号名称<input class="qq-bot-name" data-i="') + index + '" maxlength="80" value="' + escapeHtml(bot.name || "") + '" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;"></label>' +
       '<label style="font-size:13px;color:var(--muted);">AppID<input class="qq-bot-appid" data-i="' + index + '" value="' + escapeHtml(bot.appid || "") + '" autocomplete="off" spellcheck="false" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;"></label>' +
       '<label style="font-size:13px;color:var(--muted);">AppSecret<input class="qq-bot-secret" data-i="' + index + '" type="password" value="' + escapeHtml(bot.secret || "") + '" autocomplete="new-password" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;"></label>' +
-      '<button type="button" class="danger rowicon qq-bot-remove" data-i="' + index + '" aria-label="删除此 Bot" ' + (qqBotDraft.length === 1 && !personalQQConnections.some(item => item.enabled) ? 'disabled title="至少保留一个 Bot"' : 'title="删除此 Bot"') + '>' + mcIcon("delete-2", 16) + '</button></div>';
+      '<button type="button" class="danger rowicon qq-bot-remove" data-i="' + index + '" aria-label="' + window.wrelayT("删除此 Bot") + '" ' + (qqBotDraft.length === 1 && !personalQQConnections.some(item => item.enabled) ? 'disabled title="' + window.wrelayT("至少保留一个 Bot") + '"' : 'title="' + window.wrelayT("删除此 Bot") + '"') + '>' + mcIcon("delete-2", 16) + '</button></div>';
   }).join("");
   body.querySelectorAll(".qq-bot-remove").forEach(function (button) {
     button.addEventListener("click", function () {
-      showConfirmDlg("删除 Bot 配置", "从当前编辑列表删除这个 Bot？保存后生效。", function () {
+      showConfirmDlg(window.wrelayT("删除 Bot 配置"), window.wrelayT("从当前编辑列表删除这个 Bot？保存后生效。"), function () {
         collectQQBotRows();
         qqBotDraft.splice(Number(button.dataset.i), 1);
         renderQQBotRows();
@@ -7148,7 +7260,7 @@ async function openQQConfigModal() {
     if (!qqBotDraft.length && !personalQQConnections.some(item => item.enabled)) qqBotDraft = [{appid: ""}];
     renderQQBotRows();
   } else {
-    showAlert("读取配置失败", (r && r.msg) || "无法读取当前 QQ Bot 配置");
+    showAlert(window.wrelayT("读取配置失败"), (r && r.msg) || window.wrelayT("无法读取当前 QQ Bot 配置"));
   }
 }
 async function saveQQConfig() {
@@ -7159,7 +7271,7 @@ async function saveQQConfig() {
     const enabled = document.querySelector('.qq-bot-enabled[data-i="' + index + '"]').checked;
     return {appid: appid, name: name, secret: secret, enabled: enabled};
   });
-  if (bots.some(function (bot) { return !bot.appid; })) { showAlert("QQ Bot 配置", "AppID 不能为空"); return; }
+  if (bots.some(function (bot) { return !bot.appid; })) { showAlert(window.wrelayT("QQ Bot 配置"), window.wrelayT("AppID 不能为空")); return; }
   const saveBtn = document.getElementById("qqConfigSave");
   saveBtn.disabled = true;
   let r;
@@ -7168,7 +7280,7 @@ async function saveQQConfig() {
   } catch (e) { r = { ok: false, msg: "保存失败，请重试" }; }
   if (!r || !r.ok) {
     saveBtn.disabled = false;
-    showAlert("保存失败", (r && r.msg) || "保存 QQ Bot 配置失败");
+    showAlert(window.wrelayT("保存失败"), (r && r.msg) || window.wrelayT("保存 QQ Bot 配置失败"));
     return;
   }
   if (Array.isArray(r.bots)) {
@@ -7184,7 +7296,7 @@ async function saveQQConfig() {
     } catch (e) { rr = { ok: false }; }
     if (!rr || !rr.ok) {
       saveBtn.disabled = false;
-      showAlert("配置已保存", "配置已保存，但机器人重启失败，请稍后手动重启");
+      showAlert(window.wrelayT("配置已保存"), window.wrelayT("配置已保存，但机器人重启失败，请稍后手动重启"));
       return;
     }
   }
@@ -7247,7 +7359,7 @@ function renderAiProfileEditor() {
   const profile = activeAiDraftProfile();
   const summary = document.getElementById("aiProfileEditorSummary");
   if (!summary || !profile) return;
-  summary.textContent = "配置详情：" + (profile.name || profile.id || "当前配置") + (profile.model ? " · " + profile.model : "");
+  summary.textContent = window.wrelayT("配置详情：") + (profile.name || profile.id || window.wrelayT("当前配置")) + (profile.model ? " · " + profile.model : "");
   document.getElementById("aiProfileName").value = profile.name || "";
   document.getElementById("aiBaseUrl").value = profile.base_url || "";
   document.getElementById("aiModel").value = profile.model || "";
@@ -7383,9 +7495,9 @@ function renderAiModelPriorityList() {
     else if (test && test.ok === false) failureCount += 1;
     else if (!test && profile.last_tested_model && profile.last_tested_model === profile.model) successCount += 1;
   });
-  summary.textContent = "模型优先级（可用 " + successCount + " · 失败 " + failureCount + " · 共 " + profileIds.length + "）";
+  summary.textContent = window.wrelayT("模型优先级（可用 ") + successCount + window.wrelayT(" · 失败 ") + failureCount + window.wrelayT(" · 共 ") + profileIds.length + "）";
   if (!orderedIds.length) {
-    list.innerHTML = '<div class="ai-model-priority-empty">尚未添加 AI 模型配置。</div>';
+    list.innerHTML = window.wrelayMarkup('<div class="ai-model-priority-empty">尚未添加 AI 模型配置。</div>');
     return;
   }
 
@@ -7406,7 +7518,7 @@ function renderAiModelPriorityList() {
     const orderLabel = index === 0 ? "首选" : "备用 " + index;
     const selected = String(id) === String(aiProfileDraft.active);
     return '<div class="ai-model-priority-row' + (selected ? ' selected' : '') + '" data-profile-id="' + escapeHtml(id) + '" role="listitem" tabindex="0" aria-current="' + (selected ? 'true' : 'false') + '" title="点击选择并编辑此配置">' +
-      '<button class="ai-model-priority-handle" type="button" draggable="true" title="拖动调整模型优先级" aria-label="拖动调整模型优先级">' + SVG_GRIP + '</button>' +
+      window.wrelayMarkup('<button class="ai-model-priority-handle" type="button" draggable="true" title="拖动调整模型优先级" aria-label="拖动调整模型优先级">') + SVG_GRIP + '</button>' +
       '<span class="ai-model-priority-rank">' + orderLabel + '</span>' +
       '<div class="ai-model-priority-copy"><strong>' + escapeHtml(String(profile.model || "未填写模型")) + '</strong>' +
         '<small>' + escapeHtml(String(profile.name || profile.id)) + '</small></div>' +
@@ -7557,7 +7669,7 @@ async function testAiApi() {
   captureAiProfileEditorFields(profile);
   button.disabled = true;
   if (allButton) allButton.disabled = true;
-  status.textContent = "检测中…";
+  status.textContent = window.wrelayT("检测中…");
   const result = await testAiProfile(profile);
   status.textContent = result.message;
   button.disabled = false;
@@ -7579,7 +7691,7 @@ async function testAllAiApis() {
     .filter(Boolean);
   let successCount = 0;
   for (let i = 0; i < profiles.length; i += 1) {
-    status.textContent = "正在检测全部 API（" + (i + 1) + "/" + profiles.length + "）…";
+    status.textContent = window.wrelayT("正在检测全部 API（") + (i + 1) + "/" + profiles.length + "）…";
     const result = await testAiProfile(profiles[i]);
     if (result.result && result.result.ok) successCount += 1;
   }
@@ -7603,7 +7715,7 @@ async function openTranslationCredentialsModal() {
   renderAiProfileEditor();
   document.getElementById("tencentSecretId").value = "";
   document.getElementById("tencentSecretKey").value = "";
-  document.getElementById("tencentConfigStatus").textContent = "TMT 配置状态读取中……";
+  document.getElementById("tencentConfigStatus").textContent = window.wrelayT("TMT 配置状态读取中……");
   document.getElementById("translationConfigModal").style.display = "none";
   document.getElementById("translationCredentialsModal").style.display = "flex";
   let r;
@@ -7613,31 +7725,31 @@ async function openTranslationCredentialsModal() {
   const keyReady = !!configured.WRELAY_TENCENT_SECRET_KEY;
   const status = document.getElementById("tencentConfigStatus");
   if (!r || !r.ok) {
-    status.textContent = localizeUserError((r && r.msg), "无法读取 TMT 配置状态");
+    status.textContent = localizeUserError((r && r.msg), window.wrelayT("无法读取 TMT 配置状态"));
   } else if (idReady && keyReady) {
-    status.textContent = "TMT SecretId / SecretKey 已配置。";
+    status.textContent = window.wrelayT("TMT SecretId / SecretKey 已配置。");
   } else {
-    status.textContent = "TMT 密钥尚未完整配置，请填写 SecretId 和 SecretKey。";
+    status.textContent = window.wrelayT("TMT 密钥尚未完整配置，请填写 SecretId 和 SecretKey。");
   }
 }
 async function saveTranslationConfig() {
   const profile = activeAiDraftProfile();
-  if (!profile) { showAlert("保存失败", "请先新增或选择一个 AI 配置"); return; }
+  if (!profile) { showAlert(window.wrelayT("保存失败"), window.wrelayT("请先新增或选择一个 AI 配置")); return; }
   captureAiProfileEditorFields(profile);
   captureAiApiKeyDraft();
-  if (!profile.name) { showAlert("保存失败", "配置名称不能为空"); return; }
-  if (!profile.api_key_env) { showAlert("保存失败", "API 密钥环境变量名不能为空"); return; }
+  if (!profile.name) { showAlert(window.wrelayT("保存失败"), window.wrelayT("配置名称不能为空")); return; }
+  if (!profile.api_key_env) { showAlert(window.wrelayT("保存失败"), window.wrelayT("API 密钥环境变量名不能为空")); return; }
   const aiEnvUpdates = new Map();
   for (const item of aiProfileDraft.profiles) {
     const envName = String(item.api_key_env || "").trim();
     const draftKey = String((aiProfileDraft.apiKeys || {})[String(item.id)] || "").trim();
     if (!draftKey) continue;
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(envName)) {
-      showAlert("保存失败", "配置「" + String(item.name || item.id) + "」的 API 密钥环境变量名格式不正确");
+      showAlert(window.wrelayT("保存失败"), window.wrelayT("配置「") + String(item.name || item.id) + window.wrelayT("」的 API 密钥环境变量名格式不正确"));
       return;
     }
     if (aiEnvUpdates.has(envName) && aiEnvUpdates.get(envName) !== draftKey) {
-      showAlert("保存失败", "多个配置使用了同一密钥环境变量，但填写了不同密钥；请为它们设置不同的环境变量名");
+      showAlert(window.wrelayT("保存失败"), window.wrelayT("多个配置使用了同一密钥环境变量，但填写了不同密钥；请为它们设置不同的环境变量名"));
       return;
     }
     aiEnvUpdates.set(envName, draftKey);
@@ -7657,7 +7769,7 @@ async function saveTranslationConfig() {
   if (!envResult || !envResult.ok) {
     saveBtn.disabled = false;
     cancelBtn.disabled = false;
-    showAlert("保存失败", (envResult && envResult.msg) || "保存腾讯 TMT 密钥失败");
+    showAlert(window.wrelayT("保存失败"), (envResult && envResult.msg) || window.wrelayT("保存腾讯 TMT 密钥失败"));
     return;
   }
   for (const [envName, keyValue] of aiEnvUpdates.entries()) {
@@ -7671,7 +7783,7 @@ async function saveTranslationConfig() {
     if (!aiEnvResult || !aiEnvResult.ok) {
       saveBtn.disabled = false;
       cancelBtn.disabled = false;
-      showAlert("保存失败", (aiEnvResult && aiEnvResult.msg) || "保存 AI API 密钥失败");
+      showAlert(window.wrelayT("保存失败"), (aiEnvResult && aiEnvResult.msg) || window.wrelayT("保存 AI API 密钥失败"));
       return;
     }
   }
@@ -7694,7 +7806,7 @@ async function saveTranslationConfig() {
   saveBtn.disabled = false;
   cancelBtn.disabled = false;
   if (!restartResult || !restartResult.ok) {
-    showAlert("配置已保存", "翻译配置已保存，但机器人重启失败，请稍后手动重启");
+    showAlert(window.wrelayT("配置已保存"), window.wrelayT("翻译配置已保存，但机器人重启失败，请稍后手动重启"));
     return;
   }
   closeTranslationCredentialsModal();
@@ -7717,7 +7829,7 @@ async function openDiscordConfigModal() {
     r = await jget("/api/bot/discord-config");
   } catch (e) { r = null; }
   if (!r || !r.ok) {
-    showAlert("读取配置失败", (r && r.msg) || "无法读取当前 Discord Bot 配置");
+    showAlert(window.wrelayT("读取配置失败"), (r && r.msg) || window.wrelayT("无法读取当前 Discord Bot 配置"));
   } else {
     discordBotRevision = r.revision; discordBotDraft = (r.entries || []).map(item => ({...item, token: ""}));
     if (!discordBotDraft.length) discordBotDraft.push({id: "", enabled: true, token: ""});
@@ -7734,7 +7846,7 @@ async function saveDiscordConfig() {
   } catch (e) { r = { ok: false, msg: "保存失败，请重试" }; }
   if (!r || !r.ok) {
     saveBtn.disabled = false;
-    showAlert("保存失败", (r && r.msg) || "保存 Discord Bot 配置失败");
+    showAlert(window.wrelayT("保存失败"), (r && r.msg) || window.wrelayT("保存 Discord Bot 配置失败"));
     return;
   }
   if (latestStatus && latestStatus.health) {
@@ -7749,7 +7861,7 @@ async function saveDiscordConfig() {
   if (!rr || !rr.ok) {
     saveBtn.disabled = false;
     await refreshStatus();
-    showAlert("配置已保存", "配置已保存，但机器人重启失败，请稍后手动重启");
+    showAlert(window.wrelayT("配置已保存"), window.wrelayT("配置已保存，但机器人重启失败，请稍后手动重启"));
     return;
   }
   closeDiscordConfigModal();
@@ -7802,7 +7914,7 @@ async function openNetworkProxyModal() {
   try { result = await jget("/api/network-proxy"); } catch (_error) { result = null; }
   if (session !== networkProxyModalSession) return;
   if (!result || !result.ok || !result.proxies) {
-    showAlert("读取代理设置失败", (result && result.msg) || "无法读取当前代理设置");
+    showAlert(window.wrelayT("读取代理设置失败"), (result && result.msg) || window.wrelayT("无法读取当前代理设置"));
     return;
   }
   for (const [service, id] of Object.entries(NETWORK_PROXY_FIELDS)) {
@@ -7857,7 +7969,7 @@ async function detectSystemNetworkProxy(button) {
   if (saveButton.disabled) return;
   button.disabled = true;
   saveButton.disabled = true;
-  status.textContent = "正在读取 Windows 系统代理…";
+  status.textContent = window.wrelayT("正在读取 Windows 系统代理…");
   status.classList.remove("success", "failure");
   let result;
   try { result = await jget("/api/network-proxy/detect-system"); }
@@ -7865,26 +7977,26 @@ async function detectSystemNetworkProxy(button) {
   if (session !== networkProxyModalSession) return;
   saveButton.disabled = false;
   if (!result || !result.ok || !result.proxy) {
-    status.textContent = (result && result.msg) || "读取系统代理失败，请检查 Clash Verge 状态。";
+    status.textContent = (result && result.msg) || window.wrelayT("读取系统代理失败，请检查 Clash Verge 状态。");
     status.classList.add("failure");
     button.disabled = false;
     return;
   }
   const fields = Object.values(NETWORK_PROXY_FIELDS).map(id => document.getElementById(id));
   for (const field of fields) field.value = result.proxy;
-  status.textContent = "已填入全部 " + fields.length + " 项代理，正在检测连接…";
+  status.textContent = window.wrelayT("已填入全部 ") + fields.length + window.wrelayT(" 项代理，正在检测连接…");
   const checks = await Promise.all(Array.from(modal.querySelectorAll("[data-proxy-test]"), function (testButton) {
     return testNetworkProxy(testButton.dataset.proxyTest, testButton);
   }));
   if (session !== networkProxyModalSession) return;
   const passed = checks.filter(Boolean).length;
   if (fields.some(field => field.value.trim() !== result.proxy)) {
-    status.textContent = "部分代理地址已修改，请检测修改后的地址。";
+    status.textContent = window.wrelayT("部分代理地址已修改，请检测修改后的地址。");
   } else if (passed === fields.length) {
-    status.textContent = "全部 " + fields.length + " 项连接检测通过。点击「保存并重启机器人」应用设置。";
+    status.textContent = window.wrelayT("全部 ") + fields.length + window.wrelayT(" 项连接检测通过。点击「保存并重启机器人」应用设置。");
     status.classList.add("success");
   } else {
-    status.textContent = "已填入全部 " + fields.length + " 项代理，" + passed + " 项检测通过。请查看各行结果。";
+    status.textContent = window.wrelayT("已填入全部 ") + fields.length + window.wrelayT(" 项代理，") + passed + window.wrelayT(" 项检测通过。请查看各行结果。");
     status.classList.add("failure");
   }
   button.disabled = false;
@@ -7903,7 +8015,7 @@ async function saveNetworkProxy() {
   catch (_error) { result = null; }
   if (!result || !result.ok) {
     saveButton.disabled = false;
-    showAlert("保存代理设置失败", (result && result.msg) || "保存失败，请稍后重试");
+    showAlert(window.wrelayT("保存代理设置失败"), (result && result.msg) || window.wrelayT("保存失败，请稍后重试"));
     return;
   }
   if (!result.changed && modal.dataset.restartPending !== "1") {
@@ -7916,7 +8028,7 @@ async function saveNetworkProxy() {
   saveButton.disabled = false;
   if (!restarted || !restarted.ok) {
     modal.dataset.restartPending = "1";
-    showAlert("代理设置已保存", "机器人重启失败；代理设置将在机器人下次启动时生效，请稍后手动重启。");
+    showAlert(window.wrelayT("代理设置已保存"), window.wrelayT("机器人重启失败；代理设置将在机器人下次启动时生效，请稍后手动重启。"));
     return;
   }
   delete modal.dataset.restartPending;
@@ -8003,7 +8115,7 @@ document.addEventListener("click", async function (e) {
   }
   if (btn.dataset.hint) {
     const tip = document.getElementById(btn.dataset.hint);
-    showAlert(btn.dataset.title, (tip && tip.textContent) || "当前无附加说明。");
+    showAlert(btn.dataset.title, (tip && tip.textContent) || window.wrelayT("当前无附加说明。"));
     return;
   }
   if (btn.id === "btnBilibiliProtection") {
@@ -8055,7 +8167,7 @@ document.addEventListener("click", async function (e) {
     const index = aiProfileDraft.profiles.findIndex(function (profile) {
       return String(profile.id) === String(aiProfileDraft.active);
     });
-    showConfirmDlg("删除翻译配置", "删除当前翻译配置及其密钥草稿？保存后生效。", function () {
+    showConfirmDlg(window.wrelayT("删除翻译配置"), window.wrelayT("删除当前翻译配置及其密钥草稿？保存后生效。"), function () {
       if (index >= 0) aiProfileDraft.profiles.splice(index, 1);
       aiProfileDraft.priority = aiProfileDraft.priority.filter(function (id) {
         return String(id) !== String(aiProfileDraft.active);
@@ -8079,11 +8191,11 @@ document.addEventListener("click", async function (e) {
   if (["btnMaintenanceOpen", "btnMaintenanceBanner"].includes(btn.id)) { openBackupRestore(); return; }
   if (["btnAutoBackupToggle", "btnAutoBackupNow", "btnAutoBackupRestore"].includes(btn.id)) { await runMaintenanceAction(btn); return; }
   if (btn.id === "btnBackupExport") {
-    try { await exportBackup(); } catch (err) { showAlert("导出备份", err.message || "导出失败"); }
+    try { await exportBackup(); } catch (err) { showAlert(window.wrelayT("导出备份"), err.message || window.wrelayT("导出失败")); }
     return;
   }
   if (btn.id === "btnBackupRestoreConfirm") {
-    try { await restoreBackup(); } catch (err) { showAlert("恢复配置", err.message || "恢复失败"); }
+    try { await restoreBackup(); } catch (err) { showAlert(window.wrelayT("恢复配置"), err.message || window.wrelayT("恢复失败")); }
     return;
   }
   if (btn.id === "btnMessageTraceRefresh") {
@@ -8109,7 +8221,7 @@ document.addEventListener("click", async function (e) {
     try {
       await refreshDiagnostic();
     } catch (err) {
-      showAlert("诊断失败", "暂时无法读取诊断状态，请稍后重试。");
+      showAlert(window.wrelayT("诊断失败"), window.wrelayT("暂时无法读取诊断状态，请稍后重试。"));
     } finally {
       btn.disabled = false;
     }
@@ -8204,7 +8316,7 @@ document.addEventListener("click", async function (e) {
     if (forwardingGroupIsEmpty(ctx, fg)) {
       await removeGroup();
     } else {
-      showConfirmDlg("删除转发组", "确定删除转发组「" + fg.name + "」？成员关系会移除，但" + (ctx.key === "x" || ctx.key === "youtube" ? "来源和群" : ctx.key === "qq" ? "群" : "频道和群") + "本身不会删除。", removeGroup, "删除");
+      showConfirmDlg(window.wrelayT("删除转发组"), window.wrelayT("确定删除转发组「") + fg.name + window.wrelayT("」？成员关系会移除，但") + (ctx.key === "x" || ctx.key === "youtube" ? window.wrelayT("来源和群") : ctx.key === "qq" ? window.wrelayT("群") : window.wrelayT("频道和群")) + window.wrelayT("本身不会删除。"), removeGroup, "删除");
     }
     return;
   }
@@ -8419,7 +8531,7 @@ document.addEventListener("click", async function (e) {
     if (!u) return;
     const epoch = workspaceEpoch;
     const label = (u.name || "").trim() || (u.remark || "").trim() || identityName("users", u.openid) || u.openid;
-    showConfirmDlg("删除用户", "确定要删除用户「" + label + "」吗？", async function () {
+    showConfirmDlg(window.wrelayT("删除用户"), window.wrelayT("确定要删除用户「") + label + window.wrelayT("」吗？"), async function () {
       if (epoch !== workspaceEpoch) return;
       const index = (settings.qq_user_openids || []).findIndex(item => String(item.openid) === rowId);
       if (index < 0) return;
@@ -8473,13 +8585,13 @@ document.addEventListener("click", async function (e) {
     const originalText = btn.textContent;
     try {
       await copyTextToClipboard(document.getElementById("log").textContent);
-      btn.textContent = "已复制";
+      btn.textContent = window.wrelayT("已复制");
     } catch (err) {
-      btn.textContent = "复制失败";
+      btn.textContent = window.wrelayT("复制失败");
     }
     setTimeout(function () { btn.textContent = originalText; }, 1100);
   } else if (btn.id === "btnClearLog") {
-    showConfirmDlg("清空运行日志", "确定清空运行日志？清空后无法恢复。", async function () {
+    showConfirmDlg(window.wrelayT("清空运行日志"), window.wrelayT("确定清空运行日志？清空后无法恢复。"), async function () {
       const r = await jpost("/api/bot/log/clear");
       if (!r.ok) showAlert("清空失败", r.msg || "清空失败");
       await refreshStatus();
@@ -8503,7 +8615,7 @@ document.addEventListener("click", async function (e) {
     let r;
     try { r = await jpost("/api/autostart/set", {enabled: enabled}); }
     catch (err) { r = {ok: false}; }
-    if (!r || !r.ok) showAlert("设置失败", "设置开机自启失败");
+    if (!r || !r.ok) showAlert(window.wrelayT("设置失败"), window.wrelayT("设置开机自启失败"));
     renderAutostart(stateButton, r && r.ok ? !!r.enabled : stateButton.dataset.on === "1");
     stateButton.disabled = false;
     btn.disabled = false;
@@ -8545,7 +8657,7 @@ document.addEventListener("click", async function (e) {
     settings.translation = settings.translation || {};
     settings.translation.enabled = btn.dataset.on !== "1";
     await saveAndReload();
-  } else if (btn.id === "btnCheckUpdates") {
+  } else if (btn.id === "btnInstallUpdate") {
     await runUpdateAction();
   } else if (btn.id === "btnRestartPanel") {
     btn.disabled = true;
@@ -8556,11 +8668,11 @@ document.addEventListener("click", async function (e) {
         location.reload();
       } else {
         btn.disabled = false;
-        showAlert("重启失败", r.msg || "重启失败");
+        showAlert(window.wrelayT("重启失败"), r.msg || window.wrelayT("重启失败"));
       }
     } catch (err) {
       btn.disabled = false;
-      showAlert("重启失败", "请求失败，面板可能已离线");
+      showAlert(window.wrelayT("重启失败"), window.wrelayT("请求失败，面板可能已离线"));
     }
   }
 });
@@ -8682,7 +8794,7 @@ document.addEventListener("change", async function (e) {
   }
   if (el.id === "logLevel") {
     const r = await jpost("/api/bot/loglevel", {level: el.value});
-    if (!r.ok) showAlert("设置失败", r.msg || "设置失败");
+    if (!r.ok) showAlert(window.wrelayT("设置失败"), r.msg || window.wrelayT("设置失败"));
     await refreshStatus();
     return;
   }
@@ -8879,7 +8991,10 @@ document.addEventListener("change", async function (e) {
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
 let latestStatus = null;
+let latestXStatus = null;
+let latestBilibiliStatus = null;
 let latestYoutubeStatus = null;
+let latestSteamStatus = null;
 
 function renderDiagnostic(st) {
   const body = document.getElementById("diagnosticBody");
@@ -8897,10 +9012,11 @@ function renderDiagnostic(st) {
     const item = document.createElement("div");
     item.className = "diagnostic-row";
     const label = document.createElement("span");
-    label.textContent = row[0];
+    label.textContent = window.wrelayT(row[0]);
     const value = document.createElement("span");
     value.className = "diagnostic-result " + (row[1] === "无" ? "neutral" : row[2] ? "ok" : "warn");
-    value.textContent = row[1];
+    value.textContent = row[0] === "待重试投递" && row[1] !== "无"
+      ? String(retry.pending_entries) + " " + window.wrelayT("条") : window.wrelayT(row[1]);
     item.append(label, value);
     body.appendChild(item);
   });
@@ -8922,7 +9038,7 @@ async function openDiagnostic() {
     await refreshDiagnostic();
   } catch (err) {
     const body = document.getElementById("diagnosticBody");
-    if (body) body.textContent = "暂时无法读取诊断状态，请稍后刷新。";
+    if (body) body.textContent = window.wrelayT("暂时无法读取诊断状态，请稍后刷新。");
   }
 }
 
@@ -8950,9 +9066,9 @@ async function refreshStatus() {
     }
   } catch (err) {
     const badge = document.getElementById("badge");
-    badge.textContent = "不可用";
+    badge.textContent = window.wrelayT("不可用");
     badge.className = "badge warn";
-    badge.title = err && err.message ? "管理功能不可用：" + err.message : "管理功能不可用";
+    badge.title = err && err.message ? window.wrelayT("管理功能不可用：") + err.message : window.wrelayT("管理功能不可用");
     setStatusCardAmbient(badge, false);
   }
 }
@@ -8993,8 +9109,7 @@ function setupForwardingValueClipping() {
             wrapper.dataset.copyValue = copyValue;
             wrapper.setAttribute("role", "button");
             wrapper.setAttribute("tabindex", "0");
-            wrapper.setAttribute("aria-label", copyValue + (cell.matches(".scheduled-message-schedule")
-              ? "，聚焦后按 Enter 或空格复制" : "，右键复制；聚焦后按 Enter 或空格复制"));
+            wrapper.setAttribute("aria-label", copyValue);
             prefix.className = "middle-value-prefix";
             suffix.className = "middle-value-suffix";
             prefix.textContent = characters.slice(0, -tailLength).join("");
@@ -9014,6 +9129,16 @@ function setupForwardingValueClipping() {
 setupForwardingValueClipping();
 
 let pollingStarted = false;
+
+window.addEventListener("wrelay-language-change", function () {
+  if (document.body.classList.contains("panel-initializing")) return;
+  setActivePage(activePage, true);
+  if (latestXStatus) renderXStatus(latestXStatus);
+  if (latestBilibiliStatus) renderBilibiliStatus(latestBilibiliStatus);
+  if (latestYoutubeStatus) renderYoutubeStatus(latestYoutubeStatus);
+  if (latestSteamStatus) renderSteamStatus(latestSteamStatus);
+  if (latestStatus && document.getElementById("diagnosticModal")?.style.display === "flex") renderDiagnostic(latestStatus);
+});
 
 async function init() {
   // 防重复启动：无论 init() 被调用多少次（重复加载/脚本二次执行），
@@ -9049,8 +9174,8 @@ async function init() {
     if (settings.ok === false) { const message = settings.msg; settings = null; throw new Error(message); }
     renderSettings();
     renderOverviewCounts();
-    if (settings._profile_warnings?.length) showAlert("配置迁移提示", settings._profile_warnings.join("\n"));
-  } catch (err) { showAlert("配置读取失败", err.message); }
+    if (settings._profile_warnings?.length) showAlert(window.wrelayT("配置迁移提示"), settings._profile_warnings.join("\n"));
+  } catch (err) { showAlert(window.wrelayT("配置读取失败"), err.message); }
   finally {
     endPanelLoading();
     document.body.classList.remove("panel-initializing");
@@ -9059,10 +9184,11 @@ async function init() {
   setInterval(refreshYoutubeStatus, 10000);
   setInterval(refreshSteamStatus, 10000);
   await loadAppInfo();
-  // 桌面端启动后自动检查一次；只提示，不自动安装。
-  if (shouldAutoCheckForUpdates()) await checkForUpdates();
-  // 若上次的更新安装仍在进行（例如页面刚刷新），继续显示进度
-  await resumeUpdateProgressIfRunning();
+  if (IS_DESKTOP_HOST) {
+    // 恢复未完成的下载/安装状态后立即检查，并每 6 小时自动轮询一次。
+    void resumeUpdateProgressIfRunning().finally(function () { void checkForUpdates(); });
+    setInterval(function () { void checkForUpdates(); }, UPDATE_POLL_INTERVAL_MS);
+  }
   await refreshChannelNames();
   await refreshStatus();
   setInterval(refreshStatus, 3000);

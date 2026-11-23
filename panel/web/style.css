@@ -496,17 +496,19 @@
     .scheduled-message-timing-row { grid-template-columns: minmax(0, 1fr); }
   }
   .scheduled-message-entry-label,
+  .scheduled-message-entry-title-label,
   .scheduled-message-entry-row > label,
   .scheduled-message-interval-fields > label,
   .scheduled-message-calendar-panel > label {
     display: flex; flex-direction: column; gap: 5px;
     color: var(--muted); font-size: 12px;
   }
-  /* 消息正文与附件使用整行宽度；发送计划在整行内左右排列。 */
+  /* 消息标题、正文与附件使用整行宽度；发送计划在整行内左右排列。 */
   .scheduled-message-entry-body {
     display: grid; grid-template-columns: minmax(0, 1fr);
     gap: 10px 14px; align-items: end;
   }
+  .scheduled-message-entry-title-label,
   .scheduled-message-entry-label,
   .scheduled-message-image-row,
   .scheduled-message-timing-row { grid-column: 1; }
@@ -540,6 +542,7 @@
     .scheduled-message-calendar-fields { justify-items: start; }
   }
   .scheduled-message-entry-content,
+  .scheduled-message-entry-title,
   .scheduled-date-picker-trigger,
   .scheduled-message-entry-select,
   .scheduled-message-entry input[type=number],
@@ -552,6 +555,7 @@
   .scheduled-message-entry-content {
     min-height: 84px; resize: vertical; line-height: 1.5;
   }
+  .scheduled-message-entry-title { height: 30px; min-height: 30px; }
   .scheduled-date-picker { position: relative; width: 100%; min-width: 0; }
   .scheduled-date-picker-trigger {
     display: flex; align-items: center; gap: 8px; height: 30px; min-height: 30px;
@@ -643,6 +647,7 @@
   .scheduled-message-entry input[type=number] { width: 62px; height: 30px; }
   .scheduled-message-entry select { height: 30px; }
   .scheduled-message-entry-content:focus,
+  .scheduled-message-entry-title:focus,
   .scheduled-message-entry-select:focus,
   .scheduled-message-entry input:focus,
   .scheduled-message-entry select:focus {
@@ -1238,7 +1243,7 @@
   .flt-col-hint { font-size: 11px; color: var(--muted); opacity: .85; }
   .flt-list {
     display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start;
-    min-height: 32px; padding: 6px;
+    box-sizing: border-box; min-height: 76px; padding: 6px;
     background: var(--field-bg);
     border: 1px solid var(--field-border);
     border-radius: 6px;
@@ -2773,6 +2778,16 @@ button.hintbtn { display: inline-grid; place-items: center; width: 24px; height:
 #steamWorkspace > .steam-pane { display: flex; min-width: 0; min-height: 180px; flex-direction: column; }
 .steam-field { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
 .steam-field-label { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.steam-filter-groups { display: flex; flex-direction: column; gap: 6px; margin: 5px 0 10px; }
+.steam-filter-group { overflow: hidden; border: 1px solid var(--panel-border); border-radius: var(--radius-control); background: var(--card-bg); }
+.steam-filter-group-header { display: flex; align-items: center; gap: 8px; padding: 4px 6px; }
+.steam-filter-group-check { flex: 1 1 auto; border-color: transparent; background: transparent; }
+.steam-filter-group-toggle { display: inline-flex; flex: 0 0 32px; align-items: center; justify-content: center; width: 32px; height: 30px; min-height: 30px; padding: 0; }
+.steam-filter-group-toggle svg { transition: transform 140ms ease; }
+.steam-filter-group-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.steam-filter-group-children { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 10px 10px 16px; padding: 8px 0 0 16px; border-top: 1px solid var(--panel-border); }
+.steam-filter-extra-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
+.steam-filter-extra-title { flex: 0 0 100%; color: var(--muted); font-size: 12px; }
 .steam-field .steam-input {
   width: 100%; min-width: 0; min-height: var(--control-height); height: var(--control-height);
   box-sizing: border-box; padding: 6px 10px;
@@ -2824,7 +2839,7 @@ body.theme-light .steam-field .steam-input { color-scheme: light; }
 }
 .help-icon { display: block; width: 16px; height: 16px; }
 button.hintbtn:is(:hover, :focus-visible) { color: var(--fg); background: var(--sec-bg); }
-.ui-tooltip { position: fixed; z-index: 10000; max-width: min(360px, calc(100vw - 16px)); padding: 8px 12px; border: 1px solid var(--field-border); border-radius: var(--radius-control); background: var(--modal-bg); color: var(--fg); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; pointer-events: none; }
+.ui-tooltip { position: fixed; z-index: 10000; width: max-content; max-width: min(360px, calc(100vw - 16px)); padding: 5px 8px; border: 0; border-radius: var(--radius-control); background: color-mix(in srgb, var(--modal-bg) 84%, transparent); color: var(--fg); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; pointer-events: none; }
 .ui-tooltip[hidden] { display: none; }
 [data-wrelay-title]:disabled { pointer-events: auto; }
 .ui-tooltip-copy-feedback { display: flex; align-items: center; gap: 6px; white-space: nowrap; opacity: 1; transition: opacity 240ms ease; }
@@ -4118,8 +4133,10 @@ body.desktop-host[data-active-page="qq"] .scheduled-message-group-layout > .fgse
   padding-left: 6px !important; padding-right: 6px !important;
 }
 #scheduledGroupMessageTable th:nth-child(3) { width: auto; }
-#scheduledGroupMessageTable th:nth-child(4) { width: 180px !important; }
+#scheduledGroupMessageTable th:nth-child(4) { width: 140px !important; }
 #scheduledGroupMessageTable th:nth-child(5) { width: 84px !important; }
+#scheduledGroupMessageTable th:nth-child(4),
+#scheduledGroupMessageTable td:nth-child(4) { padding-left: 18px; }
 #scheduledGroupTargetTable th:nth-child(3) { width: 20%; }
 #scheduledGroupTargetTable th:nth-child(4) { width: 16% !important; }
 #scheduledGroupTargetTable th:nth-child(5) { width: 34% !important; white-space: nowrap; }
@@ -4131,8 +4148,9 @@ body.desktop-host[data-active-page="qq"] .scheduled-message-group-layout > .fgse
 }
 .scheduled-message-group-layout .pane-main-actions { display: flex; align-items: center; gap: 8px; min-width: 0; box-sizing: border-box; }
 .scheduled-message-group-layout #btnScheduledMessageEdit { width: auto; height: var(--control-height); min-width: 0; padding: 0 16px; margin: 0; }
-.scheduled-group-message-copy { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.scheduled-group-message-copy strong { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--fg); font-size: 13px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.scheduled-group-message-copy { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; }
+.scheduled-group-message-copy strong { display: block; flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--fg); font-size: 13px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.scheduled-group-message-copy .scheduled-message-preview-value { display: block; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scheduled-group-message-copy small { flex: none; white-space: nowrap; }
 .scheduled-group-message-copy small:empty { display: none; }
 .fgsection .scheduled-message-schedule .middle-value[data-copy-value] { cursor: default; }
@@ -4146,3 +4164,51 @@ tr.scheduled-group-target-mode td { padding: 7px 6px; color: var(--muted); font-
 @media (max-width: 900px) {
   .scheduled-message-group-layout { grid-template-columns: 1fr; }
 }
+
+/* The application card matches its peer and aligns its divider to Appearance's second row divider. */
+#pageSettings .application-settings-card {
+  position: relative; align-self: stretch; display: flex; flex-direction: column; min-height: 0;
+}
+#pageSettings .application-settings-card::after {
+  content: ""; position: absolute; top: calc(12px + var(--control-height) + 152px);
+  left: 18px; right: 18px; border-top: 1px solid color-mix(in srgb, var(--panel-border) 55%, transparent);
+  pointer-events: none;
+}
+#pageSettings .application-settings-card h2 { flex: 0 0 var(--control-height); font-size: 18px; }
+#pageSettings .application-settings-main {
+  display: flex; flex: 0 0 152px; align-items: center; justify-content: center;
+  min-width: 0; box-sizing: border-box;
+}
+#pageSettings .application-version-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  width: 100%; min-height: 62px;
+}
+#pageSettings .application-version-label { color: var(--fg); font-size: 16px; font-weight: 700; }
+#pageSettings .application-version-value { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
+#pageSettings .application-current-status { color: var(--muted); font-size: 13px; white-space: nowrap; }
+#pageSettings .application-current-status[hidden] { display: none !important; }
+#pageSettings .application-version-row .version-badge { padding: 7px 13px; font-size: 14px; }
+#pageSettings .application-settings-lower {
+  display: flex; flex: 1 1 152px; flex-direction: column; align-items: stretch; justify-content: center;
+  gap: 12px; min-width: 0; min-height: 152px;
+}
+#pageSettings .application-update-status {
+  min-height: 0; margin: 0; padding: 0;
+  color: var(--muted); font-size: 14px; line-height: 1.6;
+}
+#pageSettings .application-update-status[hidden] { display: none !important; }
+#pageSettings .application-install-button[hidden] { display: none !important; }
+#pageSettings .application-install-button:not([hidden]) {
+  width: auto; min-width: 132px; min-height: 42px; padding: 0 18px; font-size: 15px;
+}
+#pageSettings .application-feedback-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  width: 100%; min-height: 76px;
+}
+#pageSettings .application-feedback-row .settings-item-copy strong { font-size: 16px; font-weight: 700; }
+#pageSettings .application-feedback-button {
+  width: 104px; min-width: 104px; height: var(--control-height); min-height: var(--control-height);
+  box-sizing: border-box; padding: 0 12px; font-size: 16px; line-height: 20px;
+}
+#pageSettings .application-feedback-button::before { content: none; }
+#pageSettings .application-feedback-button > svg { display: block; flex: none; width: 14px; height: 14px; }

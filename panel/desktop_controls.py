@@ -5,6 +5,57 @@ import re
 import threading
 
 CLOSE_BEHAVIORS = ("tray", "exit", "ask")
+UI_LANGUAGES = ("zh-CN", "zh-TW", "en")
+_DESKTOP_TEXTS = {
+    "WRelay · 机器人运行中": {"zh-TW": "WRelay · 機器人執行中", "en": "WRelay · Bot running"},
+    "WRelay · 机器人已停止": {"zh-TW": "WRelay · 機器人已停止", "en": "WRelay · Bot stopped"},
+    "WRelay · 连接异常": {"zh-TW": "WRelay · 連線異常", "en": "WRelay · Connection error"},
+    "打开 WRelay": {"zh-TW": "打開 WRelay", "en": "Open WRelay"},
+    "总览": {"zh-TW": "總覽", "en": "Overview"}, "设置": {"zh-TW": "設定", "en": "Settings"},
+    "启动机器人": {"zh-TW": "啟動機器人", "en": "Start bot"}, "停止机器人": {"zh-TW": "停止機器人", "en": "Stop bot"},
+    "重启机器人": {"zh-TW": "重新啟動機器人", "en": "Restart bot"},
+    "退出桌面端（机器人继续运行）": {"zh-TW": "結束桌面版（機器人繼續執行）", "en": "Exit desktop app (bot keeps running)"},
+    "退出桌面端": {"zh-TW": "結束桌面版", "en": "Exit desktop app"},
+    "停止机器人并退出…": {"zh-TW": "停止機器人並結束…", "en": "Stop bot and exit…"},
+    "退出桌面端并保持机器人停止": {"zh-TW": "結束桌面版並保持機器人停止", "en": "Exit desktop app and keep bot stopped"},
+    "停止机器人并退出 WRelay？": {"zh-TW": "停止機器人並結束 WRelay？", "en": "Stop the bot and exit WRelay?"},
+    "关闭 WRelay": {"zh-TW": "關閉 WRelay", "en": "Close WRelay"},
+    "机器人将停止运行，所有转发服务都会中断。": {"zh-TW": "機器人將停止執行，所有轉發服務都會中斷。", "en": "The bot will stop and all forwarding services will be interrupted."},
+    "请选择关闭方式。退出桌面端不会停止机器人。": {"zh-TW": "請選擇關閉方式。結束桌面版不會停止機器人。", "en": "Choose how to close WRelay. Exiting the desktop app does not stop the bot."},
+    "取消": {"zh-TW": "取消", "en": "Cancel"}, "停止并退出": {"zh-TW": "停止並結束", "en": "Stop and exit"},
+    "收起到托盘": {"zh-TW": "收起至系統匣", "en": "Minimize to tray"},
+    "机器人尚未停止，桌面端保持打开。": {"zh-TW": "機器人尚未停止，桌面版保持開啟。", "en": "The bot is still running. WRelay will remain open."},
+    "机器人操作失败": {"zh-TW": "機器人操作失敗", "en": "Bot action failed"},
+    "WRelay 已在后台运行，但窗口不可用且自动恢复失败。请从系统托盘退出桌面端后再重试。": {
+        "zh-TW": "WRelay 已在背景執行，但視窗無法使用且自動復原失敗。請從系統匣結束桌面版後再試。",
+        "en": "WRelay is already running, but its window is unavailable and automatic recovery failed. Exit from the system tray and try again.",
+    },
+    "桌面程序启动失败：": {"zh-TW": "桌面程式啟動失敗：", "en": "Desktop startup failed: "},
+    "桌面组件未安装：": {"zh-TW": "桌面元件尚未安裝：", "en": "Desktop components are not installed: "},
+    "无法保存界面语言偏好：": {"zh-TW": "無法儲存介面語言偏好：", "en": "Could not save the desktop language preference: "},
+    "无法关闭窗口：": {"zh-TW": "無法關閉視窗：", "en": "Could not close the window: "},
+    "操作失败：": {"zh-TW": "操作失敗：", "en": "Action failed: "},
+    "WRelay 机器人端口 ": {"zh-TW": "WRelay 機器人連接埠 ", "en": "WRelay bot port "},
+    " 已被占用，请先停止其他版本的机器人。": {"zh-TW": " 已被占用，請先停止其他版本的機器人。", "en": " is already in use. Stop other bot instances first."},
+    "桌面窗口启动失败：": {"zh-TW": "桌面視窗啟動失敗：", "en": "Desktop window startup failed: "},
+    "请重新运行 install.bat 或安装最新版 WRelay。": {"zh-TW": "請重新執行 install.bat 或安裝最新版 WRelay。", "en": "Run install.bat again or install the latest version of WRelay."},
+    "\n请确认已安装 WebView2 Runtime。": {"zh-TW": "\n請確認已安裝 WebView2 Runtime。", "en": "\nMake sure the WebView2 Runtime is installed."},
+}
+
+
+def desktop_text(value, language="zh-CN"):
+    text = str(value or "")
+    if language not in UI_LANGUAGES or language == "zh-CN":
+        return text
+    exact = _DESKTOP_TEXTS.get(text)
+    if exact:
+        return exact.get(language, text)
+    for source in sorted(_DESKTOP_TEXTS, key=len, reverse=True):
+        if source.endswith(("：", " ")) and text.startswith(source):
+            text = _DESKTOP_TEXTS[source].get(language, source) + text[len(source):]
+        if (source.startswith((" ", "\n")) or source == "请重新运行 install.bat 或安装最新版 WRelay。") and text.endswith(source):
+            text = text[:-len(source)] + _DESKTOP_TEXTS[source].get(language, source)
+    return text
 
 
 class DesktopPreferences:
@@ -20,6 +71,8 @@ class DesktopPreferences:
             data = {}
         value = data.get("close_behavior")
         self.close_behavior = value if value in CLOSE_BEHAVIORS else "tray"
+        language = data.get("ui_language")
+        self.ui_language = language if language in UI_LANGUAGES else "zh-CN"
         bot = data.get("last_qq_bot", "")
         self.last_qq_bot = bot if self._valid_bot(bot) else ""
         theme = data.get("window_theme")
@@ -32,14 +85,14 @@ class DesktopPreferences:
 
     def get(self):
         with self.lock:
-            return {"close_behavior": self.close_behavior, "last_qq_bot": self.last_qq_bot}
+            return {"close_behavior": self.close_behavior, "last_qq_bot": self.last_qq_bot, "ui_language": self.ui_language}
 
     def _save(self, behavior, bot):
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         temporary = self.path + ".tmp"
         try:
             with open(temporary, "w", encoding="utf-8") as stream:
-                data = {"close_behavior": behavior, "last_qq_bot": bot}
+                data = {"close_behavior": behavior, "last_qq_bot": bot, "ui_language": self.ui_language}
                 if self.window_theme is not None:
                     data["window_theme"] = self.window_theme
                 json.dump(data, stream, ensure_ascii=False)
@@ -57,6 +110,19 @@ class DesktopPreferences:
             raise ValueError("未知的关闭窗口行为")
         with self.lock:
             self._save(value, self.last_qq_bot)
+        return self.get()
+
+    def set_ui_language(self, value):
+        if value not in UI_LANGUAGES:
+            raise ValueError("未知的界面语言")
+        with self.lock:
+            previous = self.ui_language
+            self.ui_language = value
+            try:
+                self._save(self.close_behavior, self.last_qq_bot)
+            except Exception:
+                self.ui_language = previous
+                raise
         return self.get()
 
     def set_last_qq_bot(self, value):
@@ -97,7 +163,8 @@ class DesktopControls:
         self.choose = choose
         self.error = error
         self.running = False
-        self.tooltip = "WRelay · 机器人已停止"
+        self._status_text = "WRelay · 机器人已停止"
+        self.tooltip = self.translate(self._status_text)
         self.busy = threading.Lock()
         self.closing = threading.Lock()
         self.finished = threading.Event()
@@ -105,13 +172,15 @@ class DesktopControls:
 
     def refresh(self):
         running = bool(self.status().get("running"))
-        title = "WRelay · 机器人运行中" if running else "WRelay · 机器人已停止"
+        status_text = "WRelay · 机器人运行中" if running else "WRelay · 机器人已停止"
         if running:
             health = self.health()
             if not isinstance(health, dict) or health.get("qq") is False or health.get("discord") is False:
-                title = "WRelay · 连接异常"
+                status_text = "WRelay · 连接异常"
+        title = self.translate(status_text)
         changed = (running, title) != (self.running, self.tooltip)
         self.running, self.tooltip = running, title
+        self._status_text = status_text
         if self.tray is not None and changed:
             self.tray.title = title
             self.tray.update_menu()
@@ -121,7 +190,8 @@ class DesktopControls:
             try:
                 self.refresh()
             except Exception:
-                self.tooltip = "WRelay · 连接异常"
+                self._status_text = "WRelay · 连接异常"
+                self.tooltip = self.translate("WRelay · 连接异常")
                 if self.tray is not None:
                     self.tray.title = self.tooltip
             self.finished.wait(3)
@@ -132,6 +202,16 @@ class DesktopControls:
     def quit(self):
         self.finished.set()
         self.quit_app()
+
+    def translate(self, text):
+        return desktop_text(text, self.preferences.get().get("ui_language", "zh-CN"))
+
+    def refresh_language(self):
+        self.tooltip = self.translate(self._status_text)
+        if self.tray is not None:
+            self.tray.title = self.tooltip
+        if self.tray is not None:
+            self.tray.update_menu()
 
     def close_window(self):
         if not self.closing.acquire(False):
@@ -180,25 +260,26 @@ class DesktopControls:
 
 def build_tray_menu(pystray, controls):
     item, menu = pystray.MenuItem, pystray.Menu
+    tr = controls.translate
     def action(name):
         return lambda icon, entry: controls.dispatch(lambda: controls.run_action(name))
     def navigate(page=None):
         return lambda icon, entry: controls.dispatch(lambda: controls.show(page))
     available = lambda entry: not controls.busy.locked() and not controls.finished.is_set()
     return menu(
-        item(lambda entry: "WRelay · 机器人运行中" if controls.running else "WRelay · 机器人已停止", None, enabled=False),
+        item(lambda entry: tr("WRelay · 机器人运行中" if controls.running else "WRelay · 机器人已停止"), None, enabled=False),
         menu.SEPARATOR,
-        item("打开 WRelay", navigate(), default=True),
-        item("总览", navigate("overview")),
-        item("设置", navigate("settings")),
+        item(lambda entry: tr("打开 WRelay"), navigate(), default=True),
+        item(lambda entry: tr("总览"), navigate("overview")),
+        item(lambda entry: tr("设置"), navigate("settings")),
         menu.SEPARATOR,
-        item("启动机器人", action("start"), visible=lambda entry: not controls.running, enabled=available),
-        item("停止机器人", action("stop"), visible=lambda entry: controls.running, enabled=available),
-        item("重启机器人", action("restart"), visible=lambda entry: controls.running, enabled=available),
+        item(lambda entry: tr("启动机器人"), action("start"), visible=lambda entry: not controls.running, enabled=available),
+        item(lambda entry: tr("停止机器人"), action("stop"), visible=lambda entry: controls.running, enabled=available),
+        item(lambda entry: tr("重启机器人"), action("restart"), visible=lambda entry: controls.running, enabled=available),
         menu.SEPARATOR,
-        item(lambda entry: "退出桌面端（机器人继续运行）" if controls.running else "退出桌面端",
+        item(lambda entry: tr("退出桌面端（机器人继续运行）" if controls.running else "退出桌面端"),
              lambda icon, entry: controls.dispatch(controls.quit), enabled=available),
-        item(lambda entry: "停止机器人并退出…" if controls.running else "退出桌面端并保持机器人停止",
+        item(lambda entry: tr("停止机器人并退出…" if controls.running else "退出桌面端并保持机器人停止"),
              action("stop_exit"), enabled=available),
     )
 
@@ -391,6 +472,7 @@ class CustomTrayIcon:
 
         def add_button(key, label, y, callback, style="normal"):
             button = Button()
+            label = self.controls.translate(label)
             button.Text = label
             button.AccessibleName = label
             button.Location = Point(10, y)
@@ -400,6 +482,7 @@ class CustomTrayIcon:
             button.FlatAppearance.BorderSize = 0
             button.TextAlign = ContentAlignment.MiddleLeft
             button.Padding = Padding(12, 0, 12, 0)
+            button.AutoEllipsis = True
             button.UseVisualStyleBackColor = False
             button.Cursor = Cursors.Hand
             button.Tag = style
@@ -531,12 +614,16 @@ class CustomTrayIcon:
         self._status_label.Text = self._title.replace("WRelay · ", "")
         running = bool(self.controls.running)
         self._set_popup_layout(running)
+        for key, text in (("open", "打开 WRelay"), ("overview", "总览"), ("settings", "设置"),
+                          ("start", "启动机器人"), ("stop", "停止机器人"), ("restart", "重启机器人")):
+            self._buttons[key].Text = self.controls.translate(text)
+            self._buttons[key].AccessibleName = self._buttons[key].Text
         self._buttons["start"].Visible = not running
         self._buttons["stop"].Visible = running
         self._buttons["restart"].Visible = running
-        self._buttons["exit"].Text = "退出桌面端（机器人继续运行）" if running else "退出桌面端"
+        self._buttons["exit"].Text = self.controls.translate("退出桌面端（机器人继续运行）" if running else "退出桌面端")
         self._buttons["exit"].AccessibleName = self._buttons["exit"].Text
-        self._buttons["stop_exit"].Text = "停止机器人并退出…" if running else "退出桌面端并保持机器人停止"
+        self._buttons["stop_exit"].Text = self.controls.translate("停止机器人并退出…" if running else "退出桌面端并保持机器人停止")
         self._buttons["stop_exit"].AccessibleName = self._buttons["stop_exit"].Text
         available = not self.controls.busy.locked() and not self.controls.finished.is_set()
         for key in ("start", "stop", "restart", "exit", "stop_exit"):

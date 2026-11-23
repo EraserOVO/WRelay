@@ -7,8 +7,11 @@
 <script>
   try {
     document.documentElement.dataset.startupTheme = localStorage.getItem("wrelay_theme") === "light" ? "light" : "dark";
+    const language = localStorage.getItem("wrelay_ui_language");
+    document.documentElement.lang = ["zh-CN", "zh-TW", "en"].includes(language) ? language : "zh-CN";
   } catch (error) {
     document.documentElement.dataset.startupTheme = "dark";
+    document.documentElement.lang = "zh-CN";
   }
 </script>
 <style>
@@ -16,9 +19,10 @@
   html[data-startup-theme="light"] { background: #f3f5f9; color-scheme: light; }
   body { visibility: hidden; }
   html.panel-styles-ready body { visibility: visible; }
+  [data-i18n-text] { display: contents; }
 </style>
 <link rel="icon" type="image/svg+xml" href="./wrelay-logo.svg">
-<link rel="stylesheet" href="./style.css?v=20261120-translation-settings">
+<link rel="stylesheet" href="./style.css?v=20261123-application-card-centered-icon-v2">
 <link rel="stylesheet" href="./ui-components.css?v=20261120-translation-toggles">
 <link rel="stylesheet" href="./onboarding.css?v=20261107-restart">
 <link rel="stylesheet" href="./personal-qq.css?v=20261120-personal-qq-grid">
@@ -26,7 +30,6 @@
 <body>
   <script>
     document.body.classList.toggle("theme-light", document.documentElement.dataset.startupTheme === "light");
-    document.documentElement.classList.add("panel-styles-ready");
   </script>
   <div id="panelLoading" class="panel-loading" role="status" aria-live="polite" hidden>
     <img src="./wrelay-loader.svg" alt="" aria-hidden="true">
@@ -34,8 +37,8 @@
   </div>
   <aside class="desktop-sidebar">
     <div class="sidebar-brand"><img src="./wrelay-logo.svg" width="24" height="24" alt="" aria-hidden="true">WRelay</div>
-    <nav id="pageTabs" aria-label="主要页面">
-      <button type="button" class="nav-item" data-kind="pageTab" data-page="overview" title="总览" aria-label="总览"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10.8 2.65a2 2 0 0 1 2.4 0l7 5.25a2 2 0 0 1 .8 1.6V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.5a2 2 0 0 1 .8-1.6zm1.2 1.6L5 9.5V19h14V9.5z"/></svg></span>总览</button>
+    <nav id="pageTabs" aria-label="主要页面" data-i18n-aria-label="主要页面">
+      <button type="button" class="nav-item" data-kind="pageTab" data-page="overview" title="总览" aria-label="总览" data-i18n-title="nav_overview" data-i18n-aria-label="nav_overview"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10.8 2.65a2 2 0 0 1 2.4 0l7 5.25a2 2 0 0 1 .8 1.6V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.5a2 2 0 0 1 .8-1.6zm1.2 1.6L5 9.5V19h14V9.5z"/></svg></span><span data-i18n="nav_overview">总览</span></button>
       <button type="button" class="nav-item" data-kind="pageTab" data-page="discord" title="Discord → QQ" aria-label="Discord → QQ"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M15.003 4c.259 0 .584.068.845.132.91.22 1.989.493 2.755 1.068.713.535 1.267 1.468 1.695 2.416.89 1.975 1.509 4.608 1.723 6.61.102.95.127 1.906-.056 2.549-.09.316-.285.554-.422.7-.418.443-.956.774-1.488 1.075l-.264.149a25.21 25.21 0 0 1-.525.284l-.522.27-.717.357-.577.284a1 1 0 0 1-1.166-1.59l-.434-.868A13.057 13.057 0 0 1 12 18c-1.37 0-2.677-.2-3.85-.564l-.433.866a1 1 0 0 1-1.164 1.592l-.544-.27c-.604-.298-1.208-.596-1.796-.925-.614-.343-1.265-.708-1.752-1.225a1.737 1.737 0 0 1-.422-.7c-.184-.642-.158-1.597-.057-2.548.214-2.002.833-4.635 1.724-6.61.427-.948.981-1.881 1.694-2.416.766-.575 1.845-.848 2.755-1.068C8.416 4.068 8.74 4 9 4a1 1 0 0 1 .99 1.147A13.65 13.65 0 0 1 12 5c.691 0 1.366.05 2.014.148A1 1 0 0 1 15.004 4Zm1.354 2.363c-.15-.048-.186-.027-.24.063l-.062.112a1.515 1.515 0 0 1-1.635.716A11.405 11.405 0 0 0 12 7c-.852 0-1.667.09-2.42.254a1.515 1.515 0 0 1-1.635-.716l-.062-.111c-.053-.09-.089-.111-.238-.064-.356.113-.738.234-1.045.437-.287.215-.67.75-1.071 1.639-.766 1.697-1.366 4.204-1.558 6-.04.379-.061.704-.066.972v.294c.004.178.017.319.035.422.254.248.568.443.883.622l.682.377.446.235.364-.728a1 1 0 0 1 1.133-1.624C8.664 15.62 10.246 16 12 16c1.753 0 3.336-.382 4.552-.99a1 1 0 0 1 1.213 1.538l-.08.085.364.73c.298-.154.597-.317.897-.483.39-.216.8-.443 1.117-.753.018-.103.03-.244.035-.422v-.294a11.403 11.403 0 0 0-.066-.973c-.192-1.795-.792-4.302-1.558-6-.4-.888-.784-1.423-1.07-1.638-.308-.203-.69-.324-1.047-.437M8.75 10.5a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5m6.5 0a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5"/></svg></span>Discord → QQ</button>
       <button type="button" class="nav-item" data-kind="pageTab" data-page="x" title="X → QQ" aria-label="X → QQ"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M19.753 4.659a1 1 0 0 0-1.506-1.317l-5.11 5.84L8.8 3.4A1 1 0 0 0 8 3H4a1 1 0 0 0-.8 1.6l6.437 8.582-5.39 6.16a1 1 0 0 0 1.506 1.317l5.11-5.841L15.2 20.6a1 1 0 0 0 .8.4h4a1 1 0 0 0 .8-1.6l-6.437-8.582 5.39-6.16ZM16.5 19 6 5h1.5L18 19z"/></svg></span>X → QQ</button>
       <button type="button" class="nav-item" data-kind="pageTab" data-page="youtube" title="YouTube → QQ" aria-label="YouTube → QQ"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3.232 7.808a2.8 2.8 0 0 1 2.58-2.523C7.481 5.149 9.815 5 12 5s4.52.15 6.188.285a2.8 2.8 0 0 1 2.58 2.523C20.887 9.03 21 10.572 21 12s-.113 2.97-.232 4.192a2.8 2.8 0 0 1-2.58 2.523C16.519 18.851 14.185 19 12 19s-4.52-.15-6.188-.285a2.8 2.8 0 0 1-2.58-2.523C3.113 14.97 3 13.428 3 12s.113-2.97.232-4.192Z"/><path fill="currentColor" d="M15.1 11.48a.6.6 0 0 1 0 1.04l-4.2 2.425a.6.6 0 0 1-.9-.52v-4.85a.6.6 0 0 1 .9-.52z"/></svg></span>YouTube → QQ</button>
@@ -43,46 +46,46 @@
       <button type="button" class="nav-item" data-kind="pageTab" data-page="steam" title="Steam → QQ" aria-label="Steam → QQ"><span class="nav-icon" aria-hidden="true"><svg data-mingcute-icon="steam" data-mingcute-size="20"></svg></span>Steam → QQ</button>
       <button type="button" class="nav-item" data-kind="pageTab" data-page="qq" title="QQ → QQ" aria-label="QQ → QQ"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.567 10.592c.075-.883.108-1.77.157-2.655a6.286 6.286 0 0 1 12.552 0c.05.91.09 1.818.184 2.724.194.417.385.858.57 1.316 1.242 3.073 1.73 5.773 1.09 6.032-.336.135-.914-.425-1.566-1.431a5.2 5.2 0 0 1-.067.322 6.696 6.696 0 0 1-1.899 3.27c1.028.35 1.912.827 1.912 1.33 0 .509-2.48.503-4.238.5-.549-.002-1.012-.008-1.382-.058a6.73 6.73 0 0 1-1.76 0c-.37.05-.832.056-1.382.057-1.758.004-4.238.01-4.238-.499 0-.503.884-.98 1.912-1.33a6.695 6.695 0 0 1-1.899-3.27 6.79 6.79 0 0 1-.077-.316c-.65 1.002-1.227 1.56-1.561 1.425-.64-.259-.153-2.96 1.089-6.032.195-.483.398-.948.603-1.385M7.72 8.048a4.286 4.286 0 0 1 8.558 0L16.443 11h.002c0 1.079.526 1.973.992 2.906a1.146 1.146 0 0 0-.769 1.15A4.682 4.682 0 0 1 12 20c-2.682 0-4.817-2.262-4.668-4.944.033-.602-.375-1-.745-1.142-.047-.018.969-1.903.969-2.914h.001l.164-2.952Z"/></svg></span>QQ → QQ</button>
       <div class="sidebar-divider"></div>
-      <button type="button" class="nav-item" data-kind="pageTab" data-page="settings" title="设置" aria-label="设置"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10.75 2.567a2.5 2.5 0 0 1 2.332-.089l.168.089L19.544 6.2a2.5 2.5 0 0 1 1.244 1.987l.006.178v7.268a2.5 2.5 0 0 1-1.099 2.07l-.15.095-6.295 3.634a2.5 2.5 0 0 1-2.332.089l-.168-.09L4.456 17.8a2.5 2.5 0 0 1-1.244-1.987l-.006-.178V8.366a2.5 2.5 0 0 1 1.1-2.07l.15-.095zm1.5 1.732a.5.5 0 0 0-.42-.037l-.08.037-6.294 3.634a.5.5 0 0 0-.242.345l-.008.088v7.268a.5.5 0 0 0 .178.382l.072.05 6.294 3.635a.5.5 0 0 0 .42.037l.08-.037 6.294-3.634a.5.5 0 0 0 .243-.345l.007-.088V8.366a.5.5 0 0 0-.177-.382l-.073-.051zM12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/></svg></span>设置</button>
+      <button type="button" class="nav-item" data-kind="pageTab" data-page="settings" title="设置" aria-label="设置" data-i18n-title="nav_settings" data-i18n-aria-label="nav_settings"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10.75 2.567a2.5 2.5 0 0 1 2.332-.089l.168.089L19.544 6.2a2.5 2.5 0 0 1 1.244 1.987l.006.178v7.268a2.5 2.5 0 0 1-1.099 2.07l-.15.095-6.295 3.634a2.5 2.5 0 0 1-2.332.089l-.168-.09L4.456 17.8a2.5 2.5 0 0 1-1.244-1.987l-.006-.178V8.366a2.5 2.5 0 0 1 1.1-2.07l.15-.095zm1.5 1.732a.5.5 0 0 0-.42-.037l-.08.037-6.294 3.634a.5.5 0 0 0-.242.345l-.008.088v7.268a.5.5 0 0 0 .178.382l.072.05 6.294 3.635a.5.5 0 0 0 .42.037l.08-.037 6.294-3.634a.5.5 0 0 0 .243-.345l.007-.088V8.366a.5.5 0 0 0-.177-.382l-.073-.051zM12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/></svg></span><span data-i18n="nav_settings">设置</span></button>
     </nav>
   </aside>
   <div class="page-header">
     <div>
       <h1 id="activePageTitle">Discord → QQ</h1>
-      <p id="activePageDescription">管理频道、接收群与转发组</p>
+      <p id="activePageDescription"><span data-i18n-text="管理频道、接收群与转发组">管理频道、接收群与转发组</span></p>
     </div>
   </div>
 
   <div class="cardrow page-content">
     <div class="card overview-status-card">
-      <h2 style="display:flex;align-items:center;gap:6px;">机器人状态 <button class="hintbtn" data-hint="managedHint" data-title="机器人状态" title="机器人状态说明" aria-label="机器人状态说明"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
+      <h2 style="display:flex;align-items:center;gap:6px;"><span data-i18n-text="机器人状态">机器人状态</span> <button class="hintbtn" data-hint="managedHint" data-title="机器人状态" title="机器人状态说明" aria-label="机器人状态说明" data-i18n-title="机器人状态说明" data-i18n-aria-label="机器人状态说明"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
       <div class="row robot-status-summary">
-        <span id="badge" class="badge neutral" title="正在读取机器人状态">检测中</span>
-          <label class="auto-translation-field qq-bot-workspace-field"><select id="qqBotWorkspace" aria-label="选择 QQ Bot"></select></label>
-        <span class="robot-stat robot-pid-stat" title="机器人进程标识"><small>PID</small><strong id="pidinfo">—</strong></span>
-        <span class="robot-stat" title="今日成功转发数量"><small>今日转发</small><strong id="statsToday">—</strong></span>
-        <span class="robot-stat" title="累计成功转发数量"><small>累计</small><strong id="statsTotal">—</strong></span>
-        <span class="robot-stat" title="累计失败数量"><small>失败</small><strong id="statsFailed">—</strong></span>
+        <span id="badge" class="badge neutral" title="正在读取机器人状态" data-i18n-title="正在读取机器人状态"><span data-i18n-text="检测中">检测中</span></span>
+          <label class="auto-translation-field qq-bot-workspace-field"><select id="qqBotWorkspace" aria-label="选择 QQ Bot" data-i18n-aria-label="选择 QQ Bot"></select></label>
+        <span class="robot-stat robot-pid-stat" title="机器人进程标识" data-i18n-title="机器人进程标识"><small>PID</small><strong id="pidinfo">—</strong></span>
+        <span class="robot-stat" title="今日成功转发数量" data-i18n-title="今日成功转发数量"><small><span data-i18n-text="今日转发">今日转发</span></small><strong id="statsToday">—</strong></span>
+        <span class="robot-stat" title="累计成功转发数量" data-i18n-title="累计成功转发数量"><small><span data-i18n-text="累计">累计</span></small><strong id="statsTotal">—</strong></span>
+        <span class="robot-stat" title="累计失败数量" data-i18n-title="累计失败数量"><small><span data-i18n-text="失败">失败</span></small><strong id="statsFailed">—</strong></span>
       </div>
       <div class="row robot-status-actions">
-        <span class="robot-core-actions" role="group" aria-label="机器人操作与链路详情">
+        <span class="robot-core-actions" role="group" aria-label="机器人操作与链路详情" data-i18n-aria-label="机器人操作与链路详情">
           <!-- 固定操作位；链路页状态与凭据入口按需显示。 -->
           <span class="robot-action-slot" data-slot="1">
             <span class="profile-config-menu">
-              <button id="profileMenuButton" class="sec panel-action-icon" type="button" title="配置导入与导出" aria-label="配置导入与导出" aria-haspopup="true" aria-expanded="false"><svg data-mingcute-icon="file-export" data-mingcute-size="18"></svg></button>
-              <span id="profileMenu" class="profile-config-options" hidden><button type="button" class="sec" id="profileExport">导出配置</button><button type="button" class="sec" id="profileImport">上传配置</button></span>
+              <button id="profileMenuButton" class="sec panel-action-icon" type="button" title="配置导入与导出" aria-label="配置导入与导出" aria-haspopup="true" aria-expanded="false" data-i18n-title="配置导入与导出" data-i18n-aria-label="配置导入与导出"><svg data-mingcute-icon="file-export" data-mingcute-size="18"></svg></button>
+              <span id="profileMenu" class="profile-config-options" hidden><button type="button" class="sec" id="profileExport"><span data-i18n-text="导出配置">导出配置</span></button><button type="button" class="sec" id="profileImport"><span data-i18n-text="上传配置">上传配置</span></button></span>
             </span>
           </span>
           <span class="robot-action-slot" data-slot="2">
-            <button id="btnStart" class="panel-action-icon" type="button" title="启动机器人" aria-label="启动机器人" disabled><svg data-mingcute-icon="play" data-mingcute-size="18"></svg></button>
-            <button id="btnStop" class="danger panel-action-icon" type="button" title="停止机器人" aria-label="停止机器人"><svg data-mingcute-icon="stop" data-mingcute-size="18"></svg></button>
-            <button id="scheduledMessageShortcut" class="sec panel-action-icon chain-status-shortcut" type="button" aria-controls="chainDetailModal" aria-label="打开定时消息组" title="定时消息组" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path></svg></button>
-            <button id="btnBilibiliAutoResolveToggle" class="sec panel-action-icon chain-status-shortcut" type="button" role="switch" aria-checked="false" aria-label="Bilibili 自动解析：已关闭" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7l-1.6 1.6"></path><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.6-1.6"></path></svg></button>
+            <button id="btnStart" class="panel-action-icon" type="button" title="启动机器人" aria-label="启动机器人" disabled data-i18n-title="启动机器人" data-i18n-aria-label="启动机器人"><svg data-mingcute-icon="play" data-mingcute-size="18"></svg></button>
+            <button id="btnStop" class="danger panel-action-icon" type="button" title="停止机器人" aria-label="停止机器人" data-i18n-title="停止机器人" data-i18n-aria-label="停止机器人"><svg data-mingcute-icon="stop" data-mingcute-size="18"></svg></button>
+            <button id="scheduledMessageShortcut" class="sec panel-action-icon chain-status-shortcut" type="button" aria-controls="chainDetailModal" aria-label="打开定时消息组" title="定时消息组" hidden data-i18n-title="定时消息组" data-i18n-aria-label="打开定时消息组"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path></svg></button>
+            <button id="btnBilibiliAutoResolveToggle" class="sec panel-action-icon chain-status-shortcut" type="button" role="switch" aria-checked="false" aria-label="Bilibili 自动解析：已关闭" hidden data-i18n-aria-label="Bilibili 自动解析：已关闭"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7l-1.6 1.6"></path><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.6-1.6"></path></svg></button>
           </span>
           <span class="robot-action-slot" data-slot="3">
-            <button id="btnRestart" class="sec panel-action-icon" type="button" title="重启机器人" aria-label="重启机器人"><svg data-mingcute-icon="refresh-3" data-mingcute-size="18"></svg></button>
-            <button id="chainStatusShortcut" class="sec panel-action-icon chain-status-shortcut" type="button" aria-controls="chainDetailModal" title="链路状态" hidden><svg data-mingcute-icon="cloud-download" data-mingcute-size="18"></svg><span>上游状态</span></button>
-            <button id="failureNotificationShortcut" class="sec panel-action-icon chain-status-shortcut" type="button" role="switch" aria-checked="false" aria-label="接收失败通知：已关闭" title="接收失败通知 · 已关闭" hidden><svg data-mingcute-icon="warning" data-mingcute-size="18"></svg></button>
+            <button id="btnRestart" class="sec panel-action-icon" type="button" title="重启机器人" aria-label="重启机器人" data-i18n-title="重启机器人" data-i18n-aria-label="重启机器人"><svg data-mingcute-icon="refresh-3" data-mingcute-size="18"></svg></button>
+            <button id="chainStatusShortcut" class="sec panel-action-icon chain-status-shortcut" type="button" aria-controls="chainDetailModal" title="链路状态" hidden data-i18n-title="链路状态"><svg data-mingcute-icon="cloud-download" data-mingcute-size="18"></svg><span><span data-i18n-text="上游状态">上游状态</span></span></button>
+            <button id="failureNotificationShortcut" class="sec panel-action-icon chain-status-shortcut" type="button" role="switch" aria-checked="false" aria-label="失败通知：已关闭" title="失败通知：已关闭" hidden data-i18n-title="失败通知：已关闭" data-i18n-aria-label="失败通知：已关闭"><svg data-mingcute-icon="warning" data-mingcute-size="18"></svg></button>
           </span>
         </span>
       </div>
@@ -90,88 +93,88 @@
     </div>
 
     <div class="card" id="discordUpstreamCard" style="display:none">
-      <h2>Discord 上游状态</h2>
-      <div class="row rss-status-line"><span id="discordUpstreamBadge" class="badge neutral">检测中…</span><span id="discordUpstreamSummary" class="xrss-summary">频道配置读取中…</span></div>
-      <div class="row rss-config-row chain-status-action-row" style="margin-top:10px;"><div class="chain-status-actions"><button id="discordConfigShortcut" class="sec iconbtn page-key-shortcut" type="button" title="配置 Discord Bot 凭据" aria-label="配置 Discord Bot 凭据" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"></circle><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"></path></svg></button></div></div>
+      <h2><span data-i18n-text="Discord 上游状态">Discord 上游状态</span></h2>
+      <div class="row rss-status-line"><span id="discordUpstreamBadge" class="badge neutral"><span data-i18n-text="检测中…">检测中…</span></span><span id="discordUpstreamSummary" class="xrss-summary"><span data-i18n-text="频道配置读取中…">频道配置读取中…</span></span></div>
+      <div class="row rss-config-row chain-status-action-row" style="margin-top:10px;"><div class="chain-status-actions"><button id="discordConfigShortcut" class="sec iconbtn page-key-shortcut" type="button" title="配置 Discord Bot 凭据" aria-label="配置 Discord Bot 凭据" hidden data-i18n-title="配置 Discord Bot 凭据" data-i18n-aria-label="配置 Discord Bot 凭据"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"></circle><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"></path></svg></button></div></div>
     </div>
 
     <!-- X RSS 状态：仅 X → QQ 页显示 -->
     <div class="card" id="xrssCard" style="display:none">
-      <h2 style="display:flex;align-items:center;gap:6px;">X 上游状态 <button class="hintbtn" data-hint="hint-xrss" data-title="X RSS 状态"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
+      <h2 style="display:flex;align-items:center;gap:6px;"><span data-i18n-text="X 上游状态">X 上游状态</span> <button class="hintbtn" data-hint="hint-xrss" data-title="X RSS 状态"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
       <div class="row rss-status-line">
-        <span id="xrssBadge" class="badge neutral">检测中…</span>
+        <span id="xrssBadge" class="badge neutral"><span data-i18n-text="检测中…">检测中…</span></span>
         <span id="xrssSummary" class="xrss-summary">—</span>
       </div>
       <div class="row x-rss-config-row rss-config-row" style="margin-top:10px;">
-        <span class="bf-limit-label">RSSHub 地址</span>
+        <span class="bf-limit-label"><span data-i18n-text="RSSHub 地址">RSSHub 地址</span></span>
         <input type="text" id="xRsshubBase" style="flex:none;width:168px;">
-        <span class="bf-limit-label">轮询间隔</span>
+        <span class="bf-limit-label"><span data-i18n-text="轮询间隔">轮询间隔</span></span>
         <input type="number" id="xPollInterval" min="30" step="1" class="bf-limit-input" style="width:70px;">
-        <span class="bf-limit-label">秒</span>
+        <span class="bf-limit-label"><span data-i18n-text="秒">秒</span></span>
         <div class="bilibili-card-actions">
-          <button id="btnXProtection" class="sec iconbtn" type="button" title="投递保护（限速设置）" aria-label="投递保护（限速设置）"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18"></svg></button>
+          <button id="btnXProtection" class="sec iconbtn" type="button" title="投递保护（限速设置）" aria-label="投递保护（限速设置）" data-i18n-title="投递保护（限速设置）" data-i18n-aria-label="投递保护（限速设置）"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18"></svg></button>
         </div>
       </div>
-      <div class="hint" id="hint-xrss" style="display:none">轮询间隔至少 30 秒，保存后下一轮生效，无需重启机器人。右侧限速表可配置 X 投递间隔、每小时上限、每来源积压上限及超限策略。</div>
+      <div class="hint" id="hint-xrss" style="display:none"><span data-i18n-text="轮询间隔至少 30 秒，保存后下一轮生效，无需重启机器人。右侧限速表可配置 X 投递间隔、每小时上限、每来源积压上限及超限策略。">轮询间隔至少 30 秒，保存后下一轮生效，无需重启机器人。右侧限速表可配置 X 投递间隔、每小时上限、每来源积压上限及超限策略。</span></div>
     </div>
 
     <div class="card" id="bilibiliCard" style="display:none">
-      <h2 style="display:flex;align-items:center;gap:6px;">Bilibili 上游状态 <button class="hintbtn" data-hint="hint-bilibili" data-title="Bilibili RSS 状态"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
+      <h2 style="display:flex;align-items:center;gap:6px;"><span data-i18n-text="Bilibili 上游状态">Bilibili 上游状态</span> <button class="hintbtn" data-hint="hint-bilibili" data-title="Bilibili RSS 状态"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
       <div class="row rss-status-line">
-        <span id="bilibiliBadge" class="badge neutral">检测中…</span>
+        <span id="bilibiliBadge" class="badge neutral"><span data-i18n-text="检测中…">检测中…</span></span>
         <span id="bilibiliSummary" class="xrss-summary">—</span>
       </div>
       <div class="row bilibili-rss-config-row rss-config-row" style="margin-top:10px;">
-        <span class="bf-limit-label">RSSHub 地址</span>
+        <span class="bf-limit-label"><span data-i18n-text="RSSHub 地址">RSSHub 地址</span></span>
         <input type="text" id="bilibiliRsshubBase" style="flex:none;width:168px;">
-        <span class="bf-limit-label">轮询间隔</span>
+        <span class="bf-limit-label"><span data-i18n-text="轮询间隔">轮询间隔</span></span>
         <input type="number" id="bilibiliPollInterval" min="30" step="1" class="bf-limit-input" style="width:70px;">
-        <span class="bf-limit-label">秒</span>
+        <span class="bf-limit-label"><span data-i18n-text="秒">秒</span></span>
         <div class="bilibili-card-actions">
-          <button id="btnBilibiliProtection" class="sec iconbtn" type="button" title="转发保护（限流设置）" aria-label="转发保护（限流设置）"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18"></svg></button>
+          <button id="btnBilibiliProtection" class="sec iconbtn" type="button" title="转发保护（限流设置）" aria-label="转发保护（限流设置）" data-i18n-title="转发保护（限流设置）" data-i18n-aria-label="转发保护（限流设置）"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18"></svg></button>
         </div>
       </div>
-      <div class="hint" id="hint-bilibili" style="display:none">支持 UP 主投稿、Bilibili 标签搜索和关键词搜索；轮询间隔至少 30 秒，保存后下一轮生效。点击来源行右侧的漏斗按钮，可设置筛选规则；视频仅尝试 360P 单段本体，超过大小上限或无法上传时不再附加视频链接。</div>
+      <div class="hint" id="hint-bilibili" style="display:none"><span data-i18n-text="支持 UP 主投稿、Bilibili 标签搜索和关键词搜索；轮询间隔至少 30 秒，保存后下一轮生效。点击来源行右侧的漏斗按钮，可设置筛选规则；视频仅尝试 360P 单段本体，超过大小上限或无法上传时不再附加视频链接。">支持 UP 主投稿、Bilibili 标签搜索和关键词搜索；轮询间隔至少 30 秒，保存后下一轮生效。点击来源行右侧的漏斗按钮，可设置筛选规则；视频仅尝试 360P 单段本体，超过大小上限或无法上传时不再附加视频链接。</span></div>
     </div>
 
     <div class="card" id="youtubeCard" style="display:none">
-      <h2 style="display:flex;align-items:center;gap:6px;">YouTube 上游状态 <button class="hintbtn" data-hint="hint-youtube" data-title="YouTube 状态"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
+      <h2 style="display:flex;align-items:center;gap:6px;"><span data-i18n-text="YouTube 上游状态">YouTube 上游状态</span> <button class="hintbtn" data-hint="hint-youtube" data-title="YouTube 状态"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
       <div class="row rss-status-line">
-        <span id="youtubeBadge" class="badge neutral">检测中…</span>
+        <span id="youtubeBadge" class="badge neutral"><span data-i18n-text="检测中…">检测中…</span></span>
         <span id="youtubeSummary" class="xrss-summary">—</span>
       </div>
       <div class="row rss-config-row" style="margin-top:10px;">
-        <span class="bf-limit-label">轮询间隔</span>
+        <span class="bf-limit-label"><span data-i18n-text="轮询间隔">轮询间隔</span></span>
         <input type="number" id="youtubePollInterval" min="30" step="1" class="bf-limit-input" style="width:70px;">
-        <span class="bf-limit-label">秒</span>
+        <span class="bf-limit-label"><span data-i18n-text="秒">秒</span></span>
         <div class="bilibili-card-actions chain-status-actions">
-          <button id="btnYoutubeProtection" class="sec iconbtn" type="button" title="投递保护（限速设置）" aria-label="投递保护（限速设置）"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18"></svg></button>
-          <button id="youtubeApiKeyShortcut" class="sec iconbtn page-key-shortcut" type="button" title="配置 YouTube Data API Key" aria-label="配置 YouTube Data API Key" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"></circle><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"></path></svg></button>
+          <button id="btnYoutubeProtection" class="sec iconbtn" type="button" title="投递保护（限速设置）" aria-label="投递保护（限速设置）" data-i18n-title="投递保护（限速设置）" data-i18n-aria-label="投递保护（限速设置）"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18"></svg></button>
+          <button id="youtubeApiKeyShortcut" class="sec iconbtn page-key-shortcut" type="button" title="配置 YouTube Data API Key" aria-label="配置 YouTube Data API Key" hidden data-i18n-title="配置 YouTube Data API Key" data-i18n-aria-label="配置 YouTube Data API Key"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"></circle><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"></path></svg></button>
         </div>
       </div>
-      <div class="hint" id="hint-youtube" style="display:none">使用 Data API 或 YouTube 官方频道 RSS 获取频道更新；轮询间隔至少 30 秒，保存后下一轮生效。第一期只转发视频标题、封面和链接，不转发视频本体。来源支持频道 ID（UC 开头）或 @handle。</div>
+      <div class="hint" id="hint-youtube" style="display:none"><span data-i18n-text="使用 Data API 或 YouTube 官方频道 RSS 获取频道更新；轮询间隔至少 30 秒，保存后下一轮生效。第一期只转发视频标题、封面和链接，不转发视频本体。来源支持频道 ID（UC 开头）或 @handle。">使用 Data API 或 YouTube 官方频道 RSS 获取频道更新；轮询间隔至少 30 秒，保存后下一轮生效。第一期只转发视频标题、封面和链接，不转发视频本体。来源支持频道 ID（UC 开头）或 @handle。</span></div>
     </div>
 
     <div class="card scheduled-message-workspace" id="scheduledMessageCard" style="display:none">
       <div class="scheduled-message-workspace-heading">
-        <h2 id="scheduledMessageHeading" style="display:flex;align-items:center;gap:6px;">定时消息 <button class="hintbtn" data-hint="hint-scheduled-message" data-title="定时消息"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
+        <h2 id="scheduledMessageHeading" style="display:flex;align-items:center;gap:6px;"><span data-i18n-text="定时消息">定时消息</span> <button class="hintbtn" data-hint="hint-scheduled-message" data-title="定时消息"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
       </div>
-      <div class="hint" id="hint-scheduled-message" style="display:none">每个消息组包含多条定时消息和一组 QQ 接收群；只有当前启用的群会接收消息。</div>
+      <div class="hint" id="hint-scheduled-message" style="display:none"><span data-i18n-text="每个消息组包含多条定时消息和一组 QQ 接收群；只有当前启用的群会接收消息。">每个消息组包含多条定时消息和一组 QQ 接收群；只有当前启用的群会接收消息。</span></div>
       <div class="fgtabs scheduled-message-group-tabs" id="scheduledMessageGroupTabs"></div>
-      <div id="scheduledMessageSummary" class="scheduled-message-summary scheduled-message-group-tools" hidden>尚未添加消息</div>
+      <div id="scheduledMessageSummary" class="scheduled-message-summary scheduled-message-group-tools" hidden><span data-i18n-text="尚未添加消息">尚未添加消息</span></div>
       <div class="scheduled-message-group-layout">
         <div class="fgsection">
-          <h3 class="fgh3"><span>定时消息</span><button class="foldbtn" data-fold="scheduledGroupMessageContent" aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+          <h3 class="fgh3"><span><span data-i18n-text="定时消息">定时消息</span></span><button class="foldbtn" data-fold="scheduledGroupMessageContent" aria-label="展开/折叠" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
           <div id="scheduledGroupMessageContent">
-            <div class="tablewrap"><table id="scheduledGroupMessageTable" style="table-layout:fixed"><thead><tr><th style="width:34px"></th><th style="width:38px;text-align:center"><input type="checkbox" id="scheduledMessageAllEnabled" aria-label="启用或停用全部消息"></th><th>消息</th><th style="width:180px">发送计划</th><th style="width:88px"></th></tr></thead><tbody id="scheduledGroupMessageList"></tbody></table></div>
-            <div class="row addrow"><span class="pane-main-actions"><button type="button" id="btnScheduledMessageEdit">＋ 新增</button></span></div>
+            <div class="tablewrap"><table id="scheduledGroupMessageTable" style="table-layout:fixed"><thead><tr><th style="width:34px"></th><th style="width:38px;text-align:center"><input type="checkbox" id="scheduledMessageAllEnabled" aria-label="启用或停用全部消息" data-i18n-aria-label="启用或停用全部消息"></th><th><span data-i18n-text="消息">消息</span></th><th style="width:180px"><span data-i18n-text="发送计划">发送计划</span></th><th style="width:88px"></th></tr></thead><tbody id="scheduledGroupMessageList"></tbody></table></div>
+            <div class="row addrow"><span class="pane-main-actions"><button type="button" id="btnScheduledMessageEdit"><span data-i18n-text="＋ 新增">＋ 新增</span></button></span></div>
           </div>
         </div>
         <div class="fgsection">
-          <h3 class="fgh3"><span>QQ 接收群</span><button class="foldbtn" data-fold="scheduledGroupTargetContent" aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+          <h3 class="fgh3"><span><span data-i18n-text="QQ 接收群">QQ 接收群</span></span><button class="foldbtn" data-fold="scheduledGroupTargetContent" aria-label="展开/折叠" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
           <div id="scheduledGroupTargetContent">
-            <div class="tablewrap"><table id="scheduledGroupTargetTable" style="table-layout:fixed"><thead><tr><th style="width:34px"></th><th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群接收转发"><input type="checkbox" id="scheduledGroupTargetsAllEnabled" aria-label="启用或停用当前消息组的全部接收群"></th><th>名称</th><th style="width:120px">账号</th><th>Group OpenID</th><th style="width:72px"></th></tr></thead><tbody id="scheduledGroupTargetList"></tbody></table></div>
-            <div class="row addrow"><span class="pane-main-actions"><button type="button" id="btnScheduledGroupTargets">＋ 新增</button></span></div>
+            <div class="tablewrap"><table id="scheduledGroupTargetTable" style="table-layout:fixed"><thead><tr><th style="width:34px"></th><th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群接收转发" data-i18n-title="启用 = 是否允许该群接收转发"><input type="checkbox" id="scheduledGroupTargetsAllEnabled" aria-label="启用或停用当前消息组的全部接收群" data-i18n-aria-label="启用或停用当前消息组的全部接收群"></th><th><span data-i18n-text="名称">名称</span></th><th style="width:120px"><span data-i18n-text="账号">账号</span></th><th>Group OpenID</th><th style="width:72px"></th></tr></thead><tbody id="scheduledGroupTargetList"></tbody></table></div>
+            <div class="row addrow"><span class="pane-main-actions"><button type="button" id="btnScheduledGroupTargets"><span data-i18n-text="＋ 新增">＋ 新增</span></button></span></div>
           </div>
         </div>
       </div>
@@ -180,36 +183,36 @@
 
   <div id="pageOverview" class="page-content" style="display:none">
     <section id="overviewSummaryCard" class="card overview-summary-card" aria-labelledby="overviewSummaryHeading">
-      <h2 id="overviewSummaryHeading">运行概况</h2>
+      <h2 id="overviewSummaryHeading"><span data-i18n-text="运行概况">运行概况</span></h2>
       <div class="overview-grid">
       <button type="button" class="overview-route" data-kind="pageTab" data-page="discord">
         <span class="overview-route-icon discord-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M15.003 4c.259 0 .584.068.845.132.91.22 1.989.493 2.755 1.068.713.535 1.267 1.468 1.695 2.416.89 1.975 1.509 4.608 1.723 6.61.102.95.127 1.906-.056 2.549-.09.316-.285.554-.422.7-.418.443-.956.774-1.488 1.075l-.264.149a25.21 25.21 0 0 1-.525.284l-.522.27-.717.357-.577.284a1 1 0 0 1-1.166-1.59l-.434-.868A13.057 13.057 0 0 1 12 18c-1.37 0-2.677-.2-3.85-.564l-.433.866a1 1 0 0 1-1.164 1.592l-.544-.27c-.604-.298-1.208-.596-1.796-.925-.614-.343-1.265-.708-1.752-1.225a1.737 1.737 0 0 1-.422-.7c-.184-.642-.158-1.597-.057-2.548.214-2.002.833-4.635 1.724-6.61.427-.948.981-1.881 1.694-2.416.766-.575 1.845-.848 2.755-1.068C8.416 4.068 8.74 4 9 4a1 1 0 0 1 .99 1.147A13.65 13.65 0 0 1 12 5c.691 0 1.366.05 2.014.148A1 1 0 0 1 15.004 4Zm1.354 2.363c-.15-.048-.186-.027-.24.063l-.062.112a1.515 1.515 0 0 1-1.635.716A11.405 11.405 0 0 0 12 7c-.852 0-1.667.09-2.42.254a1.515 1.515 0 0 1-1.635-.716l-.062-.111c-.053-.09-.089-.111-.238-.064-.356.113-.738.234-1.045.437-.287.215-.67.75-1.071 1.639-.766 1.697-1.366 4.204-1.558 6-.04.379-.061.704-.066.972v.294c.004.178.017.319.035.422.254.248.568.443.883.622l.682.377.446.235.364-.728a1 1 0 0 1 1.133-1.624C8.664 15.62 10.246 16 12 16c1.753 0 3.336-.382 4.552-.99a1 1 0 0 1 1.213 1.538l-.08.085.364.73c.298-.154.597-.317.897-.483.39-.216.8-.443 1.117-.753.018-.103.03-.244.035-.422v-.294a11.403 11.403 0 0 0-.066-.973c-.192-1.795-.792-4.302-1.558-6-.4-.888-.784-1.423-1.07-1.638-.308-.203-.69-.324-1.047-.437M8.75 10.5a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5m6.5 0a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5"/></svg></span>
-        <span class="overview-route-copy"><strong>Discord → QQ</strong><b id="overviewDiscord">检测中…</b><small id="overviewDiscordMeta">正在读取频道和群配置</small></span>
+        <span class="overview-route-copy"><strong>Discord → QQ</strong><b id="overviewDiscord"><span data-i18n-text="检测中…">检测中…</span></b><small id="overviewDiscordMeta"><span data-i18n-text="正在读取频道和群配置">正在读取频道和群配置</span></small></span>
         <span class="overview-route-arrow" aria-hidden="true"><svg data-mingcute-icon="right" data-mingcute-size="16"></svg></span>
       </button>
       <button type="button" class="overview-route" data-kind="pageTab" data-page="x">
         <span class="overview-route-icon x-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M19.753 4.659a1 1 0 0 0-1.506-1.317l-5.11 5.84L8.8 3.4A1 1 0 0 0 8 3H4a1 1 0 0 0-.8 1.6l6.437 8.582-5.39 6.16a1 1 0 0 0 1.506 1.317l5.11-5.841L15.2 20.6a1 1 0 0 0 .8.4h4a1 1 0 0 0 .8-1.6l-6.437-8.582 5.39-6.16ZM16.5 19 6 5h1.5L18 19z"/></svg></span>
-        <span class="overview-route-copy"><strong>X → QQ</strong><b id="overviewX">等待状态</b><small id="overviewXMeta">正在读取来源和群配置</small></span>
+        <span class="overview-route-copy"><strong>X → QQ</strong><b id="overviewX"><span data-i18n-text="等待状态">等待状态</span></b><small id="overviewXMeta"><span data-i18n-text="正在读取来源和群配置">正在读取来源和群配置</span></small></span>
         <span class="overview-route-arrow" aria-hidden="true"><svg data-mingcute-icon="right" data-mingcute-size="16"></svg></span>
       </button>
       <button type="button" class="overview-route" data-kind="pageTab" data-page="youtube">
         <span class="overview-route-icon youtube-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3.232 7.808a2.8 2.8 0 0 1 2.58-2.523C7.481 5.149 9.815 5 12 5s4.52.15 6.188.285a2.8 2.8 0 0 1 2.58 2.523C20.887 9.03 21 10.572 21 12s-.113 2.97-.232 4.192a2.8 2.8 0 0 1-2.58 2.523C16.519 18.851 14.185 19 12 19s-4.52-.15-6.188-.285a2.8 2.8 0 0 1-2.58-2.523C3.113 14.97 3 13.428 3 12s.113-2.97.232-4.192Z"/><path fill="currentColor" d="M15.1 11.48a.6.6 0 0 1 0 1.04l-4.2 2.425a.6.6 0 0 1-.9-.52v-4.85a.6.6 0 0 1 .9-.52z"/></svg></span>
-        <span class="overview-route-copy"><strong>YouTube → QQ</strong><b id="overviewYoutube">等待状态</b><small id="overviewYoutubeMeta">正在读取来源和群配置</small></span>
+        <span class="overview-route-copy"><strong>YouTube → QQ</strong><b id="overviewYoutube"><span data-i18n-text="等待状态">等待状态</span></b><small id="overviewYoutubeMeta"><span data-i18n-text="正在读取来源和群配置">正在读取来源和群配置</span></small></span>
         <span class="overview-route-arrow" aria-hidden="true"><svg data-mingcute-icon="right" data-mingcute-size="16"></svg></span>
       </button>
       <button type="button" class="overview-route" data-kind="pageTab" data-page="bilibili">
         <span class="overview-route-icon bili-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M6.445 3.168a1 1 0 0 1 1.387.277L9.535 6h4.93l1.703-2.555a1 1 0 0 1 1.664 1.11L16.87 6H18a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4h1.131l-.963-1.445a1 1 0 0 1 .277-1.387M8.986 8H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2H9.016zM9 11a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1m6 0a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1"/></svg></span>
-        <span class="overview-route-copy"><strong>Bilibili → QQ</strong><b id="overviewBilibili">等待状态</b><small id="overviewBilibiliMeta">正在读取来源和群配置</small></span>
+        <span class="overview-route-copy"><strong>Bilibili → QQ</strong><b id="overviewBilibili"><span data-i18n-text="等待状态">等待状态</span></b><small id="overviewBilibiliMeta"><span data-i18n-text="正在读取来源和群配置">正在读取来源和群配置</span></small></span>
         <span class="overview-route-arrow" aria-hidden="true"><svg data-mingcute-icon="right" data-mingcute-size="16"></svg></span>
       </button>
       <button type="button" class="overview-route" data-kind="pageTab" data-page="steam">
         <span class="overview-route-icon steam-icon" aria-hidden="true"><svg data-mingcute-icon="steam" data-mingcute-size="26"></svg></span>
-        <span class="overview-route-copy"><strong>Steam → QQ</strong><b id="overviewSteam">等待状态</b><small id="overviewSteamMeta">正在读取来源和群配置</small></span>
+        <span class="overview-route-copy"><strong>Steam → QQ</strong><b id="overviewSteam"><span data-i18n-text="等待状态">等待状态</span></b><small id="overviewSteamMeta"><span data-i18n-text="正在读取来源和群配置">正在读取来源和群配置</span></small></span>
         <span class="overview-route-arrow" aria-hidden="true"><svg data-mingcute-icon="right" data-mingcute-size="16"></svg></span>
       </button>
       <button type="button" class="overview-route" data-kind="pageTab" data-page="qq">
         <span class="overview-route-icon qq-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="27" height="27" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.567 10.592c.075-.883.108-1.77.157-2.655a6.286 6.286 0 0 1 12.552 0c.05.91.09 1.818.184 2.724.194.417.385.858.57 1.316 1.242 3.073 1.73 5.773 1.09 6.032-.336.135-.914-.425-1.566-1.431a5.2 5.2 0 0 1-.067.322 6.696 6.696 0 0 1-1.899 3.27c1.028.35 1.912.827 1.912 1.33 0 .509-2.48.503-4.238.5-.549-.002-1.012-.008-1.382-.058a6.73 6.73 0 0 1-1.76 0c-.37.05-.832.056-1.382.057-1.758.004-4.238.01-4.238-.499 0-.503.884-.98 1.912-1.33a6.695 6.695 0 0 1-1.899-3.27 6.79 6.79 0 0 1-.077-.316c-.65 1.002-1.227 1.56-1.561 1.425-.64-.259-.153-2.96 1.089-6.032.195-.483.398-.948.603-1.385M7.72 8.048a4.286 4.286 0 0 1 8.558 0L16.443 11h.002c0 1.079.526 1.973.992 2.906a1.146 1.146 0 0 0-.769 1.15A4.682 4.682 0 0 1 12 20c-2.682 0-4.817-2.262-4.668-4.944.033-.602-.375-1-.745-1.142-.047-.018.969-1.903.969-2.914h.001l.164-2.952Z"/></svg></span>
-        <span class="overview-route-copy"><strong>QQ → QQ</strong><b id="overviewQQ">授权用户手动转发</b><small id="overviewQQMeta">只响应已授权用户的手动转发</small></span>
+        <span class="overview-route-copy"><strong>QQ → QQ</strong><b id="overviewQQ"><span data-i18n-text="授权用户手动转发">授权用户手动转发</span></b><small id="overviewQQMeta"><span data-i18n-text="只响应已授权用户的手动转发">只响应已授权用户的手动转发</span></small></span>
         <span class="overview-route-arrow" aria-hidden="true"><svg data-mingcute-icon="right" data-mingcute-size="16"></svg></span>
       </button>
       </div>
@@ -218,56 +221,56 @@
 
   <div id="pageDiscord" class="page-content">
   <div class="card">
-    <h2 style="display:flex;align-items:center;gap:6px;">转发组 <button class="hintbtn" data-hint="hint-fg" data-title="转发组"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
+    <h2 style="display:flex;align-items:center;gap:6px;"><span data-i18n-text="转发组">转发组</span> <button class="hintbtn" data-hint="hint-fg" data-title="转发组"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
     <div id="fgBody">
       <div class="fgtabs" id="fgTabs">
         <!-- 转发组 tab 由 app.js 动态渲染（步骤3），当前组加 .active；此处仅占位展示结构 -->
-        <button type="button" class="fgtab active" data-kind="fgTab" data-id="default">转发组1</button>
-        <button type="button" class="fgtab-add" id="btnAddFg" title="添加转发组" aria-label="添加转发组"><svg data-mingcute-icon="add" data-mingcute-size="16"></svg></button>
+        <button type="button" class="fgtab active" data-kind="fgTab" data-id="default"><span data-i18n-text="转发组1">转发组1</span></button>
+        <button type="button" class="fgtab-add" id="btnAddFg" title="添加转发组" aria-label="添加转发组" data-i18n-title="添加转发组" data-i18n-aria-label="添加转发组"><svg data-mingcute-icon="add" data-mingcute-size="16"></svg></button>
       </div>
-      <div class="hint" id="hint-fg" style="display:none">转发组决定「Discord 频道 → QQ 群」的路由。成员的加入/移出只影响当前组；频道和群的「启用」状态决定是否实际转发。每个接收群可绑定创建它的 QQ Bot；未绑定沿用第一个 Bot。暂停转发组后，该组不再转发；频道和群可以属于多个组。注册与入组分开，注册后还需加入转发组。</div>
+      <div class="hint" id="hint-fg" style="display:none"><span data-i18n-text="转发组决定「Discord 频道 → QQ 群」的路由。成员的加入/移出只影响当前组；频道和群的「启用」状态决定是否实际转发。每个接收群可绑定创建它的 QQ Bot；未绑定沿用第一个 Bot。暂停转发组后，该组不再转发；频道和群可以属于多个组。注册与入组分开，注册后还需加入转发组。">转发组决定「Discord 频道 → QQ 群」的路由。成员的加入/移出只影响当前组；频道和群的「启用」状态决定是否实际转发。每个接收群可绑定创建它的 QQ Bot；未绑定沿用第一个 Bot。暂停转发组后，该组不再转发；频道和群可以属于多个组。注册与入组分开，注册后还需加入转发组。</span></div>
 
       <div class="fgsection">
-        <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span>Discord 转发频道</span> <button class="foldbtn" data-fold="discordChannelContent" aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+        <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span><span data-i18n-text="Discord 转发频道">Discord 转发频道</span></span> <button class="foldbtn" data-fold="discordChannelContent" aria-label="展开/折叠" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
         <div id="discordChannelContent">
         <div class="tablewrap">
           <table id="chanList" style="table-layout:fixed">
             <colgroup><col class="fg-drag-col"><col class="fg-enable-col"></colgroup>
             <thead><tr>
               <th style="width:34px"></th>
-              <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该频道转发"><input type="checkbox" id="chanAllEnabled"></th>
-              <th style="width:22%">名称</th><th style="width:24%">来源</th><th style="width:auto">频道 ID</th><th style="width:120px"></th>
+              <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该频道转发" data-i18n-title="启用 = 是否允许该频道转发"><input type="checkbox" id="chanAllEnabled"></th>
+              <th style="width:22%"><span data-i18n-text="名称">名称</span></th><th style="width:24%"><span data-i18n-text="来源">来源</span></th><th style="width:auto"><span data-i18n-text="频道 ID">频道 ID</span></th><th style="width:120px"></th>
             </tr></thead>
             <tbody id="chanBody"></tbody>
           </table>
         </div>
         <div class="row addrow">
           <span class="pane-main-actions">
-            <button id="btnAddFgChan">＋ 新增</button>
-            <button id="btnScanChannels" class="sec">从全部可读频道注册</button>
+            <button id="btnAddFgChan"><span data-i18n-text="＋ 新增">＋ 新增</span></button>
+            <button id="btnScanChannels" class="sec"><span data-i18n-text="从全部可读频道注册">从全部可读频道注册</span></button>
           </span>
         </div>
         </div>
       </div>
 
       <div class="fgsection">
-        <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span>QQ 接收群</span> <button class="foldbtn" data-fold="discordGroupContent" aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+        <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span><span data-i18n-text="QQ 接收群">QQ 接收群</span></span> <button class="foldbtn" data-fold="discordGroupContent" aria-label="展开/折叠" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
         <div id="discordGroupContent">
         <div class="tablewrap">
           <table id="groupList" style="table-layout:fixed">
             <colgroup><col class="fg-drag-col"><col class="fg-enable-col"></colgroup>
             <thead><tr>
               <th style="width:34px"></th>
-              <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群接收转发"><input type="checkbox" id="groupAllEnabled"></th>
-              <th style="width:170px">名称</th><th style="width:160px">账号</th><th style="width:310px">Group OpenID</th><th style="width:64px"></th>
+              <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群接收转发" data-i18n-title="启用 = 是否允许该群接收转发"><input type="checkbox" id="groupAllEnabled"></th>
+              <th style="width:170px"><span data-i18n-text="名称">名称</span></th><th style="width:160px"><span data-i18n-text="账号">账号</span></th><th style="width:310px">Group OpenID</th><th style="width:64px"></th>
             </tr></thead>
             <tbody id="groupBody"></tbody>
           </table>
         </div>
         <div class="row addrow">
           <span class="pane-main-actions">
-            <button id="btnAddFgGroup">＋ 新增</button>
-            <button id="btnSync" class="sec">注册审核</button>
+            <button id="btnAddFgGroup"><span data-i18n-text="＋ 新增">＋ 新增</span></button>
+            <button id="btnSync" class="sec"><span data-i18n-text="注册审核">注册审核</span></button>
           </span>
         </div>
         </div>
@@ -279,70 +282,70 @@
 
   <div id="scheduledMessageContentModal" class="scheduled-picker-modal" style="display:none;">
     <div class="scheduled-picker-dialog scheduled-message-editor-dialog" role="dialog" aria-modal="true" aria-labelledby="scheduledMessageContentTitle">
-      <button type="button" class="modal-x" data-close="scheduledMessageContentModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
-      <h3 id="scheduledMessageContentTitle">编辑定时消息</h3>
+      <button type="button" class="modal-x" data-close="scheduledMessageContentModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+      <h3 id="scheduledMessageContentTitle"><span data-i18n-text="编辑定时消息">编辑定时消息</span></h3>
       <div class="modal-span-all">
         <div id="scheduledMessageEntries" class="scheduled-message-entries"></div>
       </div>
       <div class="scheduled-picker-actions">
-        <button type="button" class="sec" data-close="scheduledMessageContentModal">取消</button>
-        <button type="button" id="scheduledMessageContentConfirm">确定</button>
+        <button type="button" class="sec" data-close="scheduledMessageContentModal"><span data-i18n-text="取消">取消</span></button>
+        <button type="button" id="scheduledMessageContentConfirm"><span data-i18n-text="确定">确定</span></button>
       </div>
     </div>
   </div>
 
   <div id="pageX" class="page-content" style="display:none">
     <div class="card">
-      <h2 style="display:flex;align-items:center;gap:6px;">转发组 <button class="hintbtn" data-hint="hint-xfg" data-title="转发组"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
+      <h2 style="display:flex;align-items:center;gap:6px;"><span data-i18n-text="转发组">转发组</span> <button class="hintbtn" data-hint="hint-xfg" data-title="转发组"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
       <div id="xFgBody">
         <div class="fgtabs" id="xFgTabs">
           <!-- X 转发组 tab 由 app.js 动态渲染；此处仅占位展示结构 -->
-          <button type="button" class="fgtab active" data-kind="fgTab" data-ctx="x" data-id="x_default">转发组1</button>
-          <button type="button" class="fgtab-add" id="btnAddXFg" title="添加转发组" aria-label="添加转发组"><svg data-mingcute-icon="add" data-mingcute-size="16"></svg></button>
+          <button type="button" class="fgtab active" data-kind="fgTab" data-ctx="x" data-id="x_default"><span data-i18n-text="转发组1">转发组1</span></button>
+          <button type="button" class="fgtab-add" id="btnAddXFg" title="添加转发组" aria-label="添加转发组" data-i18n-title="添加转发组" data-i18n-aria-label="添加转发组"><svg data-mingcute-icon="add" data-mingcute-size="16"></svg></button>
         </div>
-        <div class="hint" id="hint-xfg" style="display:none">X 转发组独立于 Discord 转发组，决定「X 转发账号 → QQ 群」的路由。成员的加入/移出只影响当前组；X 转发账号和群的「启用」状态决定是否实际转发。暂停转发组后，该组不再转发；X 转发账号和群可以属于多个组。注册与入组分开，注册后还需加入转发组。</div>
+        <div class="hint" id="hint-xfg" style="display:none"><span data-i18n-text="X 转发组独立于 Discord 转发组，决定「X 转发账号 → QQ 群」的路由。成员的加入/移出只影响当前组；X 转发账号和群的「启用」状态决定是否实际转发。暂停转发组后，该组不再转发；X 转发账号和群可以属于多个组。注册与入组分开，注册后还需加入转发组。">X 转发组独立于 Discord 转发组，决定「X 转发账号 → QQ 群」的路由。成员的加入/移出只影响当前组；X 转发账号和群的「启用」状态决定是否实际转发。暂停转发组后，该组不再转发；X 转发账号和群可以属于多个组。注册与入组分开，注册后还需加入转发组。</span></div>
 
         <div class="fgsection">
-          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span>X 转发账号</span> <button class="foldbtn" data-fold="xSourceContent" aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span><span data-i18n-text="X 转发账号">X 转发账号</span></span> <button class="foldbtn" data-fold="xSourceContent" aria-label="展开/折叠" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
           <div id="xSourceContent">
             <div class="tablewrap">
               <table id="xSourceList" style="table-layout:fixed">
                 <colgroup><col class="fg-drag-col"><col class="fg-enable-col"></colgroup>
                 <thead><tr>
                   <th style="width:34px"></th>
-                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该源参与轮询与发送"><input type="checkbox" id="xSourceAllEnabled"></th>
-                  <th style="width:23%">名称</th><th style="width:auto">来源</th><th style="width:120px"></th>
+                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该源参与轮询与发送" data-i18n-title="启用 = 是否允许该源参与轮询与发送"><input type="checkbox" id="xSourceAllEnabled"></th>
+                  <th style="width:23%"><span data-i18n-text="名称">名称</span></th><th style="width:auto"><span data-i18n-text="来源">来源</span></th><th style="width:120px"></th>
                 </tr></thead>
                 <tbody id="xSourceBody"></tbody>
               </table>
             </div>
             <div class="row addrow">
               <span class="pane-main-actions">
-                <button id="btnAddXFgSource">＋ 新增</button>
-                <button id="btnAddXSource" class="sec">注册</button>
+                <button id="btnAddXFgSource"><span data-i18n-text="＋ 新增">＋ 新增</span></button>
+                <button id="btnAddXSource" class="sec"><span data-i18n-text="注册">注册</span></button>
               </span>
             </div>
           </div>
         </div>
 
         <div class="fgsection">
-          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span>QQ 接收群</span> <button class="foldbtn" data-fold="xGroupContent" aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span><span data-i18n-text="QQ 接收群">QQ 接收群</span></span> <button class="foldbtn" data-fold="xGroupContent" aria-label="展开/折叠" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
           <div id="xGroupContent">
             <div class="tablewrap">
               <table id="xGroupList" style="table-layout:fixed">
                 <colgroup><col class="fg-drag-col"><col class="fg-enable-col"></colgroup>
                 <thead><tr>
                   <th style="width:34px"></th>
-                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群接收转发"><input type="checkbox" id="xGroupAllEnabled"></th>
-                  <th style="width:11.2%">名称</th><th style="width:18%">账号</th><th style="width:13%">Group OpenID</th><th style="width:3.5%"></th>
+                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群接收转发" data-i18n-title="启用 = 是否允许该群接收转发"><input type="checkbox" id="xGroupAllEnabled"></th>
+                  <th style="width:11.2%"><span data-i18n-text="名称">名称</span></th><th style="width:18%"><span data-i18n-text="账号">账号</span></th><th style="width:13%">Group OpenID</th><th style="width:3.5%"></th>
                 </tr></thead>
                 <tbody id="xXGroupBody"></tbody>
               </table>
             </div>
             <div class="row addrow">
               <span class="pane-main-actions">
-                <button id="btnAddXFgGroup">＋ 新增</button>
-                <button id="btnSyncXGroups" class="sec">注册审核</button>
+                <button id="btnAddXFgGroup"><span data-i18n-text="＋ 新增">＋ 新增</span></button>
+                <button id="btnSyncXGroups" class="sec"><span data-i18n-text="注册审核">注册审核</span></button>
               </span>
             </div>
           </div>
@@ -354,55 +357,55 @@
 
   <div id="pageBilibili" class="page-content" style="display:none">
     <div class="card">
-      <h2 style="display:flex;align-items:center;gap:6px;">转发组 <button class="hintbtn" data-hint="hint-bilibili-fg" data-title="Bilibili 转发组"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
+      <h2 style="display:flex;align-items:center;gap:6px;"><span data-i18n-text="转发组">转发组</span> <button class="hintbtn" data-hint="hint-bilibili-fg" data-title="Bilibili 转发组"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
       <div id="bilibiliFgBody">
         <div class="fgtabs" id="bilibiliFgTabs">
-          <button type="button" class="fgtab active" data-kind="fgTab" data-ctx="bilibili" data-id="bilibili_default">转发组1</button>
-          <button type="button" class="fgtab-add" id="btnAddBilibiliFg" title="添加转发组" aria-label="添加转发组"><svg data-mingcute-icon="add" data-mingcute-size="16"></svg></button>
+          <button type="button" class="fgtab active" data-kind="fgTab" data-ctx="bilibili" data-id="bilibili_default"><span data-i18n-text="转发组1">转发组1</span></button>
+          <button type="button" class="fgtab-add" id="btnAddBilibiliFg" title="添加转发组" aria-label="添加转发组" data-i18n-title="添加转发组" data-i18n-aria-label="添加转发组"><svg data-mingcute-icon="add" data-mingcute-size="16"></svg></button>
         </div>
-        <div class="hint" id="hint-bilibili-fg" style="display:none">Bilibili 转发组独立于 Discord、X 和 QQ→QQ。来源类型支持 UP 主投稿、标签和关键词；点击每个来源行尾的漏斗按钮可编辑来源筛选，并单独开启视频本体转发。</div>
+        <div class="hint" id="hint-bilibili-fg" style="display:none"><span data-i18n-text="Bilibili 转发组独立于 Discord、X 和 QQ→QQ。来源类型支持 UP 主投稿、标签和关键词；点击每个来源行尾的漏斗按钮可编辑来源筛选，并单独开启视频本体转发。">Bilibili 转发组独立于 Discord、X 和 QQ→QQ。来源类型支持 UP 主投稿、标签和关键词；点击每个来源行尾的漏斗按钮可编辑来源筛选，并单独开启视频本体转发。</span></div>
 
         <div class="fgsection">
-          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span>Bilibili 来源</span> <button class="foldbtn" data-fold="bilibiliSourceContent" aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span><span data-i18n-text="Bilibili 来源">Bilibili 来源</span></span> <button class="foldbtn" data-fold="bilibiliSourceContent" aria-label="展开/折叠" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
           <div id="bilibiliSourceContent">
             <div class="tablewrap">
               <table id="bilibiliSourceList" style="table-layout:fixed">
                 <colgroup><col class="fg-drag-col"><col class="fg-enable-col"></colgroup>
                 <thead><tr>
                   <th style="width:34px"></th>
-                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该来源参与轮询与发送"><input type="checkbox" id="bilibiliSourceAllEnabled"></th>
-                  <th style="width:14%">类型</th><th style="width:24%">名称</th><th>来源</th><th style="width:120px"></th>
+                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该来源参与轮询与发送" data-i18n-title="启用 = 是否允许该来源参与轮询与发送"><input type="checkbox" id="bilibiliSourceAllEnabled"></th>
+                  <th style="width:14%"><span data-i18n-text="类型">类型</span></th><th style="width:24%"><span data-i18n-text="名称">名称</span></th><th><span data-i18n-text="来源">来源</span></th><th style="width:120px"></th>
                 </tr></thead>
                 <tbody id="bilibiliSourceBody"></tbody>
               </table>
             </div>
             <div class="row addrow">
               <span class="pane-main-actions">
-                <button id="btnAddBilibiliFgSource">＋ 新增</button>
-                <button id="btnAddBilibiliSource" class="sec">注册来源</button>
+                <button id="btnAddBilibiliFgSource"><span data-i18n-text="＋ 新增">＋ 新增</span></button>
+                <button id="btnAddBilibiliSource" class="sec"><span data-i18n-text="注册来源">注册来源</span></button>
               </span>
             </div>
           </div>
         </div>
 
         <div class="fgsection">
-          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span>QQ 接收群</span> <button class="foldbtn" data-fold="bilibiliGroupContent" aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span><span data-i18n-text="QQ 接收群">QQ 接收群</span></span> <button class="foldbtn" data-fold="bilibiliGroupContent" aria-label="展开/折叠" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
           <div id="bilibiliGroupContent">
             <div class="tablewrap">
               <table id="bilibiliGroupList" style="table-layout:fixed">
                 <colgroup><col class="fg-drag-col"><col class="fg-enable-col"></colgroup>
                 <thead><tr>
                   <th style="width:34px"></th>
-                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群接收转发"><input type="checkbox" id="bilibiliGroupAllEnabled"></th>
-                  <th style="width:11.2%">名称</th><th style="width:18%">账号</th><th style="width:13%">Group OpenID</th><th style="width:3.5%"></th>
+                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群接收转发" data-i18n-title="启用 = 是否允许该群接收转发"><input type="checkbox" id="bilibiliGroupAllEnabled"></th>
+                  <th style="width:11.2%"><span data-i18n-text="名称">名称</span></th><th style="width:18%"><span data-i18n-text="账号">账号</span></th><th style="width:13%">Group OpenID</th><th style="width:3.5%"></th>
                 </tr></thead>
                 <tbody id="bilibiliGroupBody"></tbody>
               </table>
             </div>
             <div class="row addrow">
               <span class="pane-main-actions">
-                <button id="btnAddBilibiliFgGroup">＋ 新增</button>
-                <button id="btnSyncBilibiliGroups" class="sec">注册审核</button>
+                <button id="btnAddBilibiliFgGroup"><span data-i18n-text="＋ 新增">＋ 新增</span></button>
+                <button id="btnSyncBilibiliGroups" class="sec"><span data-i18n-text="注册审核">注册审核</span></button>
               </span>
             </div>
           </div>
@@ -413,55 +416,55 @@
 
   <div id="pageYoutube" class="page-content" style="display:none">
     <div class="card">
-      <h2 style="display:flex;align-items:center;gap:6px;">转发组 <button class="hintbtn" data-hint="hint-youtube-fg" data-title="YouTube 转发组"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
+      <h2 style="display:flex;align-items:center;gap:6px;"><span data-i18n-text="转发组">转发组</span> <button class="hintbtn" data-hint="hint-youtube-fg" data-title="YouTube 转发组"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
       <div id="youtubeFgBody">
         <div class="fgtabs" id="youtubeFgTabs">
-          <button type="button" class="fgtab active" data-kind="fgTab" data-ctx="youtube" data-id="youtube_default">转发组1</button>
-          <button type="button" class="fgtab-add" id="btnAddYoutubeFg" title="添加转发组" aria-label="添加转发组"><svg data-mingcute-icon="add" data-mingcute-size="16"></svg></button>
+          <button type="button" class="fgtab active" data-kind="fgTab" data-ctx="youtube" data-id="youtube_default"><span data-i18n-text="转发组1">转发组1</span></button>
+          <button type="button" class="fgtab-add" id="btnAddYoutubeFg" title="添加转发组" aria-label="添加转发组" data-i18n-title="添加转发组" data-i18n-aria-label="添加转发组"><svg data-mingcute-icon="add" data-mingcute-size="16"></svg></button>
         </div>
-        <div class="hint" id="hint-youtube-fg" style="display:none">YouTube 转发组独立于其他链路，决定「YouTube 频道 → QQ 群」的路由。成员的加入/移出只影响当前组；频道和群的「启用」状态决定是否实际转发。第一期只转发标题、封面和链接，不转发视频本体。</div>
+        <div class="hint" id="hint-youtube-fg" style="display:none"><span data-i18n-text="YouTube 转发组独立于其他链路，决定「YouTube 频道 → QQ 群」的路由。成员的加入/移出只影响当前组；频道和群的「启用」状态决定是否实际转发。第一期只转发标题、封面和链接，不转发视频本体。">YouTube 转发组独立于其他链路，决定「YouTube 频道 → QQ 群」的路由。成员的加入/移出只影响当前组；频道和群的「启用」状态决定是否实际转发。第一期只转发标题、封面和链接，不转发视频本体。</span></div>
 
         <div class="fgsection">
-          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span>YouTube 频道</span> <button class="foldbtn" data-fold="youtubeSourceContent" aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span><span data-i18n-text="YouTube 频道">YouTube 频道</span></span> <button class="foldbtn" data-fold="youtubeSourceContent" aria-label="展开/折叠" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
           <div id="youtubeSourceContent">
             <div class="tablewrap">
               <table id="youtubeSourceList" style="table-layout:fixed">
                 <colgroup><col class="fg-drag-col"><col class="fg-enable-col"></colgroup>
                 <thead><tr>
                   <th style="width:34px"></th>
-                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该频道参与轮询与发送"><input type="checkbox" id="youtubeSourceAllEnabled"></th>
-                  <th style="width:28%">名称</th><th>来源</th><th style="width:120px"></th>
+                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该频道参与轮询与发送" data-i18n-title="启用 = 是否允许该频道参与轮询与发送"><input type="checkbox" id="youtubeSourceAllEnabled"></th>
+                  <th style="width:28%"><span data-i18n-text="名称">名称</span></th><th><span data-i18n-text="来源">来源</span></th><th style="width:120px"></th>
                 </tr></thead>
                 <tbody id="youtubeSourceBody"></tbody>
               </table>
             </div>
             <div class="row addrow">
               <span class="pane-main-actions">
-                <button id="btnAddYoutubeFgSource">＋ 新增</button>
-                <button id="btnAddYoutubeSource" class="sec">注册频道</button>
+                <button id="btnAddYoutubeFgSource"><span data-i18n-text="＋ 新增">＋ 新增</span></button>
+                <button id="btnAddYoutubeSource" class="sec"><span data-i18n-text="注册频道">注册频道</span></button>
               </span>
             </div>
           </div>
         </div>
 
         <div class="fgsection">
-          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span>QQ 接收群</span> <button class="foldbtn" data-fold="youtubeGroupContent" aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span><span data-i18n-text="QQ 接收群">QQ 接收群</span></span> <button class="foldbtn" data-fold="youtubeGroupContent" aria-label="展开/折叠" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
           <div id="youtubeGroupContent">
             <div class="tablewrap">
               <table id="youtubeGroupList" style="table-layout:fixed">
                 <colgroup><col class="fg-drag-col"><col class="fg-enable-col"></colgroup>
                 <thead><tr>
                   <th style="width:34px"></th>
-                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群接收转发"><input type="checkbox" id="youtubeGroupAllEnabled"></th>
-                  <th style="width:11.2%">名称</th><th style="width:18%">账号</th><th style="width:13%">Group OpenID</th><th style="width:3.5%"></th>
+                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群接收转发" data-i18n-title="启用 = 是否允许该群接收转发"><input type="checkbox" id="youtubeGroupAllEnabled"></th>
+                  <th style="width:11.2%"><span data-i18n-text="名称">名称</span></th><th style="width:18%"><span data-i18n-text="账号">账号</span></th><th style="width:13%">Group OpenID</th><th style="width:3.5%"></th>
                 </tr></thead>
                 <tbody id="youtubeGroupBody"></tbody>
               </table>
             </div>
             <div class="row addrow">
               <span class="pane-main-actions">
-                <button id="btnAddYoutubeFgGroup">＋ 新增</button>
-                <button id="btnSyncYoutubeGroups" class="sec">注册审核</button>
+                <button id="btnAddYoutubeFgGroup"><span data-i18n-text="＋ 新增">＋ 新增</span></button>
+                <button id="btnSyncYoutubeGroups" class="sec"><span data-i18n-text="注册审核">注册审核</span></button>
               </span>
             </div>
           </div>
@@ -472,114 +475,114 @@
 
   <div id="pageSteam" class="page-content" style="display:none">
     <div class="card steam-runtime-card" id="steamStatusCard">
-      <h2>Steam 上游状态</h2>
+      <h2><span data-i18n-text="Steam 上游状态">Steam 上游状态</span></h2>
       <div class="row rss-status-line steam-status-line">
-        <span id="steamBadge" class="badge neutral">等待状态</span>
-        <span id="steamStatus" class="xrss-summary steam-status-copy" data-state="neutral" role="status" aria-live="polite">等待机器人状态</span>
+        <span id="steamBadge" class="badge neutral"><span data-i18n-text="等待状态">等待状态</span></span>
+        <span id="steamStatus" class="xrss-summary steam-status-copy" data-state="neutral" role="status" aria-live="polite"><span data-i18n-text="等待机器人状态">等待机器人状态</span></span>
       </div>
       <div class="row bilibili-rss-config-row rss-config-row steam-rss-config-row" style="margin-top:10px;">
-        <span class="bf-limit-label">商店地区</span>
-        <select id="steamRegion" aria-label="Steam 商店地区">
-          <option value="CN">中国大陆</option><option value="HK">中国香港</option><option value="TW">中国台湾</option>
-          <option value="JP">日本</option><option value="KR">韩国</option><option value="SG">新加坡</option>
-          <option value="AU">澳大利亚</option><option value="NZ">新西兰</option><option value="IN">印度</option>
-          <option value="ID">印度尼西亚</option><option value="MY">马来西亚</option><option value="TH">泰国</option>
-          <option value="PH">菲律宾</option><option value="VN">越南</option><option value="PK">巴基斯坦</option>
-          <option value="GB">英国</option><option value="DE">德国</option><option value="FR">法国</option>
-          <option value="IT">意大利</option><option value="ES">西班牙</option><option value="PT">葡萄牙</option>
-          <option value="NL">荷兰</option><option value="BE">比利时</option><option value="CH">瑞士</option>
-          <option value="AT">奥地利</option><option value="SE">瑞典</option><option value="NO">挪威</option>
-          <option value="DK">丹麦</option><option value="FI">芬兰</option><option value="PL">波兰</option>
-          <option value="CZ">捷克</option><option value="HU">匈牙利</option><option value="RO">罗马尼亚</option>
-          <option value="GR">希腊</option><option value="TR">土耳其</option><option value="UA">乌克兰</option>
-          <option value="RU">俄罗斯</option><option value="US">美国</option><option value="CA">加拿大</option>
-          <option value="BR">巴西</option><option value="AR">阿根廷</option><option value="CL">智利</option>
-          <option value="CO">哥伦比亚</option><option value="MX">墨西哥</option><option value="AE">阿联酋</option>
-          <option value="SA">沙特阿拉伯</option><option value="IL">以色列</option><option value="EG">埃及</option>
-          <option value="ZA">南非</option>
+        <span class="bf-limit-label"><span data-i18n-text="商店地区">商店地区</span></span>
+        <select id="steamRegion" aria-label="Steam 商店地区" data-i18n-aria-label="Steam 商店地区">
+          <option value="CN" data-i18n-text="中国大陆">中国大陆</option><option value="HK" data-i18n-text="中国香港">中国香港</option><option value="TW" data-i18n-text="中国台湾">中国台湾</option>
+          <option value="JP" data-i18n-text="日本">日本</option><option value="KR" data-i18n-text="韩国">韩国</option><option value="SG" data-i18n-text="新加坡">新加坡</option>
+          <option value="AU" data-i18n-text="澳大利亚">澳大利亚</option><option value="NZ" data-i18n-text="新西兰">新西兰</option><option value="IN" data-i18n-text="印度">印度</option>
+          <option value="ID" data-i18n-text="印度尼西亚">印度尼西亚</option><option value="MY" data-i18n-text="马来西亚">马来西亚</option><option value="TH" data-i18n-text="泰国">泰国</option>
+          <option value="PH" data-i18n-text="菲律宾">菲律宾</option><option value="VN" data-i18n-text="越南">越南</option><option value="PK" data-i18n-text="巴基斯坦">巴基斯坦</option>
+          <option value="GB" data-i18n-text="英国">英国</option><option value="DE" data-i18n-text="德国">德国</option><option value="FR" data-i18n-text="法国">法国</option>
+          <option value="IT" data-i18n-text="意大利">意大利</option><option value="ES" data-i18n-text="西班牙">西班牙</option><option value="PT" data-i18n-text="葡萄牙">葡萄牙</option>
+          <option value="NL" data-i18n-text="荷兰">荷兰</option><option value="BE" data-i18n-text="比利时">比利时</option><option value="CH" data-i18n-text="瑞士">瑞士</option>
+          <option value="AT" data-i18n-text="奥地利">奥地利</option><option value="SE" data-i18n-text="瑞典">瑞典</option><option value="NO" data-i18n-text="挪威">挪威</option>
+          <option value="DK" data-i18n-text="丹麦">丹麦</option><option value="FI" data-i18n-text="芬兰">芬兰</option><option value="PL" data-i18n-text="波兰">波兰</option>
+          <option value="CZ" data-i18n-text="捷克">捷克</option><option value="HU" data-i18n-text="匈牙利">匈牙利</option><option value="RO" data-i18n-text="罗马尼亚">罗马尼亚</option>
+          <option value="GR" data-i18n-text="希腊">希腊</option><option value="TR" data-i18n-text="土耳其">土耳其</option><option value="UA" data-i18n-text="乌克兰">乌克兰</option>
+          <option value="RU" data-i18n-text="俄罗斯">俄罗斯</option><option value="US" data-i18n-text="美国">美国</option><option value="CA" data-i18n-text="加拿大">加拿大</option>
+          <option value="BR" data-i18n-text="巴西">巴西</option><option value="AR" data-i18n-text="阿根廷">阿根廷</option><option value="CL" data-i18n-text="智利">智利</option>
+          <option value="CO" data-i18n-text="哥伦比亚">哥伦比亚</option><option value="MX" data-i18n-text="墨西哥">墨西哥</option><option value="AE" data-i18n-text="阿联酋">阿联酋</option>
+          <option value="SA" data-i18n-text="沙特阿拉伯">沙特阿拉伯</option><option value="IL" data-i18n-text="以色列">以色列</option><option value="EG" data-i18n-text="埃及">埃及</option>
+          <option value="ZA" data-i18n-text="南非">南非</option>
         </select>
-        <span class="bf-limit-label">轮询间隔</span>
+        <span class="bf-limit-label"><span data-i18n-text="轮询间隔">轮询间隔</span></span>
         <input type="number" id="steamPollInterval" min="300" max="86400" step="1" class="bf-limit-input" style="width:70px;">
-        <span class="bf-limit-label">秒</span>
-        <div class="bilibili-card-actions"><button id="btnSteamProtection" class="sec iconbtn" type="button" title="投递保护（限速设置）" aria-label="设置 Steam 投递保护参数"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18"></svg></button></div>
+        <span class="bf-limit-label"><span data-i18n-text="秒">秒</span></span>
+        <div class="bilibili-card-actions"><button id="btnSteamProtection" class="sec iconbtn" type="button" title="投递保护（限速设置）" aria-label="设置 Steam 投递保护参数" data-i18n-title="投递保护（限速设置）" data-i18n-aria-label="设置 Steam 投递保护参数"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18"></svg></button></div>
       </div>
     </div>
     <div class="card steam-workspace-card">
-      <h2 style="display:flex;align-items:center;gap:6px;">转发组 <button class="hintbtn" data-hint="hint-steam-fg" data-title="Steam 转发组"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
-      <div class="hint" id="hint-steam-fg" style="display:none">Steam 来源按游戏、开发商或发行商配置；来源和 QQ 接收群可加入多个转发组。首次启用来源或接收群时建立基线，已有公告、游戏和折扣不会批量发送。</div>
+      <h2 style="display:flex;align-items:center;gap:6px;"><span data-i18n-text="转发组">转发组</span> <button class="hintbtn" data-hint="hint-steam-fg" data-title="Steam 转发组"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
+      <div class="hint" id="hint-steam-fg" style="display:none"><span data-i18n-text="Steam 来源按游戏、开发商或发行商配置；来源和 QQ 接收群可加入多个转发组。首次启用来源或接收群时建立基线，已有公告、游戏和折扣不会批量发送。">Steam 来源按游戏、开发商或发行商配置；来源和 QQ 接收群可加入多个转发组。首次启用来源或接收群时建立基线，已有公告、游戏和折扣不会批量发送。</span></div>
       <div id="steamWorkspace" class="steam-workspace">
-        <div class="fgtabs" id="steamFgTabs" aria-label="Steam 转发组"></div>
+        <div class="fgtabs" id="steamFgTabs" aria-label="Steam 转发组" data-i18n-aria-label="Steam 转发组"></div>
         <section class="fgsection steam-pane" aria-labelledby="steamSourcesTitle">
-          <h3 class="fgh3" id="steamSourcesTitle" style="display:flex;justify-content:space-between;align-items:center;"><span>Steam 来源</span><button class="foldbtn" data-fold="steamSourceContent" aria-label="展开/折叠" aria-expanded="true"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+          <h3 class="fgh3" id="steamSourcesTitle" style="display:flex;justify-content:space-between;align-items:center;"><span><span data-i18n-text="Steam 来源">Steam 来源</span></span><button class="foldbtn" data-fold="steamSourceContent" aria-label="展开/折叠" aria-expanded="true" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
           <div id="steamSourceContent">
             <div class="tablewrap">
               <table id="steamSourceList" style="table-layout:fixed">
                 <colgroup><col class="fg-drag-col"><col class="fg-enable-col"></colgroup>
                 <thead><tr>
                   <th style="width:34px"></th>
-                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该来源参与轮询与发送"><input type="checkbox" id="steamSourceAllEnabled"></th>
-                  <th style="width:14%">类型</th><th style="width:24%">来源</th><th>Steam 链接</th><th style="width:120px"></th>
+                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该来源参与轮询与发送" data-i18n-title="启用 = 是否允许该来源参与轮询与发送"><input type="checkbox" id="steamSourceAllEnabled"></th>
+                  <th style="width:14%"><span data-i18n-text="类型">类型</span></th><th style="width:24%"><span data-i18n-text="来源">来源</span></th><th><span data-i18n-text="Steam 链接">Steam 链接</span></th><th style="width:120px"></th>
                 </tr></thead>
                 <tbody id="steamSourceBody"></tbody>
               </table>
             </div>
-            <div class="row addrow"><span class="pane-main-actions"><button type="button" id="steamAddRegisteredSource">＋ 新增</button><button type="button" id="steamRegisterSource" class="sec">注册来源</button></span></div>
+            <div class="row addrow"><span class="pane-main-actions"><button type="button" id="steamAddRegisteredSource"><span data-i18n-text="＋ 新增">＋ 新增</span></button><button type="button" id="steamRegisterSource" class="sec"><span data-i18n-text="注册来源">注册来源</span></button></span></div>
           </div>
         </section>
         <section class="fgsection steam-pane" aria-labelledby="steamGroupsTitle">
-          <h3 class="fgh3" id="steamGroupsTitle" style="display:flex;justify-content:space-between;align-items:center;"><span>QQ 接收群</span><button class="foldbtn" data-fold="steamGroupContent" aria-label="展开/折叠" aria-expanded="true"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+          <h3 class="fgh3" id="steamGroupsTitle" style="display:flex;justify-content:space-between;align-items:center;"><span><span data-i18n-text="QQ 接收群">QQ 接收群</span></span><button class="foldbtn" data-fold="steamGroupContent" aria-label="展开/折叠" aria-expanded="true" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
           <div id="steamGroupContent">
             <div class="tablewrap steam-target-wrap">
               <table id="steamGroupList" class="steam-target-table" style="table-layout:fixed">
                 <colgroup><col class="fg-drag-col"><col class="fg-enable-col"></colgroup>
                 <thead><tr>
                   <th style="width:34px"></th>
-                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群接收转发"><input type="checkbox" id="steamGroupAllEnabled"></th>
-                  <th style="width:11.2%">名称</th><th style="width:18%">账号</th><th style="width:13%">Group OpenID</th><th style="width:3.5%"></th>
+                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群接收转发" data-i18n-title="启用 = 是否允许该群接收转发"><input type="checkbox" id="steamGroupAllEnabled"></th>
+                  <th style="width:11.2%"><span data-i18n-text="名称">名称</span></th><th style="width:18%"><span data-i18n-text="账号">账号</span></th><th style="width:13%">Group OpenID</th><th style="width:3.5%"></th>
                 </tr></thead>
                 <tbody id="steamGroups"></tbody>
               </table>
             </div>
-            <div class="row addrow"><span class="pane-main-actions"><button type="button" id="steamAddGroupTarget">＋ 新增</button><button type="button" id="steamSyncGroups" class="sec">注册审核</button></span></div>
+            <div class="row addrow"><span class="pane-main-actions"><button type="button" id="steamAddGroupTarget"><span data-i18n-text="＋ 新增">＋ 新增</span></button><button type="button" id="steamSyncGroups" class="sec"><span data-i18n-text="注册审核">注册审核</span></button></span></div>
           </div>
         </section>
       </div>
       <div id="steamDraftActions" class="steam-draft-actions" hidden>
         <p id="steamDraftWarning" class="steam-draft-warning" role="status"></p>
-        <div><button type="button" id="steamRetryDraft" class="sec">重试保存</button><button type="button" id="steamResetDraft" class="sec">重新加载设置</button></div>
+        <div><button type="button" id="steamRetryDraft" class="sec"><span data-i18n-text="重试保存">重试保存</span></button><button type="button" id="steamResetDraft" class="sec"><span data-i18n-text="重新加载设置">重新加载设置</span></button></div>
       </div>
     </div>
   </div>
 
   <div id="pageQQ" class="page-content" style="display:none">
     <div class="card">
-      <h2 style="display:flex;align-items:center;gap:6px;">转发组 <button class="hintbtn" data-hint="hint-qqfg" data-title="转发组"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
+      <h2 style="display:flex;align-items:center;gap:6px;"><span data-i18n-text="转发组">转发组</span> <button class="hintbtn" data-hint="hint-qqfg" data-title="转发组"><svg class="help-icon" data-mingcute-icon="question" data-mingcute-size="16"></svg></button></h2>
       <div id="qqFgBody">
         <div class="fgtabs" id="qqFgTabs">
           <!-- QQ→QQ 转发组 tab 由 app.js 动态渲染；每组只保存 QQ 群成员。 -->
-          <button type="button" class="fgtab active" data-kind="fgTab" data-ctx="qq" data-id="qq_default">转发组1</button>
-          <button type="button" class="fgtab-add" id="btnAddQQFg" title="添加转发组" aria-label="添加转发组"><svg data-mingcute-icon="add" data-mingcute-size="16"></svg></button>
+          <button type="button" class="fgtab active" data-kind="fgTab" data-ctx="qq" data-id="qq_default"><span data-i18n-text="转发组1">转发组1</span></button>
+          <button type="button" class="fgtab-add" id="btnAddQQFg" title="添加转发组" aria-label="添加转发组" data-i18n-title="添加转发组" data-i18n-aria-label="添加转发组"><svg data-mingcute-icon="add" data-mingcute-size="16"></svg></button>
         </div>
-        <div class="hint" id="hint-qqfg" style="display:none">QQ→QQ 使用独立的转发组，只决定哪些 QQ 群可以进行手动 relay。群与群加入同一个已启用转发组后，群成员可发送 relay list 查看目标，再发送 relay 序号转发下一条消息。此配置不读取 Discord→QQ 或 X→QQ 的转发组，也不会启用自动 QQ 双向同步。</div>
+        <div class="hint" id="hint-qqfg" style="display:none"><span data-i18n-text="QQ→QQ 使用独立的转发组，只决定哪些 QQ 群可以进行手动 relay。群与群加入同一个已启用转发组后，群成员可发送 relay list 查看目标，再发送 relay 序号转发下一条消息。此配置不读取 Discord→QQ 或 X→QQ 的转发组，也不会启用自动 QQ 双向同步。">QQ→QQ 使用独立的转发组，只决定哪些 QQ 群可以进行手动 relay。群与群加入同一个已启用转发组后，群成员可发送 relay list 查看目标，再发送 relay 序号转发下一条消息。此配置不读取 Discord→QQ 或 X→QQ 的转发组，也不会启用自动 QQ 双向同步。</span></div>
 
         <div class="fgsection">
-          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span>QQ 转发群</span> <button class="foldbtn" data-fold="qqFgGroupContent" aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span><span data-i18n-text="QQ 转发群">QQ 转发群</span></span> <button class="foldbtn" data-fold="qqFgGroupContent" aria-label="展开/折叠" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
           <div id="qqFgGroupContent">
             <div class="tablewrap">
               <table id="qqFgGroupList" style="table-layout:fixed">
                 <colgroup><col class="fg-drag-col"><col class="fg-enable-col"></colgroup>
                 <thead><tr>
                   <th style="width:34px"></th>
-                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群作为 QQ→QQ 手动转发目标"><input type="checkbox" id="qqGroupAllEnabled"></th>
-                  <th style="width:11.2%">名称</th><th style="width:18%">账号</th><th style="width:13%">Group OpenID</th><th style="width:3.5%"></th>
+                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该群作为 QQ→QQ 手动转发目标" data-i18n-title="启用 = 是否允许该群作为 QQ→QQ 手动转发目标"><input type="checkbox" id="qqGroupAllEnabled"></th>
+                  <th style="width:11.2%"><span data-i18n-text="名称">名称</span></th><th style="width:18%"><span data-i18n-text="账号">账号</span></th><th style="width:13%">Group OpenID</th><th style="width:3.5%"></th>
                 </tr></thead>
                 <tbody id="qqFgGroupBody"></tbody>
               </table>
             </div>
             <div class="row addrow">
               <span class="pane-main-actions">
-                <button id="btnAddQQFgGroup">＋ 新增</button>
-                <button id="btnSyncQQGroups" class="sec">注册审核</button>
+                <button id="btnAddQQFgGroup"><span data-i18n-text="＋ 新增">＋ 新增</span></button>
+                <button id="btnSyncQQGroups" class="sec"><span data-i18n-text="注册审核">注册审核</span></button>
               </span>
             </div>
           </div>
@@ -588,25 +591,25 @@
         <!-- QQ → QQ 授权用户：与其它转发链路的「来源 / 接收群」并排表格同构。
              表格与按钮沿用原白名单弹窗中的元素 ID，事件绑定不变。 -->
         <div class="fgsection">
-          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span>QQ 授权用户</span> <button class="foldbtn" data-fold="userContent" aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
+          <h3 class="fgh3" style="display:flex;justify-content:space-between;align-items:center;"><span><span data-i18n-text="QQ 授权用户">QQ 授权用户</span></span> <button class="foldbtn" data-fold="userContent" aria-label="展开/折叠" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
           <div id="userContent">
-            <div class="hint" id="hint-qq-whitelist" style="display:none">仅启用的 QQ 用户可使用私聊 relay 命令；Discord、X 和 Bilibili 链接手动转发共用此名单。修改立即生效。</div>
+            <div class="hint" id="hint-qq-whitelist" style="display:none"><span data-i18n-text="仅启用的 QQ 用户可使用私聊 relay 命令；Discord、X 和 Bilibili 链接手动转发共用此名单。修改立即生效。">仅启用的 QQ 用户可使用私聊 relay 命令；Discord、X 和 Bilibili 链接手动转发共用此名单。修改立即生效。</span></div>
             <div class="tablewrap">
               <table id="userList" style="table-layout:fixed">
                 <colgroup><col class="fg-drag-col"><col class="fg-enable-col"></colgroup>
                 <thead><tr>
                   <th style="width:34px"></th>
-                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该用户使用私聊手动转发"><input type="checkbox" id="userAllEnabled"></th>
-                  <th style="width:11.2%">名称</th><th style="width:18%">账号</th><th style="width:13%">User OpenID</th><th style="width:8%"></th>
+                  <th style="width:38px;text-align:center" class="col-muted" title="启用 = 是否允许该用户使用私聊手动转发" data-i18n-title="启用 = 是否允许该用户使用私聊手动转发"><input type="checkbox" id="userAllEnabled"></th>
+                  <th style="width:11.2%"><span data-i18n-text="名称">名称</span></th><th style="width:18%"><span data-i18n-text="账号">账号</span></th><th style="width:13%">User OpenID</th><th style="width:8%"></th>
                 </tr></thead>
                 <tbody id="userBody"></tbody>
               </table>
             </div>
             <div class="row addrow">
               <span class="pane-main-actions">
-                <button id="btnAddUser">＋ 新增</button>
-                <button id="btnSyncUsers" class="sec">注册审核</button>
-                <button id="btnUnifiedRelaySources" class="sec" type="button">已注册来源</button>
+                <button id="btnAddUser"><span data-i18n-text="＋ 新增">＋ 新增</span></button>
+                <button id="btnSyncUsers" class="sec"><span data-i18n-text="注册审核">注册审核</span></button>
+                <button id="btnUnifiedRelaySources" class="sec" type="button"><span data-i18n-text="已注册来源">已注册来源</span></button>
               </span>
             </div>
           </div>
@@ -616,106 +619,119 @@
 </div>
 
   <div class="card page-content" id="recentMessageCard" style="display:none">
-    <h2 style="display:flex;align-items:center;justify-content:space-between;gap:10px;">最近消息 <button type="button" class="sec" data-action-target="btnOpenMessageTrace">更多 ›</button></h2>
-    <div class="recent-message-row"><span id="recentMessageResult" class="badge neutral">暂无投递</span><span id="recentMessageText">暂无消息记录</span><time id="recentMessageTime"></time></div>
+    <h2 style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><span data-i18n-text="最近消息">最近消息</span> <button type="button" class="sec" data-action-target="btnOpenMessageTrace"><span data-i18n-text="更多 ›">更多 ›</span></button></h2>
+    <div class="recent-message-row"><span id="recentMessageResult" class="badge neutral"><span data-i18n-text="暂无投递">暂无投递</span></span><span id="recentMessageText"><span data-i18n-text="暂无消息记录">暂无消息记录</span></span><time id="recentMessageTime"></time></div>
   </div>
 
   <div id="pageSettings" class="page-content" style="display:none">
     <div class="desktop-settings-grid">
-      <section class="card settings-card">
-        <h2>应用</h2>
-        <div class="settings-row">
-          <div class="settings-item-copy"><strong>WRelay 版本</strong><small>当前版本与更新状态</small></div>
-          <span id="appVersion" class="settings-static-value version-badge">读取中…</span>
+      <section class="card settings-card application-settings-card">
+        <h2 data-i18n="application">应用</h2>
+        <div class="application-settings-main">
+          <div class="application-version-row">
+            <strong class="application-version-label" data-i18n="wrelay_version">WRelay 版本</strong>
+            <div class="application-version-value">
+              <span id="updateLatestStatus" class="application-current-status" data-i18n="update_latest_label" role="status" aria-live="polite" hidden>当前已是最新版本</span>
+              <span id="appVersion" class="settings-static-value version-badge"><span data-i18n-text="读取中…">读取中…</span></span>
+            </div>
+          </div>
         </div>
-        <div class="settings-row" aria-live="polite">
-          <div class="settings-item-copy"><strong>更新状态</strong><small id="updateStatus">检查 GitHub 官方稳定版，不会自动下载安装。</small></div>
-          <button id="btnCheckUpdates" class="sec" type="button">检查更新</button>
-        </div>
-        <div class="settings-row">
-          <div class="settings-item-copy"><strong>问题反馈</strong><small>在 GitHub Issues 报告问题或提出建议</small></div>
-          <a id="btnFeedback" class="sec linkbtn" href="https://github.com/EraserOVO/WRelay/issues" target="_blank" rel="noopener noreferrer" aria-label="打开问题反馈">打开</a>
+        <div class="application-settings-lower">
+          <div class="application-update-status" id="updateStatus" aria-live="polite" hidden></div>
+          <button id="btnInstallUpdate" class="sec application-install-button" type="button" data-i18n="install_update" hidden>安装更新</button>
+          <div class="application-feedback-row">
+            <div class="settings-item-copy"><strong data-i18n="feedback">问题反馈</strong></div>
+            <a id="btnFeedback" class="sec linkbtn application-feedback-button" href="https://github.com/EraserOVO/WRelay/issues" target="_blank" rel="noopener noreferrer" aria-label="打开问题反馈" data-i18n-aria-label="打开问题反馈"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M21 3 10 14"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span data-i18n="open">打开</span></a>
+          </div>
         </div>
       </section>
       <section class="card settings-card">
-        <h2>外观与窗口</h2>
+        <h2 data-i18n="appearance">外观与窗口</h2>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>界面动画</strong><small>控制状态卡与启用转发组的动态光效</small></div>
-          <button id="btnStatusSheenToggle" type="button" class="sec settings-switch" role="switch" aria-checked="true" aria-label="界面动画" data-on="1"><span class="settings-switch-track" aria-hidden="true"></span></button>
+          <div class="settings-item-copy"><strong data-i18n="interface_animation">界面动画</strong><small data-i18n="animation_description">控制状态卡与启用转发组的动态光效</small></div>
+          <button id="btnStatusSheenToggle" type="button" class="sec settings-switch" role="switch" aria-checked="true" aria-label="界面动画" data-on="1" data-i18n-aria-label="界面动画"><span class="settings-switch-track" aria-hidden="true"></span></button>
         </div>
+        <label class="settings-row" for="interfaceLanguage">
+          <span class="settings-item-copy"><strong data-i18n="interface_language">界面语言</strong></span>
+          <select id="interfaceLanguage" aria-label="界面语言" data-i18n-aria-label="interface_language">
+            <option value="zh-CN">简体中文</option>
+            <option value="zh-TW">繁體中文</option>
+            <option value="en">English</option>
+          </select>
+        </label>
         <label class="settings-row" for="themeMode">
-          <span class="settings-item-copy"><strong>界面主题</strong><small>控制应用界面配色</small></span>
-          <select id="themeMode"><option value="dark">深色</option><option value="light">浅色</option></select>
+          <span class="settings-item-copy"><strong data-i18n="interface_theme">界面主题</strong><small data-i18n="theme_description">控制应用界面配色</small></span>
+          <select id="themeMode"><option value="dark" data-i18n="dark">深色</option><option value="light" data-i18n="light">浅色</option></select>
         </label>
         <label class="settings-row" for="closeBehavior">
-          <span class="settings-item-copy"><strong>关闭窗口行为</strong><small>设置关闭主窗口后的操作</small></span>
-          <select id="closeBehavior" disabled title="仅在 WRelay 桌面窗口中可配置">
-            <option value="tray">收起到系统托盘</option>
-            <option value="exit">退出桌面端</option>
-            <option value="ask">每次询问</option>
+          <span class="settings-item-copy"><strong data-i18n="close_behavior">关闭窗口行为</strong><small data-i18n="close_behavior_description">设置关闭主窗口后的操作</small></span>
+          <select id="closeBehavior" disabled title="仅在 WRelay 桌面窗口中可配置" data-i18n-title="close_desktop_only">
+            <option value="tray" data-i18n="minimize_to_tray">收起到系统托盘</option>
+            <option value="exit" data-i18n="exit_desktop">退出桌面端</option>
+            <option value="ask" data-i18n="ask_each_time">每次询问</option>
           </select>
         </label>
       </section>
       <section class="card settings-card">
-        <h2>机器人与服务</h2>
+        <h2 data-i18n="bots_services">机器人与服务</h2>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>Discord Bot</strong><small>管理机器人凭据与连接</small></div>
-          <button type="button" class="sec icon-label-button" id="btnDiscordConfig" aria-label="配置 Discord Bot"><span>配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
+          <div class="settings-item-copy"><strong>Discord Bot</strong><small data-i18n="manage_bot_credentials">管理机器人凭据与连接</small></div>
+          <button type="button" class="sec icon-label-button" id="btnDiscordConfig" aria-label="配置 Discord Bot" data-i18n-aria-label="configure_discord"><span data-i18n="configure">配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
         </div>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>YouTube Data API Key</strong><small>管理 YouTube 频道读取密钥</small></div>
-          <button type="button" class="sec icon-label-button" id="btnYoutubeApiKeyConfig" aria-label="配置 YouTube Data API Key"><span>配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
+          <div class="settings-item-copy"><strong>YouTube Data API Key</strong><small data-i18n="manage_youtube_key">管理 YouTube 频道读取密钥</small></div>
+          <button type="button" class="sec icon-label-button" id="btnYoutubeApiKeyConfig" aria-label="配置 YouTube Data API Key" data-i18n-aria-label="configure_youtube"><span data-i18n="configure">配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
         </div>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>QQ Bot</strong><small>管理 QQ 机器人账号与连接</small></div>
-          <button type="button" class="sec icon-label-button" id="btnQQConfig" aria-label="配置 QQ Bot"><span>配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
+          <div class="settings-item-copy"><strong>QQ Bot</strong><small data-i18n="manage_qq_bot">管理 QQ 机器人账号与连接</small></div>
+          <button type="button" class="sec icon-label-button" id="btnQQConfig" aria-label="配置 QQ Bot" data-i18n-aria-label="配置 QQ Bot"><span data-i18n="configure">配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
         </div>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>个人 QQ</strong><small>NapCat / SnowLuma 自动转发接入</small></div>
-          <button type="button" class="sec icon-label-button" id="btnPersonalQQ"><span>配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
+          <div class="settings-item-copy"><strong data-i18n="personal_qq">个人 QQ</strong><small data-i18n="personal_qq_description">NapCat / SnowLuma 自动转发接入</small></div>
+          <button type="button" class="sec icon-label-button" id="btnPersonalQQ"><span data-i18n="configure">配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
         </div>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>翻译服务</strong><small>管理翻译服务与凭据</small></div>
-          <button type="button" class="sec icon-label-button" id="btnTranslationConfig" aria-label="配置翻译服务"><span>配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
+          <div class="settings-item-copy"><strong data-i18n="translation_service">翻译服务</strong><small data-i18n="manage_translation_service">管理翻译服务与凭据</small></div>
+          <button type="button" class="sec icon-label-button" id="btnTranslationConfig" aria-label="配置翻译服务" data-i18n-aria-label="configure_translation"><span data-i18n="configure">配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
         </div>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>图片化转发</strong><small>将各链路的转发内容呈现为图片卡片</small></div>
-          <button id="btnImageCardConfig" type="button" class="sec icon-label-button" aria-label="配置图片化转发"><span>配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
+          <div class="settings-item-copy"><strong data-i18n="image_cards">图片化转发</strong><small data-i18n="image_cards_description">将各链路的转发内容呈现为图片卡片</small></div>
+          <button id="btnImageCardConfig" type="button" class="sec icon-label-button" aria-label="配置图片化转发" data-i18n-aria-label="configure_image_cards"><span data-i18n="configure">配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
         </div>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>配置向导</strong><small>按用途配置账号、来源和接收群，也可继续上次的设置</small></div>
-          <button id="btnOnboarding" class="sec icon-label-button" type="button" aria-label="打开配置向导"><span>打开</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
+          <div class="settings-item-copy"><strong data-i18n="setup_wizard">配置向导</strong><small data-i18n="setup_wizard_description">按用途配置账号、来源和接收群，也可继续上次的设置</small></div>
+          <button id="btnOnboarding" class="sec icon-label-button" type="button" aria-label="打开配置向导" data-i18n-aria-label="open_wizard"><span data-i18n="open">打开</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
         </div>
       </section>
       <section class="card settings-card">
-        <h2>启动与维护</h2>
+        <h2 data-i18n="startup_maintenance">启动与维护</h2>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>失败通知</strong><small>投递失败、RSS 连续失败和队列异常时向授权 QQ 用户提醒</small></div>
-          <button id="btnFailureNotificationToggle" type="button" class="sec settings-switch" role="switch" aria-checked="false" aria-label="失败通知"><span class="settings-switch-track" aria-hidden="true"></span></button>
+          <div class="settings-item-copy"><strong data-i18n="failure_notifications">失败通知</strong><small data-i18n="failure_notifications_description">投递失败、RSS 连续失败和队列异常时向授权 QQ 用户提醒</small></div>
+          <button id="btnFailureNotificationToggle" type="button" class="sec settings-switch" role="switch" aria-checked="false" aria-label="失败通知" data-i18n-aria-label="失败通知"><span class="settings-switch-track" aria-hidden="true"></span></button>
         </div>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>开机自启</strong><small>登录 Windows 后启动 WRelay 与机器人</small></div>
-          <button id="btnSettingsAutostart" type="button" class="sec" disabled aria-label="开机自启" aria-pressed="false"><span class="settings-switch-track" aria-hidden="true"></span></button>
+          <div class="settings-item-copy"><strong data-i18n="start_on_login">开机自启</strong><small data-i18n="start_on_login_description">登录 Windows 后启动 WRelay 与机器人</small></div>
+          <button id="btnSettingsAutostart" type="button" class="sec" disabled aria-label="开机自启" aria-pressed="false" data-i18n-aria-label="开机自启"><span class="settings-switch-track" aria-hidden="true"></span></button>
         </div>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>网络代理</strong><small>按链路设置外网代理并检测连通性</small></div>
-          <button type="button" class="sec icon-label-button" id="btnNetworkProxy"><span>配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
+          <div class="settings-item-copy"><strong data-i18n="network_proxy">网络代理</strong><small data-i18n="network_proxy_description">按链路设置外网代理并检测连通性</small></div>
+          <button type="button" class="sec icon-label-button" id="btnNetworkProxy"><span data-i18n="configure">配置</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
         </div>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>备份与维护</strong><small id="maintenanceStatus" aria-live="polite">正在检查维护状态…</small></div>
-          <button type="button" class="sec icon-label-button" id="btnMaintenanceOpen"><span>打开</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
+          <div class="settings-item-copy"><strong data-i18n="backup_maintenance">备份与维护</strong><small id="maintenanceStatus" aria-live="polite"><span data-i18n-text="正在检查维护状态…">正在检查维护状态…</span></small></div>
+          <button type="button" class="sec icon-label-button" id="btnMaintenanceOpen"><span data-i18n="open">打开</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
         </div>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>连接诊断</strong><small>检查机器人及相关服务连接</small></div>
-          <button type="button" class="sec icon-label-button" id="btnOpenDiagnostic" aria-label="打开连接诊断"><span>打开</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
+          <div class="settings-item-copy"><strong data-i18n="connection_diagnostics">连接诊断</strong><small data-i18n="connection_diagnostics_description">检查机器人及相关服务连接</small></div>
+          <button type="button" class="sec icon-label-button" id="btnOpenDiagnostic" aria-label="打开连接诊断" data-i18n-aria-label="open_diagnostics"><span data-i18n="open">打开</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
         </div>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>运行日志</strong><small>查看全局机器人日志与消息追踪</small></div>
-          <button type="button" class="sec icon-label-button" id="btnOpenRuntimeLog"><span>查看</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
+          <div class="settings-item-copy"><strong data-i18n="runtime_logs">运行日志</strong><small data-i18n="runtime_logs_description">查看全局机器人日志与消息追踪</small></div>
+          <button type="button" class="sec icon-label-button" id="btnOpenRuntimeLog"><span data-i18n="view">查看</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
         </div>
         <div class="settings-row">
-          <div class="settings-item-copy"><strong>重启管理程序</strong><small>重新加载 WRelay 桌面管理程序，不停止机器人</small></div>
-          <button id="btnRestartPanel" class="sec icon-label-button" type="button"><span>重启</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
+          <div class="settings-item-copy"><strong data-i18n="restart_panel">重启管理程序</strong><small data-i18n="restart_panel_description">重新加载 WRelay 桌面管理程序，不停止机器人</small></div>
+          <button id="btnRestartPanel" class="sec icon-label-button" type="button"><span data-i18n="restart">重启</span><svg data-mingcute-icon="right" data-mingcute-size="14"></svg></button>
         </div>
       </section>
     </div>
@@ -723,33 +739,33 @@
 
   <div id="runtimeLogModal" style="display:none;">
     <div>
-      <button type="button" class="modal-x" data-close="runtimeLogModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
-      <h3>运行日志</h3>
+      <button type="button" class="modal-x" data-close="runtimeLogModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+      <h3><span data-i18n-text="运行日志">运行日志</span></h3>
       <pre id="log" class="log modal-span-all">加载中…</pre>
       <div class="log-toolbar-group log-toolbar-left">
-        <label for="logLevel">级别</label>
-        <select id="logLevel" title="日志级别（选择后立即生效）">
+        <label for="logLevel"><span data-i18n-text="级别">级别</span></label>
+        <select id="logLevel" title="日志级别（选择后立即生效）" data-i18n-title="日志级别（选择后立即生效）">
           <option value="DEBUG">DEBUG</option>
           <option value="INFO" selected>INFO</option>
           <option value="WARNING">WARNING</option>
           <option value="ERROR">ERROR</option>
         </select>
-        <button id="btnLogAutoScroll" class="sec log-auto-scroll pill-switch" type="button" role="switch" aria-pressed="true" aria-checked="true"><span class="pill-switch-label">自动滚动：开</span><span class="settings-switch-track" aria-hidden="true"></span></button>
-        <button id="btnOpenMessageTrace" class="sec" type="button">消息追踪</button>
+        <button id="btnLogAutoScroll" class="sec log-auto-scroll pill-switch" type="button" role="switch" aria-pressed="true" aria-checked="true"><span class="pill-switch-label"><span data-i18n-text="自动滚动：开">自动滚动：开</span></span><span class="settings-switch-track" aria-hidden="true"></span></button>
+        <button id="btnOpenMessageTrace" class="sec" type="button"><span data-i18n-text="消息追踪">消息追踪</span></button>
       </div>
       <div class="modal-actions">
-        <button id="btnCopyLog" class="sec" type="button">复制日志</button>
-        <button id="btnClearLog" class="danger">清空日志</button>
+        <button id="btnCopyLog" class="sec" type="button"><span data-i18n-text="复制日志">复制日志</span></button>
+        <button id="btnClearLog" class="danger"><span data-i18n-text="清空日志">清空日志</span></button>
       </div>
   </div>
 </div>
 
 <div id="diagnosticModal" class="diagnostic-modal" style="display:none;">
   <div class="diagnostic-dialog" role="dialog" aria-modal="true" aria-labelledby="diagnosticTitle">
-    <button type="button" class="modal-x" data-close="diagnosticModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+    <button type="button" class="modal-x" data-close="diagnosticModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
     <div class="diagnostic-toolbar">
-      <h3 id="diagnosticTitle">连接诊断</h3>
-      <button id="btnDiagnosticRefresh" class="sec rowicon" type="button" title="刷新诊断" aria-label="刷新诊断"><svg data-mingcute-icon="refresh-3" data-mingcute-size="18"></svg></button>
+      <h3 id="diagnosticTitle"><span data-i18n-text="连接诊断">连接诊断</span></h3>
+      <button id="btnDiagnosticRefresh" class="sec rowicon" type="button" title="刷新诊断" aria-label="刷新诊断" data-i18n-title="刷新诊断" data-i18n-aria-label="刷新诊断"><svg data-mingcute-icon="refresh-3" data-mingcute-size="18"></svg></button>
     </div>
     <div id="diagnosticBody" class="diagnostic-list" aria-live="polite"></div>
   </div>
@@ -757,21 +773,21 @@
 
 <div id="messageTraceModal" class="message-trace-modal" style="display:none;">
   <div class="message-trace-dialog" role="dialog" aria-modal="true" aria-labelledby="messageTraceTitle">
-    <button type="button" class="modal-x" data-close="messageTraceModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+    <button type="button" class="modal-x" data-close="messageTraceModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
     <div class="message-trace-toolbar">
       <div>
-        <h3 id="messageTraceTitle">消息追踪</h3>
-        <p>查看最近 50 条投递结果与重试状态。</p>
+        <h3 id="messageTraceTitle"><span data-i18n-text="消息追踪">消息追踪</span></h3>
+        <p><span data-i18n-text="查看最近 50 条投递结果与重试状态。">查看最近 50 条投递结果与重试状态。</span></p>
       </div>
       <div class="message-trace-actions">
-        <span id="messageTraceSummary" class="pid">加载中…</span>
-        <button id="btnMessageTraceRefresh" class="sec rowicon" type="button" title="刷新消息追踪" aria-label="刷新消息追踪"><svg data-mingcute-icon="refresh-3" data-mingcute-size="18"></svg></button>
+        <span id="messageTraceSummary" class="pid"><span data-i18n-text="加载中…">加载中…</span></span>
+        <button id="btnMessageTraceRefresh" class="sec rowicon" type="button" title="刷新消息追踪" aria-label="刷新消息追踪" data-i18n-title="刷新消息追踪" data-i18n-aria-label="刷新消息追踪"><svg data-mingcute-icon="refresh-3" data-mingcute-size="18"></svg></button>
       </div>
     </div>
     <div class="tablewrap message-trace-wrap">
       <table class="message-trace-table">
-        <thead><tr><th>时间</th><th>来源</th><th>消息</th><th>目标群</th><th>结果</th></tr></thead>
-        <tbody id="messageTraceBody"><tr><td colspan="5" class="message-trace-empty">暂无投递记录</td></tr></tbody>
+        <thead><tr><th><span data-i18n-text="时间">时间</span></th><th><span data-i18n-text="来源">来源</span></th><th><span data-i18n-text="消息">消息</span></th><th><span data-i18n-text="目标群">目标群</span></th><th><span data-i18n-text="结果">结果</span></th></tr></thead>
+        <tbody id="messageTraceBody"><tr><td colspan="5" class="message-trace-empty"><span data-i18n-text="暂无投递记录">暂无投递记录</span></td></tr></tbody>
       </table>
     </div>
   </div>
@@ -779,75 +795,75 @@
 
 <div id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;align-items:center;justify-content:center;">
   <div style="position:relative;background:var(--modal-bg);border:1px solid var(--modal-border);border-radius:10px;padding:18px;max-width:480px;width:90%;max-height:70vh;display:flex;flex-direction:column;">
-    <button type="button" class="modal-x" data-close="confirmModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+    <button type="button" class="modal-x" data-close="confirmModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
     <h3 id="confirmTitle" style="margin:0 0 10px;"></h3>
     <div id="confirmBody" style="overflow:auto;flex:1;margin:0 0 12px;line-height:1.8;"></div>
     <div style="display:flex;gap:10px;justify-content:flex-end;">
-      <button id="confirmCancel" class="sec" data-close="confirmModal" hidden>取消</button>
-      <button id="confirmOk">确认添加</button>
+      <button id="confirmCancel" class="sec" data-close="confirmModal" hidden><span data-i18n-text="取消">取消</span></button>
+      <button id="confirmOk"><span data-i18n-text="确认添加">确认添加</span></button>
     </div>
   </div>
 </div>
 <div id="bilibiliSourceModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;align-items:center;justify-content:center;">
   <div class="bilibili-source-modal">
     <div class="bilibili-source-heading">
-      <button type="button" class="modal-x" data-close="bilibiliSourceModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
-      <h3 id="bilibiliSourceModalTitle">注册 Bilibili 来源</h3>
-      <p id="bilibiliSourceModalContext">选择来源范围，并填写对应的 UID、标签名称或关键词</p>
+      <button type="button" class="modal-x" data-close="bilibiliSourceModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+      <h3 id="bilibiliSourceModalTitle"><span data-i18n-text="注册 Bilibili 来源">注册 Bilibili 来源</span></h3>
+      <p id="bilibiliSourceModalContext"><span data-i18n-text="选择来源范围，并填写对应的 UID、标签名称或关键词">选择来源范围，并填写对应的 UID、标签名称或关键词</span></p>
     </div>
     <div id="bilibiliSourceModalBody"></div>
     <div class="bilibili-source-actions">
-      <button type="button" class="sec" data-close="bilibiliSourceModal">取消</button>
-      <button type="button" id="bilibiliSourceSave">注册来源</button>
+      <button type="button" class="sec" data-close="bilibiliSourceModal"><span data-i18n-text="取消">取消</span></button>
+      <button type="button" id="bilibiliSourceSave"><span data-i18n-text="注册来源">注册来源</span></button>
     </div>
   </div>
 </div>
 <div id="youtubeSourceModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;align-items:center;justify-content:center;">
   <div class="bilibili-source-modal">
     <div class="bilibili-source-heading">
-      <button type="button" class="modal-x" data-close="youtubeSourceModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
-      <h3 id="youtubeSourceModalTitle">注册 YouTube 来源</h3>
-      <p id="youtubeSourceModalContext">填写频道主页链接，或输入 @开头的频道用户名</p>
+      <button type="button" class="modal-x" data-close="youtubeSourceModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+      <h3 id="youtubeSourceModalTitle"><span data-i18n-text="注册 YouTube 来源">注册 YouTube 来源</span></h3>
+      <p id="youtubeSourceModalContext"><span data-i18n-text="填写频道主页链接，或输入 @开头的频道用户名">填写频道主页链接，或输入 @开头的频道用户名</span></p>
     </div>
     <div id="youtubeSourceModalBody"></div>
     <div class="bilibili-source-actions">
-      <button type="button" class="sec" data-close="youtubeSourceModal">取消</button>
-      <button type="button" id="youtubeSourceSave">注册来源</button>
+      <button type="button" class="sec" data-close="youtubeSourceModal"><span data-i18n-text="取消">取消</span></button>
+      <button type="button" id="youtubeSourceSave"><span data-i18n-text="注册来源">注册来源</span></button>
     </div>
   </div>
 </div>
-<div id="maintenanceBanner" role="status" class="card maintenance-banner" style="display:none"><h2>维护提醒</h2><button id="btnMaintenanceDismiss" class="modal-x maintenance-dismiss" type="button" aria-label="暂时关闭维护提醒" title="暂时关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button><div id="maintenanceBannerText" class="maintenance-banner-text"></div><div class="maintenance-banner-actions"><button id="btnMaintenanceBanner" class="sec" type="button">查看维护</button></div></div>
+<div id="maintenanceBanner" role="status" class="card maintenance-banner" style="display:none"><h2><span data-i18n-text="维护提醒">维护提醒</span></h2><button id="btnMaintenanceDismiss" class="modal-x maintenance-dismiss" type="button" aria-label="暂时关闭维护提醒" title="暂时关闭" data-i18n-title="暂时关闭" data-i18n-aria-label="暂时关闭维护提醒"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button><div id="maintenanceBannerText" class="maintenance-banner-text"></div><div class="maintenance-banner-actions"><button id="btnMaintenanceBanner" class="sec" type="button"><span data-i18n-text="查看维护">查看维护</span></button></div></div>
 <div id="backupRestoreModal" class="backup-modal" style="display:none;">
   <div class="backup-dialog" role="dialog" aria-modal="true" aria-labelledby="backupRestoreTitle">
-    <button type="button" class="modal-x" data-close="backupRestoreModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
-    <div class="backup-title"><h3 id="backupRestoreTitle">安全备份与恢复</h3></div>
+    <button type="button" class="modal-x" data-close="backupRestoreModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+    <div class="backup-title"><h3 id="backupRestoreTitle"><span data-i18n-text="安全备份与恢复">安全备份与恢复</span></h3></div>
     <div class="backup-columns">
     <section class="backup-section backup-manual">
-      <strong>手动备份与恢复</strong>
-      <p class="backup-note">默认仅导出配置；包含运行状态时请先停止机器人再恢复，恢复可能造成重复投递或漏发。ZIP 上限为 32 MB。</p>
-      <label class="backup-runtime"><input id="backupIncludeRuntime" type="checkbox"> <span>包含运行状态（游标和重试队列）</span></label>
-      <p id="backupSelectedFile" class="backup-note" aria-live="polite">尚未选择 ZIP 文件</p>
-      <div class="backup-section-actions backup-manual-actions"><button id="btnBackupExport" class="sec" type="button">导出 ZIP</button><label class="sec backup-file-select">选择 ZIP<input id="backupRestoreFile" type="file" accept="application/zip,.zip"></label><button id="btnBackupRestoreConfirm" class="danger" type="button">恢复配置</button></div>
+      <strong><span data-i18n-text="手动备份与恢复">手动备份与恢复</span></strong>
+      <p class="backup-note"><span data-i18n-text="默认仅导出配置；包含运行状态时请先停止机器人再恢复，恢复可能造成重复投递或漏发。ZIP 上限为 32 MB。">默认仅导出配置；包含运行状态时请先停止机器人再恢复，恢复可能造成重复投递或漏发。ZIP 上限为 32 MB。</span></p>
+      <label class="backup-runtime"><input id="backupIncludeRuntime" type="checkbox"> <span><span data-i18n-text="包含运行状态（游标和重试队列）">包含运行状态（游标和重试队列）</span></span></label>
+      <p id="backupSelectedFile" class="backup-note" aria-live="polite"><span data-i18n-text="尚未选择 ZIP 文件">尚未选择 ZIP 文件</span></p>
+      <div class="backup-section-actions backup-manual-actions"><button id="btnBackupExport" class="sec" type="button"><span data-i18n-text="导出 ZIP">导出 ZIP</span></button><label class="sec backup-file-select"><span data-i18n-text="选择 ZIP">选择 ZIP</span><input id="backupRestoreFile" type="file" accept="application/zip,.zip"></label><button id="btnBackupRestoreConfirm" class="danger" type="button"><span data-i18n-text="恢复配置">恢复配置</span></button></div>
     </section>
     <section class="backup-section backup-automatic">
-      <strong>自动备份与恢复</strong>
-      <p class="backup-note">保留最近 30 份，包含运行状态</p>
+      <strong><span data-i18n-text="自动备份与恢复">自动备份与恢复</span></strong>
+      <p class="backup-note"><span data-i18n-text="保留最近 30 份，包含运行状态">保留最近 30 份，包含运行状态</span></p>
       <div class="backup-auto">
-        <div class="settings-item-copy"><strong>每小时自动备份</strong></div>
-        <button id="btnAutoBackupToggle" type="button" class="sec pill-switch" role="switch" aria-pressed="true" aria-checked="true"><span class="pill-switch-label">已开启</span><span class="settings-switch-track" aria-hidden="true"></span></button>
+        <div class="settings-item-copy"><strong><span data-i18n-text="每小时自动备份">每小时自动备份</span></strong></div>
+        <button id="btnAutoBackupToggle" type="button" class="sec pill-switch" role="switch" aria-pressed="true" aria-checked="true"><span class="pill-switch-label"><span data-i18n-text="已开启">已开启</span></span><span class="settings-switch-track" aria-hidden="true"></span></button>
       </div>
-      <label class="backup-select-label" for="autoBackupSelect">自动备份记录</label>
-      <select id="autoBackupSelect" aria-label="选择自动备份"><option value="">正在读取备份…</option></select>
+      <label class="backup-select-label" for="autoBackupSelect"><span data-i18n-text="自动备份记录">自动备份记录</span></label>
+      <select id="autoBackupSelect" aria-label="选择自动备份" data-i18n-aria-label="选择自动备份"><option value="" data-i18n-text="正在读取备份…">正在读取备份…</option></select>
       <p id="maintenanceDetail" class="backup-status" aria-live="polite"></p>
-      <div class="backup-section-actions"><button id="btnAutoBackupNow" class="sec" type="button">立即备份</button><button id="btnAutoBackupRestore" class="danger" type="button">恢复所选备份</button></div>
+      <div class="backup-section-actions"><button id="btnAutoBackupNow" class="sec" type="button"><span data-i18n-text="立即备份">立即备份</span></button><button id="btnAutoBackupRestore" class="danger" type="button"><span data-i18n-text="恢复所选备份">恢复所选备份</span></button></div>
     </section>
     </div>
   </div>
 </div>
 <div id="filterModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;align-items:center;justify-content:center;">
-  <div style="position:relative;background:var(--modal-bg);border:1px solid var(--modal-border);border-radius:10px;padding:18px;max-width:560px;width:92%;display:flex;flex-direction:column;">
-    <button type="button" class="modal-x" data-close="filterModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
-    <h3 style="margin:0 0 12px;">内容筛选 <span id="filterChanName" style="font-size:13px;color:var(--muted);font-weight:normal;"></span></h3>
+  <div style="position:relative;background:var(--modal-bg);border:1px solid var(--modal-border);border-radius:10px;padding:18px;max-width:760px;width:min(760px, calc(100vw - 32px));box-sizing:border-box;display:flex;flex-direction:column;">
+    <button type="button" class="modal-x" data-close="filterModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+    <h3 style="margin:0 0 12px;"><span data-i18n-text="内容筛选">内容筛选</span> <span id="filterChanName" style="font-size:13px;color:var(--muted);font-weight:normal;"></span></h3>
     <div id="filterScopeTabs" class="filter-scope-tabs multi-chain-switch" style="display:none;">
       <button type="button" class="sec fscope-tab" data-scope="relay">Discord</button>
       <button type="button" class="sec fscope-tab" data-scope="xrelay">X</button>
@@ -857,284 +873,286 @@
     </div>
     <div id="filterAudienceFields" style="display:flex;gap:14px;">
       <div id="filterUsernameField" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;">
-        <span class="flt-col-title">用户名筛选 <span class="flt-col-hint">（不区分大小写）</span></span>
+        <span class="flt-col-title"><span data-i18n-text="用户名筛选">用户名筛选</span> <span class="flt-col-hint"><span data-i18n-text="（不区分大小写）">（不区分大小写）</span></span></span>
         <div id="filterUsernameList" class="flt-list"></div>
         <div style="display:flex;gap:6px;">
-          <input type="text" id="filterUsernameInput" aria-label="Discord 用户名" style="flex:1;min-width:0;">
-          <button type="button" id="filterUsernameAdd" class="sec" style="flex:none;padding:6px 14px;">确认</button>
+          <input type="text" id="filterUsernameInput" aria-label="Discord 用户名" style="flex:1;min-width:0;" data-i18n-aria-label="Discord 用户名">
+          <button type="button" id="filterUsernameAdd" class="sec" style="flex:none;padding:6px 14px;"><span data-i18n-text="确认">确认</span></button>
         </div>
       </div>
       <div id="filterKeywordField" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;">
-        <span id="filterKeywordTitle" class="flt-col-title">关键词筛选 <span class="flt-col-hint">（不区分大小写）</span></span>
+        <span id="filterKeywordTitle" class="flt-col-title"><span data-i18n-text="关键词筛选">关键词筛选</span> <span class="flt-col-hint"><span data-i18n-text="（不区分大小写）">（不区分大小写）</span></span></span>
         <div id="filterKeywordList" class="flt-list"></div>
         <div style="display:flex;gap:6px;">
-          <input type="text" id="filterKeywordInput" aria-label="关键词" style="flex:1;min-width:0;">
-          <button type="button" id="filterKeywordAdd" class="sec" style="flex:none;padding:6px 14px;">确认</button>
+          <input type="text" id="filterKeywordInput" aria-label="关键词" style="flex:1;min-width:0;" data-i18n-aria-label="关键词">
+          <button type="button" id="filterKeywordAdd" class="sec" style="flex:none;padding:6px 14px;"><span data-i18n-text="确认">确认</span></button>
         </div>
       </div>
     </div>
     <div id="filterMessageTypeFields" style="margin-top:14px;">
-      <span class="flt-col-title">消息类型 <span id="filterTypeHint" class="flt-col-hint">（未选择时转发全部类型；与推文/投稿类型同时启用时需同时符合）</span></span>
+      <span class="flt-col-title"><span data-i18n-text="消息类型">消息类型</span> <span id="filterTypeHint" class="flt-col-hint"><span data-i18n-text="（未选择时转发全部类型；与推文/投稿类型同时启用时需同时符合）">（未选择时转发全部类型；与推文/投稿类型同时启用时需同时符合）</span></span></span>
       <div id="filterTypeList" class="content-filter-checks" style="margin-top:8px;"></div>
     </div>
     <div id="filterXPostTypeFields" style="display:none;margin-top:14px;">
-      <span class="flt-col-title">推文类型 <span class="flt-col-hint">（未选择时转发全部类型）</span></span>
+      <span class="flt-col-title"><span data-i18n-text="推文类型">推文类型</span> <span class="flt-col-hint"><span data-i18n-text="（未选择时转发全部类型）">（未选择时转发全部类型）</span></span></span>
       <div id="filterXPostTypeList" class="content-filter-checks" style="margin-top:8px;"></div>
     </div>
     <div id="filterXQuoteMediaField" style="display:none;margin-top:14px;">
-      <label class="content-filter-check"><input id="filterXQuoteMedia" type="checkbox">文字转发时发送引用媒体</label>
+      <label class="content-filter-check"><input id="filterXQuoteMedia" type="checkbox"><span data-i18n-text="文字转发时发送引用媒体">文字转发时发送引用媒体</span></label>
     </div>
     <div id="filterBilibiliPostTypeFields" style="display:none;margin-top:14px;">
-      <span class="flt-col-title">投稿类型 <span class="flt-col-hint">（至少选择一种；标签与关键词来源仅支持视频）</span></span>
+      <span class="flt-col-title"><span data-i18n-text="投稿类型">投稿类型</span> <span class="flt-col-hint"><span data-i18n-text="（至少选择一种；标签与关键词来源仅支持视频）">（至少选择一种；标签与关键词来源仅支持视频）</span></span></span>
       <div id="filterBilibiliPostTypeList" class="content-filter-checks" style="margin-top:8px;"></div>
     </div>
     <div id="filterTranslationFields" style="display:none;margin-top:14px;">
-      <span class="flt-col-title">翻译</span>
+      <span class="flt-col-title"><span data-i18n-text="翻译">翻译</span></span>
       <div class="content-filter-checks" style="margin-top:8px;">
-        <label class="content-filter-check"><input id="filterTranslationEnabled" type="checkbox">启用翻译</label>
-        <label class="content-filter-check"><input id="filterTranslationAppendOriginal" type="checkbox">保留原文</label>
-        <label class="content-filter-check"><input id="filterTranslationShowDatetime" type="checkbox">显示时间</label>
+        <label class="content-filter-check"><input id="filterTranslationEnabled" type="checkbox"><span data-i18n-text="启用翻译">启用翻译</span></label>
+        <label class="content-filter-check"><input id="filterTranslationAppendOriginal" type="checkbox"><span data-i18n-text="保留原文">保留原文</span></label>
+        <label class="content-filter-check"><input id="filterTranslationShowDatetime" type="checkbox"><span data-i18n-text="显示时间">显示时间</span></label>
       </div>
     </div>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">
-      <button id="filterSave">保存</button>
+      <button id="filterSave"><span data-i18n-text="保存">保存</span></button>
     </div>
   </div>
 </div>
 <div id="relayChannelsModal" style="display:none;">
   <div class="relay-channels-dialog" role="dialog" aria-modal="true" aria-labelledby="relayChannelsTitle">
-    <button type="button" class="modal-x" data-close="relayChannelsModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+    <button type="button" class="modal-x" data-close="relayChannelsModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
     <div id="relayScopeTabs" class="filter-scope-tabs multi-chain-switch" style="display:flex;">
       <button type="button" class="sec fscope-tab" data-rscope="discord">Discord</button>
       <button type="button" class="sec fscope-tab" data-rscope="x">X</button>
       <button type="button" class="sec fscope-tab" data-rscope="bilibili">Bilibili</button>
     </div>
-    <h3 id="relayChannelsTitle">已注册频道</h3>
+    <h3 id="relayChannelsTitle"><span data-i18n-text="已注册频道">已注册频道</span></h3>
     <p class="relay-channels-desc" style="display:none;"></p>
     <div id="relayChannelsList" class="relay-channels-list"></div>
     <div class="relay-channels-actions">
-      <button type="button" class="sec" data-close="relayChannelsModal">取消</button>
-      <button type="button" id="relayChannelsSave">保存</button>
+      <button type="button" class="sec" data-close="relayChannelsModal"><span data-i18n-text="取消">取消</span></button>
+      <button type="button" id="relayChannelsSave"><span data-i18n-text="保存">保存</span></button>
     </div>
   </div>
 </div>
 <div id="qqWhitelistModal" class="legacy-whitelist-modal" style="display:none"></div>
 <div id="translationConfigModal" style="display:none;">
   <div>
-    <button type="button" class="modal-x" data-close="translationConfigModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
-    <h3>翻译服务配置</h3>
+    <button type="button" class="modal-x" data-close="translationConfigModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+    <h3><span data-i18n-text="翻译服务配置">翻译服务配置</span></h3>
     <div class="translation-service-fields">
-      <label class="form-field"><span>首选方式</span><select id="translationProvider"><option value="tencent_tmt">腾讯 TMT</option><option value="ai">AI API</option></select></label>
-      <label class="form-field"><span>次选方式</span><select id="translationFallback"><option value="ai">AI API</option><option value="tencent_tmt">腾讯 TMT</option><option value="">仅原文</option></select></label>
+      <label class="form-field"><span><span data-i18n-text="首选方式">首选方式</span></span><select id="translationProvider"><option value="tencent_tmt" data-i18n-text="腾讯 TMT">腾讯 TMT</option><option value="ai">AI API</option></select></label>
+      <label class="form-field"><span><span data-i18n-text="次选方式">次选方式</span></span><select id="translationFallback"><option value="ai">AI API</option><option value="tencent_tmt" data-i18n-text="腾讯 TMT">腾讯 TMT</option><option value="" data-i18n-text="仅原文">仅原文</option></select></label>
     </div>
     <div class="translation-chain-toggles">
-      <button id="btnTranslationDiscord" class="sec translation-toggle pill-switch" type="button" role="switch" aria-checked="false" title="启用或关闭 Discord→QQ 翻译"><span class="pill-switch-label">Discord → QQ 翻译</span><span class="settings-switch-track" aria-hidden="true"></span></button>
-      <button id="btnTranslationX" class="sec translation-toggle pill-switch" type="button" role="switch" aria-checked="false" title="启用或关闭 X→QQ 翻译"><span class="pill-switch-label">X → QQ 翻译</span><span class="settings-switch-track" aria-hidden="true"></span></button>
-      <button id="btnTranslationBilibili" class="sec translation-toggle pill-switch" type="button" role="switch" aria-checked="false" title="启用或关闭 Bilibili→QQ 翻译"><span class="pill-switch-label">Bilibili → QQ 翻译</span><span class="settings-switch-track" aria-hidden="true"></span></button>
-      <button id="btnTranslationYoutube" class="sec translation-toggle pill-switch" type="button" role="switch" aria-checked="false" title="启用或关闭 YouTube→QQ 翻译"><span class="pill-switch-label">YouTube → QQ 翻译</span><span class="settings-switch-track" aria-hidden="true"></span></button>
-      <button id="btnTranslationSteam" class="sec translation-toggle pill-switch" type="button" role="switch" aria-checked="false" title="启用或关闭 Steam→QQ 翻译"><span class="pill-switch-label">Steam → QQ 翻译</span><span class="settings-switch-track" aria-hidden="true"></span></button>
-      <button id="btnTranslationManual" class="sec translation-toggle pill-switch" type="button" role="switch" aria-checked="false" title="启用或关闭 QQ→QQ 手动转发翻译"><span class="pill-switch-label">QQ → QQ 手动转发翻译</span><span class="settings-switch-track" aria-hidden="true"></span></button>
+      <button id="btnTranslationDiscord" class="sec translation-toggle pill-switch" type="button" role="switch" aria-checked="false"><span class="pill-switch-label"><span data-i18n-text="Discord → QQ 翻译">Discord → QQ 翻译</span></span><span class="settings-switch-track" aria-hidden="true"></span></button>
+      <button id="btnTranslationX" class="sec translation-toggle pill-switch" type="button" role="switch" aria-checked="false"><span class="pill-switch-label"><span data-i18n-text="X → QQ 翻译">X → QQ 翻译</span></span><span class="settings-switch-track" aria-hidden="true"></span></button>
+      <button id="btnTranslationBilibili" class="sec translation-toggle pill-switch" type="button" role="switch" aria-checked="false"><span class="pill-switch-label"><span data-i18n-text="Bilibili → QQ 翻译">Bilibili → QQ 翻译</span></span><span class="settings-switch-track" aria-hidden="true"></span></button>
+      <button id="btnTranslationYoutube" class="sec translation-toggle pill-switch" type="button" role="switch" aria-checked="false"><span class="pill-switch-label"><span data-i18n-text="YouTube → QQ 翻译">YouTube → QQ 翻译</span></span><span class="settings-switch-track" aria-hidden="true"></span></button>
+      <button id="btnTranslationSteam" class="sec translation-toggle pill-switch" type="button" role="switch" aria-checked="false"><span class="pill-switch-label"><span data-i18n-text="Steam → QQ 翻译">Steam → QQ 翻译</span></span><span class="settings-switch-track" aria-hidden="true"></span></button>
+      <button id="btnTranslationManual" class="sec translation-toggle pill-switch" type="button" role="switch" aria-checked="false"><span class="pill-switch-label"><span data-i18n-text="QQ → QQ 手动转发翻译">QQ → QQ 手动转发翻译</span></span><span class="settings-switch-track" aria-hidden="true"></span></button>
     </div>
-    <div><div class="translation-settings-actions"><button id="btnTranslationCredentials" class="sec iconbtn" type="button" title="配置翻译服务凭据" aria-label="配置翻译服务凭据"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"></circle><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"></path></svg></button></div><button id="translationSettingsClose" class="sec" type="button" data-close="translationConfigModal">关闭</button></div>
+    <div><div class="translation-settings-actions"><button id="btnTranslationCredentials" class="sec iconbtn" type="button" title="配置翻译服务凭据" aria-label="配置翻译服务凭据" data-i18n-title="配置翻译服务凭据" data-i18n-aria-label="配置翻译服务凭据"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"></circle><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"></path></svg></button></div><button id="translationSettingsClose" class="sec" type="button" data-close="translationConfigModal"><span data-i18n-text="关闭">关闭</span></button></div>
   </div>
 </div>
 <div id="translationCredentialsModal" style="display:none;">
   <div class="translation-config-dialog" style="position:relative;display:flex;flex-direction:column;">
-    <button type="button" class="modal-x" data-close="translationCredentialsModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
-    <h3 style="margin:0 0 10px;">AI 与腾讯 TMT 配置</h3>
+    <button type="button" class="modal-x" data-close="translationCredentialsModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+    <h3 style="margin:0 0 10px;"><span data-i18n-text="AI 与腾讯 TMT 配置">AI 与腾讯 TMT 配置</span></h3>
     <div class="translation-config-heading-row">
-      <h4 class="translation-config-section-title">AI API 配置</h4>
+      <h4 class="translation-config-section-title"><span data-i18n-text="AI API 配置">AI API 配置</span></h4>
     </div>
     <details id="aiProfileEditorDetails" class="translation-test-history ai-profile-editor-details">
-      <summary id="aiProfileEditorSummary">编辑当前配置</summary>
+      <summary id="aiProfileEditorSummary"><span data-i18n-text="编辑当前配置">编辑当前配置</span></summary>
       <div class="ai-profile-editor-fields">
-    <label for="aiProfileName" class="translation-config-label">配置名称</label>
+    <label for="aiProfileName" class="translation-config-label"><span data-i18n-text="配置名称">配置名称</span></label>
     <input type="text" id="aiProfileName" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;">
-    <label for="aiBaseUrl" class="translation-config-label">AI API 地址</label>
+    <label for="aiBaseUrl" class="translation-config-label"><span data-i18n-text="AI API 地址">AI API 地址</span></label>
     <input type="text" id="aiBaseUrl" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;">
-    <label for="aiModel" class="translation-config-label">AI 模型</label>
+    <label for="aiModel" class="translation-config-label"><span data-i18n-text="AI 模型">AI 模型</span></label>
     <input type="text" id="aiModel" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;">
-    <label for="aiApiKeyEnv" class="translation-config-label">API 密钥环境变量名</label>
+    <label for="aiApiKeyEnv" class="translation-config-label"><span data-i18n-text="API 密钥环境变量名">API 密钥环境变量名</span></label>
     <input type="text" id="aiApiKeyEnv" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;">
-    <label for="aiApiKey" class="translation-config-label">API 密钥（留空保留已保存的密钥）</label>
+    <label for="aiApiKey" class="translation-config-label"><span data-i18n-text="API 密钥（留空保留已保存的密钥）">API 密钥（留空保留已保存的密钥）</span></label>
     <input type="password" id="aiApiKey" autocomplete="new-password" spellcheck="false" style="width:100%;box-sizing:border-box;">
         <div class="translation-config-test-row">
           <div class="translation-config-test-actions">
-            <button id="aiApiTest" class="sec" type="button">检测当前 API</button>
-            <button id="aiApiTestAll" class="sec" type="button">检测全部 API</button>
+            <button id="aiApiTest" class="sec" type="button"><span data-i18n-text="检测当前 API">检测当前 API</span></button>
+            <button id="aiApiTestAll" class="sec" type="button"><span data-i18n-text="检测全部 API">检测全部 API</span></button>
             <span id="aiApiTestStatus" style="font-size:12px;color:var(--muted);" aria-live="polite"></span>
           </div>
           <div class="ai-profile-toolbar">
-            <button id="aiProfileAdd" class="sec iconbtn" type="button" title="新增 AI 配置" aria-label="新增 AI 配置"><svg data-mingcute-icon="add" data-mingcute-size="15"></svg></button>
-            <button id="aiProfileDelete" class="danger iconbtn" type="button" title="删除当前 AI 配置" aria-label="删除当前 AI 配置"><svg data-mingcute-icon="delete-2" data-mingcute-size="15"></svg></button>
+            <button id="aiProfileAdd" class="sec iconbtn" type="button" title="新增 AI 配置" aria-label="新增 AI 配置" data-i18n-title="新增 AI 配置" data-i18n-aria-label="新增 AI 配置"><svg data-mingcute-icon="add" data-mingcute-size="15"></svg></button>
+            <button id="aiProfileDelete" class="danger iconbtn" type="button" title="删除当前 AI 配置" aria-label="删除当前 AI 配置" data-i18n-title="删除当前 AI 配置" data-i18n-aria-label="删除当前 AI 配置"><svg data-mingcute-icon="delete-2" data-mingcute-size="15"></svg></button>
           </div>
     </div>
       </div>
     </details>
     <details id="aiModelPriorityMenu" class="translation-test-history" open>
-      <summary>模型优先级（拖动三横线排序）</summary>
+      <summary><span data-i18n-text="模型优先级（拖动三横线排序）">模型优先级（拖动三横线排序）</span></summary>
       <div class="translation-test-history-list">
-        <div id="aiModelPriorityList" class="ai-model-priority-list" role="list" aria-label="AI 模型优先级列表"></div>
+        <div id="aiModelPriorityList" class="ai-model-priority-list" role="list" aria-label="AI 模型优先级列表" data-i18n-aria-label="AI 模型优先级列表"></div>
       </div>
     </details>
-    <h4 class="translation-config-section-title">腾讯 TMT</h4>
+    <h4 class="translation-config-section-title"><span data-i18n-text="腾讯 TMT">腾讯 TMT</span></h4>
     <label for="tencentSecretId" class="translation-config-label">SecretId</label>
     <input type="text" id="tencentSecretId" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;">
     <label for="tencentSecretKey" class="translation-config-label">SecretKey</label>
     <input type="password" id="tencentSecretKey" autocomplete="new-password" spellcheck="false" style="width:100%;box-sizing:border-box;">
-    <p id="tencentConfigStatus" style="font-size:12px;color:var(--muted);margin:10px 0 0;line-height:1.6;">TMT 配置状态读取中……</p>
+    <p id="tencentConfigStatus" style="font-size:12px;color:var(--muted);margin:10px 0 0;line-height:1.6;"><span data-i18n-text="TMT 配置状态读取中……">TMT 配置状态读取中……</span></p>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">
-      <button id="translationConfigCancel" class="sec">取消</button>
-      <button id="translationConfigSave">保存</button>
+      <button id="translationConfigCancel" class="sec"><span data-i18n-text="取消">取消</span></button>
+      <button id="translationConfigSave"><span data-i18n-text="保存">保存</span></button>
     </div>
   </div>
 </div>
 <div id="qqConfigModal" style="display:none;">
   <div style="position:relative;display:flex;flex-direction:column;">
-    <button type="button" class="modal-x" data-close="qqConfigModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
-    <h3 style="margin:0;">QQ Bot 配置</h3>
+    <button type="button" class="modal-x" data-close="qqConfigModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+    <h3 style="margin:0;"><span data-i18n-text="QQ Bot 配置">QQ Bot 配置</span></h3>
     <div id="qqConfigBots"></div>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">
-      <div class="credential-footer-start"><button id="btnQQPlatform" class="sec linkbtn" type="button" aria-label="打开 QQ 机器人平台">QQ 机器人平台</button><button type="button" id="qqConfigAddBot" class="sec">＋ 新增</button></div>
-      <button id="qqConfigSave">保存</button>
+      <div class="credential-footer-start"><button id="btnQQPlatform" class="sec linkbtn" type="button" aria-label="打开 QQ 机器人平台" data-i18n-aria-label="打开 QQ 机器人平台"><span data-i18n-text="QQ 机器人平台">QQ 机器人平台</span></button><button type="button" id="qqConfigAddBot" class="sec"><span data-i18n-text="＋ 新增">＋ 新增</span></button></div>
+      <button id="qqConfigSave"><span data-i18n-text="保存">保存</span></button>
     </div>
   </div>
 </div>
 <div id="discordConfigModal" style="display:none;">
   <div style="position:relative;display:flex;flex-direction:column;">
-    <button type="button" class="modal-x" data-close="discordConfigModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
-    <h3 style="margin:0;">Discord Bot 配置</h3>
+    <button type="button" class="modal-x" data-close="discordConfigModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+    <h3 style="margin:0;"><span data-i18n-text="Discord Bot 配置">Discord Bot 配置</span></h3>
     <div id="discordConfigEntries" class="credential-list"></div>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">
-      <div class="credential-footer-start"><button id="btnDiscordDev" class="sec linkbtn" type="button" data-link-label="Discord 开发者" aria-label="打开 Discord 开发者门户">Discord 开发者</button><button id="discordConfigAdd" class="sec" type="button">＋ 新增</button></div>
-      <button id="discordConfigSave">保存</button>
+      <div class="credential-footer-start"><button id="btnDiscordDev" class="sec linkbtn" type="button" data-link-label="Discord 开发者" aria-label="打开 Discord 开发者门户" data-i18n-aria-label="打开 Discord 开发者门户"><span data-i18n-text="Discord 开发者">Discord 开发者</span></button><button id="discordConfigAdd" class="sec" type="button"><span data-i18n-text="＋ 新增">＋ 新增</span></button></div>
+      <button id="discordConfigSave"><span data-i18n-text="保存">保存</span></button>
     </div>
   </div>
 </div>
 <div id="youtubeApiKeyModal" style="display:none;">
   <div>
-    <button type="button" class="modal-x" data-close="youtubeApiKeyModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+    <button type="button" class="modal-x" data-close="youtubeApiKeyModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
     <h3>YouTube Data API Key</h3>
     <div id="youtubeApiKeyEntries" class="credential-list"></div><small id="youtubeApiKeyStatus" role="status"></small>
-    <div class="youtube-api-key-actions"><div class="credential-footer-start"><button id="btnYoutubeApiKeyCreate" class="sec linkbtn" type="button" data-link-label="Google Cloud" aria-label="打开 Google Cloud 凭据页面">Google Cloud</button><button id="youtubeApiKeyAdd" class="sec" type="button">＋ 新增</button></div><button id="youtubeApiKeySave" class="sec" type="button">保存并重启</button></div>
+    <div class="youtube-api-key-actions"><div class="credential-footer-start"><button id="btnYoutubeApiKeyCreate" class="sec linkbtn" type="button" data-link-label="Google Cloud" aria-label="打开 Google Cloud 凭据页面" data-i18n-aria-label="打开 Google Cloud 凭据页面">Google Cloud</button><button id="youtubeApiKeyAdd" class="sec" type="button"><span data-i18n-text="＋ 新增">＋ 新增</span></button></div><button id="youtubeApiKeySave" class="sec" type="button"><span data-i18n-text="保存并重启">保存并重启</span></button></div>
   </div>
 </div>
 <div id="personalQQModal" style="display:none;">
   <div>
-    <button type="button" class="modal-x" data-close="personalQQModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
-    <h3>个人 QQ 配置</h3>
-    <label class="form-field">反向连接地址<input id="personalQQAddress" readonly></label>
+    <button type="button" class="modal-x" data-close="personalQQModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+    <h3><span data-i18n-text="个人 QQ 配置">个人 QQ 配置</span></h3>
+    <label class="form-field"><span data-i18n-text="反向连接地址">反向连接地址</span><input id="personalQQAddress" readonly></label>
     <div id="personalQQRows"></div>
-    <section id="personalQQUncertainSection" hidden><h4>发送结果待确认</h4><div id="personalQQUncertain"></div></section>
-    <div><div class="credential-footer-start"><button type="button" class="sec linkbtn" id="personalQQNapCat" data-link-label="NapCat" aria-label="打开 NapCat 官网">NapCat</button><button type="button" class="sec linkbtn" id="personalQQSnowLuma" data-link-label="SnowLuma" aria-label="打开 SnowLuma 官网">SnowLuma</button><button type="button" class="sec" id="personalQQAdd">＋ 新增</button></div><button type="button" id="personalQQSave">保存</button></div>
+    <section id="personalQQUncertainSection" hidden><h4><span data-i18n-text="发送结果待确认">发送结果待确认</span></h4><div id="personalQQUncertain"></div></section>
+    <div><div class="credential-footer-start"><button type="button" class="sec linkbtn" id="personalQQNapCat" data-link-label="NapCat" aria-label="打开 NapCat 官网" data-i18n-aria-label="打开 NapCat 官网">NapCat</button><button type="button" class="sec linkbtn" id="personalQQSnowLuma" data-link-label="SnowLuma" aria-label="打开 SnowLuma 官网" data-i18n-aria-label="打开 SnowLuma 官网">SnowLuma</button><button type="button" class="sec" id="personalQQAdd"><span data-i18n-text="＋ 新增">＋ 新增</span></button></div><button type="button" id="personalQQSave"><span data-i18n-text="保存">保存</span></button></div>
   </div>
 </div>
-  <input id="profileImportFile" type="file" accept=".json,application/json" aria-label="Bot 配置 JSON 文件" hidden>
+  <input id="profileImportFile" type="file" accept=".json,application/json" aria-label="Bot 配置 JSON 文件" hidden data-i18n-aria-label="Bot 配置 JSON 文件">
   <div id="profileImportModal" style="display:none;">
     <div>
-      <button type="button" class="modal-x" data-close="profileImportModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
-      <h3>确认覆盖 Bot 配置</h3>
+      <button type="button" class="modal-x" data-close="profileImportModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button>
+      <h3><span data-i18n-text="确认覆盖 Bot 配置">确认覆盖 Bot 配置</span></h3>
       <div class="profile-import-file-field">
-        <span id="profileImportFileLabel" class="profile-import-field-label">配置文件</span>
+        <span id="profileImportFileLabel" class="profile-import-field-label"><span data-i18n-text="配置文件">配置文件</span></span>
         <div class="profile-import-file-control">
-          <button type="button" class="sec" id="profileImportChoose" aria-controls="profileImportFile">更换文件</button>
-          <span id="profileImportFileName" class="profile-import-file-name" role="status" aria-live="polite">未选择文件</span>
+          <button type="button" class="sec" id="profileImportChoose" aria-controls="profileImportFile"><span data-i18n-text="更换文件">更换文件</span></button>
+          <span id="profileImportFileName" class="profile-import-file-name" role="status" aria-live="polite"><span data-i18n-text="未选择文件">未选择文件</span></span>
         </div>
       </div>
-      <div id="profileImportReview" class="profile-import-review" role="status">选择文件后显示配置摘要。</div>
-      <div><button type="button" id="profileImportSave" disabled>确认导入</button></div>
+      <div id="profileImportReview" class="profile-import-review" role="status"><span data-i18n-text="选择文件后显示配置摘要。">选择文件后显示配置摘要。</span></div>
+      <div><button type="button" id="profileImportSave" disabled><span data-i18n-text="确认导入">确认导入</span></button></div>
     </div>
   </div>
 <div id="networkProxyModal" class="modal-overlay" style="display:none">
   <section class="modal-shell modal-large network-proxy-modal" role="dialog" aria-modal="true" aria-labelledby="networkProxyTitle">
     <header class="modal-header">
-      <div class="modal-heading"><h3 id="networkProxyTitle">网络代理</h3></div>
-      <div class="modal-header-actions"><button type="button" class="modal-x" data-close="networkProxyModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button></div>
+      <div class="modal-heading"><h3 id="networkProxyTitle"><span data-i18n-text="网络代理">网络代理</span></h3></div>
+      <div class="modal-header-actions"><button type="button" class="modal-x" data-close="networkProxyModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button></div>
     </header>
     <div class="modal-body network-proxy-body">
       <div class="network-proxy-row">
-        <label for="networkProxyDiscord">Discord 代理</label>
+        <label for="networkProxyDiscord"><span data-i18n-text="Discord 代理">Discord 代理</span></label>
         <input id="networkProxyDiscord" type="password" autocomplete="new-password" spellcheck="false" placeholder="http://127.0.0.1:7890">
-        <button type="button" class="sec rowicon" data-proxy-test="discord" title="检测 Discord 代理连接" aria-label="检测 Discord 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
+        <button type="button" class="sec rowicon" data-proxy-test="discord" title="检测 Discord 代理连接" aria-label="检测 Discord 代理连接" data-i18n-title="检测 Discord 代理连接" data-i18n-aria-label="检测 Discord 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
         <span class="network-proxy-test-status" id="networkProxyDiscordStatus" role="status" aria-live="polite"></span>
       </div>
       <div class="network-proxy-row">
-        <label for="networkProxyX">X 代理</label>
+        <label for="networkProxyX"><span data-i18n-text="X 代理">X 代理</span></label>
         <input id="networkProxyX" type="password" autocomplete="new-password" spellcheck="false" placeholder="http://127.0.0.1:7890">
-        <button type="button" class="sec rowicon" data-proxy-test="x" title="检测 X 代理连接" aria-label="检测 X 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
+        <button type="button" class="sec rowicon" data-proxy-test="x" title="检测 X 代理连接" aria-label="检测 X 代理连接" data-i18n-title="检测 X 代理连接" data-i18n-aria-label="检测 X 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
         <span class="network-proxy-test-status" id="networkProxyXStatus" role="status" aria-live="polite"></span>
       </div>
       <div class="network-proxy-row">
-        <label for="networkProxyRsshub">远程 RSSHub 代理</label>
+        <label for="networkProxyRsshub"><span data-i18n-text="远程 RSSHub 代理">远程 RSSHub 代理</span></label>
         <input id="networkProxyRsshub" type="password" autocomplete="new-password" spellcheck="false" placeholder="http://127.0.0.1:7890">
-        <button type="button" class="sec rowicon" data-proxy-test="rsshub" title="检测远程 RSSHub 代理连接" aria-label="检测远程 RSSHub 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
+        <button type="button" class="sec rowicon" data-proxy-test="rsshub" title="检测远程 RSSHub 代理连接" aria-label="检测远程 RSSHub 代理连接" data-i18n-title="检测远程 RSSHub 代理连接" data-i18n-aria-label="检测远程 RSSHub 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
         <span class="network-proxy-test-status" id="networkProxyRsshubStatus" role="status" aria-live="polite"></span>
       </div>
       <div class="network-proxy-row">
-        <label for="networkProxyBilibili">Bilibili 代理</label>
+        <label for="networkProxyBilibili"><span data-i18n-text="Bilibili 代理">Bilibili 代理</span></label>
         <input id="networkProxyBilibili" type="password" autocomplete="new-password" spellcheck="false" placeholder="http://127.0.0.1:7890">
-        <button type="button" class="sec rowicon" data-proxy-test="bilibili" title="检测 Bilibili 代理连接" aria-label="检测 Bilibili 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
+        <button type="button" class="sec rowicon" data-proxy-test="bilibili" title="检测 Bilibili 代理连接" aria-label="检测 Bilibili 代理连接" data-i18n-title="检测 Bilibili 代理连接" data-i18n-aria-label="检测 Bilibili 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
         <span class="network-proxy-test-status" id="networkProxyBilibiliStatus" role="status" aria-live="polite"></span>
       </div>
       <div class="network-proxy-row">
-        <label for="networkProxyYoutube">YouTube 代理</label>
+        <label for="networkProxyYoutube"><span data-i18n-text="YouTube 代理">YouTube 代理</span></label>
         <input id="networkProxyYoutube" type="password" autocomplete="new-password" spellcheck="false" placeholder="http://127.0.0.1:7890">
-        <button type="button" class="sec rowicon" data-proxy-test="youtube" title="检测 YouTube 代理连接" aria-label="检测 YouTube 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
+        <button type="button" class="sec rowicon" data-proxy-test="youtube" title="检测 YouTube 代理连接" aria-label="检测 YouTube 代理连接" data-i18n-title="检测 YouTube 代理连接" data-i18n-aria-label="检测 YouTube 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
         <span class="network-proxy-test-status" id="networkProxyYoutubeStatus" role="status" aria-live="polite"></span>
       </div>
       <div class="network-proxy-row">
-        <label for="networkProxySteam">Steam 代理</label>
+        <label for="networkProxySteam"><span data-i18n-text="Steam 代理">Steam 代理</span></label>
         <input id="networkProxySteam" type="password" autocomplete="new-password" spellcheck="false" placeholder="http://127.0.0.1:7890">
-        <button type="button" class="sec rowicon" data-proxy-test="steam" title="检测 Steam 代理连接" aria-label="检测 Steam 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
+        <button type="button" class="sec rowicon" data-proxy-test="steam" title="检测 Steam 代理连接" aria-label="检测 Steam 代理连接" data-i18n-title="检测 Steam 代理连接" data-i18n-aria-label="检测 Steam 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
         <span class="network-proxy-test-status" id="networkProxySteamStatus" role="status" aria-live="polite"></span>
       </div>
       <div class="network-proxy-row">
-        <label for="networkProxyTranslation">翻译与 AI API 代理</label>
+        <label for="networkProxyTranslation"><span data-i18n-text="翻译与 AI API 代理">翻译与 AI API 代理</span></label>
         <input id="networkProxyTranslation" type="password" autocomplete="new-password" spellcheck="false" placeholder="http://127.0.0.1:7890">
-        <button type="button" class="sec rowicon" data-proxy-test="translation" title="检测翻译与 AI API 代理连接" aria-label="检测翻译与 AI API 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
+        <button type="button" class="sec rowicon" data-proxy-test="translation" title="检测翻译与 AI API 代理连接" aria-label="检测翻译与 AI API 代理连接" data-i18n-title="检测翻译与 AI API 代理连接" data-i18n-aria-label="检测翻译与 AI API 代理连接"><svg data-mingcute-icon="dashboard-2" data-mingcute-size="18" aria-hidden="true"></svg></button>
         <span class="network-proxy-test-status" id="networkProxyTranslationStatus" role="status" aria-live="polite"></span>
       </div>
     </div>
     <footer class="modal-footer">
       <span id="networkProxySystemStatus" role="status" aria-live="polite"></span>
-      <button type="button" class="sec" id="networkProxyDetectSystem">自动读取系统代理</button>
-      <button type="button" class="sec" data-close="networkProxyModal">取消</button>
-      <button type="button" id="networkProxySave">保存并重启机器人</button>
+      <button type="button" class="sec" id="networkProxyDetectSystem"><span data-i18n-text="自动读取系统代理">自动读取系统代理</span></button>
+      <button type="button" class="sec" data-close="networkProxyModal"><span data-i18n-text="取消">取消</span></button>
+      <button type="button" id="networkProxySave"><span data-i18n-text="保存并重启机器人">保存并重启机器人</span></button>
     </footer>
   </section>
 </div>
 <div id="imageCardModal" class="modal-overlay" style="display:none">
   <section class="modal-shell modal-small" role="dialog" aria-modal="true" aria-labelledby="imageCardModalTitle">
     <header class="modal-header">
-      <div class="modal-heading"><h3 id="imageCardModalTitle">图片化转发</h3></div>
-      <div class="modal-header-actions"><button type="button" class="modal-x" data-close="imageCardModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button></div>
+      <div class="modal-heading"><h3 id="imageCardModalTitle"><span data-i18n-text="图片化转发">图片化转发</span></h3></div>
+      <div class="modal-header-actions"><button type="button" class="modal-x" data-close="imageCardModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button></div>
     </header>
     <div class="modal-body image-card-options">
-      <label class="content-filter-check"><input id="btnImageCardToggle" type="checkbox">启用图片化转发</label>
-      <label class="content-filter-check"><input id="btnImageCardLightToggle" type="checkbox">浅色模式</label>
+      <label class="content-filter-check"><input id="btnImageCardToggle" type="checkbox"><span data-i18n-text="启用图片化转发">启用图片化转发</span></label>
+      <label class="content-filter-check"><input id="btnImageCardLightToggle" type="checkbox"><span data-i18n-text="浅色模式">浅色模式</span></label>
     </div>
-    <footer class="modal-footer"><button type="button" class="sec" data-close="imageCardModal">关闭</button></footer>
+    <footer class="modal-footer"><button type="button" class="sec" data-close="imageCardModal"><span data-i18n-text="关闭">关闭</span></button></footer>
   </section>
 </div>
 <div id="chainDetailModal" class="modal-overlay" style="display:none">
   <section class="modal-shell modal-large chain-detail-modal" role="dialog" aria-modal="true" aria-labelledby="chainDetailTitle">
     <header class="modal-header">
-      <div class="modal-heading"><h3 id="chainDetailTitle">链路详情</h3></div>
-      <div class="modal-header-actions"><button type="button" class="modal-x" data-close="chainDetailModal" aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button></div>
+      <div class="modal-heading"><h3 id="chainDetailTitle"><span data-i18n-text="链路详情">链路详情</span></h3></div>
+      <div class="modal-header-actions"><button type="button" class="modal-x" data-close="chainDetailModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button></div>
     </header>
     <div id="chainDetailBody" class="modal-body"></div>
-    <footer class="modal-footer chain-detail-footer"><button type="button" class="sec chain-detail-close" data-close="chainDetailModal">关闭</button></footer>
+    <footer class="modal-footer chain-detail-footer"><button type="button" class="sec chain-detail-close" data-close="chainDetailModal"><span data-i18n-text="关闭">关闭</span></button></footer>
   </section>
 </div>
-  <script src="./local-api.js"></script>
+  <script src="./local-api.js?v=20261123-interface-language"></script>
+<script src="./traditional-map.js?v=20261123-interface-language-fix1"></script>
+<script src="./i18n.js?v=20261123-application-card"></script>
 <script src="./mingcute-icons.js?v=20261118-upstream-icon-r1"></script>
-<script src="./app.js?v=20261120-translation-toggles"></script>
-<script src="./desktop.js?v=20261107-select-sheen"></script>
-<script src="./ui-components.js?v=20261120-translation-toggles"></script>
-<script src="./personal-qq.js?v=20261120-personal-qq-grid"></script>
-  <script src="./bot-profiles.js?v=20261116-profile-menu-actions-r4"></script>
-<script src="./discord-page.js?v=20261120-translation-settings"></script>
-<script src="./onboarding.js?v=20261120-personal-all-guides"></script>
-<script src="./steam-page.js?v=20261120-input-examples"></script>
+<script src="./app.js?v=20261123-application-card"></script>
+<script src="./desktop.js?v=20261123-interface-language"></script>
+<script src="./ui-components.js?v=20261123-interface-language"></script>
+<script src="./personal-qq.js?v=20261123-interface-language"></script>
+  <script src="./bot-profiles.js?v=20261123-interface-language"></script>
+<script src="./discord-page.js?v=20261123-interface-language"></script>
+<script src="./onboarding.js?v=20261123-interface-language-fix1"></script>
+<script src="./steam-page.js?v=20261123-interface-language-fix1"></script>
 </body>
 </html>

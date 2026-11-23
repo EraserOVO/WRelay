@@ -244,10 +244,13 @@ async def _scheduled_owner_loop():
                             _message_target_groups, message
                         )
                         if groups:
-                            text_parts = (
-                                [make_text(message["content"])]
-                                if message.get("content") else []
-                            )
+                            title = str(message.get("title") or "").strip()
+                            content = message.get("content") or ""
+                            text_parts = []
+                            if title:
+                                text_parts.append(make_text(title + "\n"))
+                            if content:
+                                text_parts.append(make_text(content))
                             media_items = []
                             if message.get("attachment_id"):
                                 attachment_data, attachment_type, mime_type = read_scheduled_attachment(
@@ -300,8 +303,13 @@ async def _scheduled_owner_loop():
                                 })
                             options = await asyncio.to_thread(get_image_card_options)
                             text_parts, media_items = await render_configured_card(
-                                CardSource("WRelay", "定时消息"), options,
-                                text_parts, text_parts, media_items, header_parts=0,
+                                CardSource(
+                                    "WRelay", "定时消息",
+                                    message_title=title,
+                                    body_font_size=16,
+                                ),
+                                options, text_parts, text_parts, media_items,
+                                header_parts=1 if title else 0,
                             )
                             ok_map = await send_relay_message(
                                 text_parts,

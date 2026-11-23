@@ -589,8 +589,11 @@ async def _dispatch_locked(owner, settings):
                 avatar_url = ""
                 if delivery_config.get("image_card_enabled", True):
                     avatar_url = await _card_avatar_url(chosen, url)
-                source = CardSource("Steam", title, _EVENT_LABELS.get(chosen.get("event"), "动态"),
-                                    url, avatar_url=avatar_url)
+                event = chosen.get("event")
+                event_label = _EVENT_LABELS.get(event, "动态")
+                status_title = event_label if event in {"new_listing", "early_access", "release", "full_release"} else ""
+                source = CardSource("Steam", title, "" if status_title else event_label,
+                                    url, avatar_url=avatar_url, message_title=status_title)
                 text_parts, media_items = await render_configured_card(
                     source, delivery_config, original, text_parts, [], delivery_config["translation"], header_parts=0,
                 )

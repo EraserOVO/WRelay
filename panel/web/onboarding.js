@@ -12,17 +12,17 @@
   modal.className = "modal-overlay";
   modal.style.display = "none";
   modal.innerHTML = '<section class="modal-shell modal-large" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">' +
-    '<header class="modal-header"><div class="modal-heading"><h3 id="onboardingTitle">配置向导</h3><p>跟随步骤，完成你的第一条转发</p></div>' +
-    '<div class="modal-header-actions"><button type="button" class="modal-x" id="onboardingClose" aria-label="稍后配置">' + mcIcon("close", 18) + '</button></div></header>' +
-    '<div class="modal-body"><ol class="onboarding-steps" aria-label="配置步骤"></ol><fieldset id="onboardingForm"></fieldset><p id="onboardingNotice" role="status" aria-live="polite"></p></div>' +
-    '<footer class="modal-footer onboarding-footer"><div class="onboarding-footer-group"><button type="button" class="sec" id="onboardingLater">稍后配置</button><button type="button" class="sec" id="onboardingRestart">重新开始</button></div><div class="onboarding-footer-group"><button type="button" class="sec" id="onboardingBack">上一步</button><button type="button" id="onboardingNext">下一步</button></div></footer></section>';
+    window.wrelayMarkup('<header class="modal-header"><div class="modal-heading"><h3 id="onboardingTitle">配置向导</h3><p>跟随步骤，完成你的第一条转发</p></div>') +
+    window.wrelayMarkup('<div class="modal-header-actions"><button type="button" class="modal-x" id="onboardingClose" aria-label="稍后配置">') + mcIcon("close", 18) + '</button></div></header>' +
+    window.wrelayMarkup('<div class="modal-body"><ol class="onboarding-steps" aria-label="配置步骤"></ol><fieldset id="onboardingForm"></fieldset><p id="onboardingNotice" role="status" aria-live="polite"></p></div>') +
+    window.wrelayMarkup('<footer class="modal-footer onboarding-footer"><div class="onboarding-footer-group"><button type="button" class="sec" id="onboardingLater">稍后配置</button><button type="button" class="sec" id="onboardingRestart">重新开始</button></div><div class="onboarding-footer-group"><button type="button" class="sec" id="onboardingBack">上一步</button><button type="button" id="onboardingNext">下一步</button></div></footer></section>');
   document.body.append(modal);
   const el = id => document.getElementById(id);
   const esc = escapeHtml;
   const form = el("onboardingForm");
   function fresh() { return {purpose: "discord", step: "0", bot_id: "", source_id: "", source_kind: "up", source_value: "", rsshub: "", name: "", groups: [], users: []}; }
-  function notice(text, error) { el("onboardingNotice").textContent = text || ""; el("onboardingNotice").dataset.error = String(!!error); }
-  function checked(result) { if (!result || result.ok === false) throw new Error(result?.msg || "操作失败，请稍后重试"); return result; }
+  function notice(text, error) { el("onboardingNotice").textContent = text ? window.wrelayExact(text) : ""; el("onboardingNotice").dataset.error = String(!!error); }
+  function checked(result) { if (!result || result.ok === false) throw new Error(result?.msg || window.wrelayT("操作失败，请稍后重试")); return result; }
   function personalAccount() { return draft.bot_id.startsWith("personal:") && draft.purpose !== "qq"; }
   function availableBots() { return (credentials.bots || []).concat(draft.purpose !== "qq" ? credentials.personal_bots || [] : []); }
   function accountUrl(url) {
@@ -30,9 +30,9 @@
     return owner ? url + (url.includes("?") ? "&" : "?") + "bot_id=" + encodeURIComponent(owner) : url;
   }
   async function post(url, body) { return checked(await jpost(accountUrl(url), body)); }
-  function button(action, text) { return '<button type="button" class="sec" data-setup="' + action + '">' + text + '</button>'; }
+  function button(action, text) { return '<button type="button" class="sec" data-setup="' + action + '">' + window.wrelayT(text) + '</button>'; }
   function option(value, text, selected) { return '<option value="' + esc(value) + '"' + (value === selected ? ' selected' : '') + '>' + esc(text) + '</option>'; }
-  function field(key, label, placeholder, type) { return '<label>' + label + '<input data-draft="' + key + '" value="' + esc(draft[key] || "") + '" placeholder="' + esc(placeholder || "") + '" type="' + (type || "text") + '"></label>'; }
+  function field(key, label, placeholder, type) { return '<label>' + window.wrelayT(label) + '<input data-draft="' + key + '" value="' + esc(draft[key] || "") + '" placeholder="' + esc(window.wrelayT(placeholder || "")) + '" type="' + (type || "text") + '"></label>'; }
   function name(item) { return item.name || item.remark || item.qq_id || item.openid; }
   function shortId(value) { value = String(value || ""); return value.length > 16 ? value.slice(0, 6) + "…" + value.slice(-6) : value; }
   function capture() {
@@ -56,8 +56,8 @@
     el("onboardingRestart").disabled = busy || personalMode;
     el("onboardingBack").disabled = busy || (!personalMode && (Number(draft.step) === 0 || Number(draft.step) === 6));
     el("onboardingNext").disabled = busy;
-    el("onboardingNext").textContent = busy ? "请稍候…" : personalMode ? (personalStep === 2 ? "完成" : "下一步") : Number(draft.step) === 5 ? "确认并启用" : Number(draft.step) === 6 ? "完成" : "下一步";
-    el("onboardingLater").textContent = Number(draft.step) === 6 ? "稍后验证" : "稍后配置";
+    el("onboardingNext").textContent = busy ? window.wrelayT("请稍候…") : personalMode ? (personalStep === 2 ? window.wrelayT("完成") : window.wrelayT("下一步")) : Number(draft.step) === 5 ? window.wrelayT("确认并启用") : Number(draft.step) === 6 ? window.wrelayT("完成") : window.wrelayT("下一步");
+    el("onboardingLater").textContent = Number(draft.step) === 6 ? window.wrelayT("稍后验证") : window.wrelayT("稍后配置");
   }
   async function run(action) {
     if (busy) return;
@@ -75,7 +75,7 @@
   }
   function connectionText() {
     const c = connections();
-    return "当前 QQ 机器人：" + (c.qq ? "已连接" : "未连接") + (draft.purpose === "discord" ? "；Discord：" + (c.discord ? "已连接" : "未连接") : "");
+    return window.wrelayT("当前 QQ 机器人：") + window.wrelayT(c.qq ? "已连接" : "未连接") + (draft.purpose === "discord" ? window.wrelayT("；Discord：") + window.wrelayT(c.discord ? "已连接" : "未连接") : "");
   }
   async function refreshPersonalInfo() {
     try { personalInfo = checked(await jget("/api/personal-qq/config")); }
@@ -84,24 +84,24 @@
   function renderPersonalGuide() {
     const titles = ["安装并登录", "配置连接", "验证并选择接收群"];
     modal.querySelector(".onboarding-steps").innerHTML = titles.map((title, index) =>
-      '<li' + (index === personalStep ? ' aria-current="step"' : '') + '>' + (index + 1) + ' ' + title + '</li>').join("");
-    el("onboardingTitle").textContent = "配置向导 · 个人 QQ";
+      '<li' + (index === personalStep ? ' aria-current="step"' : '') + '>' + (index + 1) + ' ' + window.wrelayT(title) + '</li>').join("");
+    el("onboardingTitle").textContent = window.wrelayT("配置向导 · 个人 QQ");
     notice("");
     if (personalStep === 0) {
-      form.innerHTML = '<h4>安装协议端并登录 QQ</h4><p>在本机安装并启动 NapCat 或 SnowLuma，按其指引登录要使用的个人 QQ。WRelay 不会安装协议端或代为登录。</p>' +
-        '<div class="onboarding-actions"><a class="external-link-button" href="https://napneko.github.io/" target="_blank" rel="noopener noreferrer">NapCat</a><a class="external-link-button" href="https://github.com/SnowLuma/SnowLuma" target="_blank" rel="noopener noreferrer">SnowLuma</a></div><p>完成登录后，保持协议端运行并点击下一步。</p>';
+      form.innerHTML = window.wrelayMarkup('<h4>安装协议端并登录 QQ</h4><p>在本机安装并启动 NapCat 或 SnowLuma，按其指引登录要使用的个人 QQ。WRelay 不会安装协议端或代为登录。</p>') +
+        window.wrelayMarkup('<div class="onboarding-actions"><a class="external-link-button" href="https://napneko.github.io/" target="_blank" rel="noopener noreferrer">NapCat</a><a class="external-link-button" href="https://github.com/SnowLuma/SnowLuma" target="_blank" rel="noopener noreferrer">SnowLuma</a></div><p>完成登录后，保持协议端运行并点击下一步。</p>');
     } else if (personalStep === 1) {
       const address = personalInfo?.reverse_url || "";
-      form.innerHTML = '<h4>连接 WRelay</h4><ol><li>打开「个人 QQ 配置」，点击「添加连接」。填写账号名称、实际登录的 QQ 号，选择 NapCat 或 SnowLuma。自行设置一段 16–256 位、不含空格的访问令牌，启用连接并保存。</li><li>点击「启动机器人」。打开协议端的管理页面，在网络配置中添加 OneBot v11 反向 WebSocket：NapCat 选择「WebSocket 客户端」，SnowLuma 选择「反向 WebSocket」。填入下方地址和刚才设置的相同令牌，启用并保存。</li></ol>' +
-        '<div class="onboarding-summary"><code>' + esc(address || "地址暂不可用，请刷新") + '</code></div><div class="onboarding-actions">' + button("personalCopy", "复制地址") + button("personalConfig", "个人 QQ 配置") + button("personalStart", "启动机器人") + '</div><p>地址仅供同一台电脑使用；协议端和 WRelay 中填写的令牌必须一致。</p>';
+      form.innerHTML = window.wrelayMarkup('<h4>连接 WRelay</h4><ol><li>打开「个人 QQ 配置」，点击「添加连接」。填写账号名称、实际登录的 QQ 号，选择 NapCat 或 SnowLuma。自行设置一段 16–256 位、不含空格的访问令牌，启用连接并保存。</li><li>点击「启动机器人」。打开协议端的管理页面，在网络配置中添加 OneBot v11 反向 WebSocket：NapCat 选择「WebSocket 客户端」，SnowLuma 选择「反向 WebSocket」。填入下方地址和刚才设置的相同令牌，启用并保存。</li></ol>') +
+        '<div class="onboarding-summary"><code>' + (address ? esc(address) : window.wrelayT("地址暂不可用，请刷新")) + '</code></div><div class="onboarding-actions">' + button("personalCopy", "复制地址") + button("personalConfig", "个人 QQ 配置") + button("personalStart", "启动机器人") + window.wrelayMarkup('</div><p>地址仅供同一台电脑使用；协议端和 WRelay 中填写的令牌必须一致。</p>');
       form.querySelector('[data-setup="personalCopy"]').disabled = !address;
     } else {
       const accounts = personalInfo?.connections || [];
       const statuses = personalInfo?.status || [];
-      form.innerHTML = '<h4>检查连接并添加接收群</h4><div class="onboarding-list">' + (accounts.map(item => {
+      form.innerHTML = window.wrelayMarkup('<h4>检查连接并添加接收群</h4><div class="onboarding-list">') + (accounts.map(item => {
         const state = statuses.find(status => String(status.uin) === String(item.uin));
-        return '<div class="onboarding-entry"><span>' + esc(item.name || item.uin) + '<small>' + esc(item.uin) + ' · ' + esc(item.enabled === false ? '已停用' : state?.message || '未连接') + '</small></span></div>';
-      }).join("") || '<p>尚未添加个人 QQ 连接。</p>') + '</div><div class="onboarding-actions">' + button("personalRefresh", "刷新连接状态") + button("personalConfig", "个人 QQ 配置") + '</div><p>显示已连接后，在「个人 QQ 配置」中点击该账号的「接收群」，选择要接收消息的群；再到对应链路页面配置来源和转发组。</p>';
+        return '<div class="onboarding-entry"><span>' + esc(item.name || item.uin) + '<small>' + esc(item.uin) + ' · ' + esc(window.wrelayExact(item.enabled === false ? '已停用' : state?.message || '未连接')) + '</small></span></div>';
+      }).join("") || window.wrelayMarkup('<p>尚未添加个人 QQ 连接。</p>')) + '</div><div class="onboarding-actions">' + button("personalRefresh", "刷新连接状态") + button("personalConfig", "个人 QQ 配置") + window.wrelayMarkup('</div><p>显示已连接后，在「个人 QQ 配置」中点击该账号的「接收群」，选择要接收消息的群；再到对应链路页面配置来源和转发组。</p>');
     }
     controls(); modal.querySelector(".modal-body").scrollTop = 0;
     if (!personalInfo) notice("无法读取个人 QQ 配置，请检查连接后重试。", true);
@@ -124,50 +124,50 @@
     if (personalMode) { renderPersonalGuide(); return; }
     const step = Number(draft.step);
     modal.querySelector(".onboarding-steps").innerHTML = stages.map((title, index) =>
-      '<li' + (index === step ? ' aria-current="step"' : '') + '>' + (index + 1) + ' ' + title + '</li>').join("");
-    el("onboardingTitle").textContent = step === 0 ? "欢迎使用 WRelay" : "配置向导 · " + labels[draft.purpose];
+      '<li' + (index === step ? ' aria-current="step"' : '') + '>' + (index + 1) + ' ' + window.wrelayT(title) + '</li>').join("");
+    el("onboardingTitle").textContent = step === 0 ? window.wrelayT("欢迎使用 WRelay") : window.wrelayT("配置向导 · ") + window.wrelayT(labels[draft.purpose]);
     notice("");
     if (step === 0) {
-      form.innerHTML = '<h4>你想把什么内容发送到 QQ？</h4><p class="help-text">先完成一种用途，之后可以随时从设置中再次打开向导。</p><div class="onboarding-options">' +
-        Object.keys(labels).map(key => '<label class="onboarding-option"><input type="radio" name="onboardingPurpose" value="' + key + '"' + (draft.purpose === key ? ' checked' : '') + '><span><strong>' + labels[key] + '</strong><small>' + descriptions[key] + '</small></span></label>').join("") + '<label class="onboarding-option"><input type="radio" name="onboardingPurpose" value="personal"><span><strong>连接个人 QQ</strong><small>通过 NapCat 或 SnowLuma 接收消息</small></span></label></div>';
+      form.innerHTML = window.wrelayMarkup('<h4>你想把什么内容发送到 QQ？</h4><p class="help-text">先完成一种用途，之后可以随时从设置中再次打开向导。</p><div class="onboarding-options">') +
+        Object.keys(labels).map(key => '<label class="onboarding-option"><input type="radio" name="onboardingPurpose" value="' + key + '"' + (draft.purpose === key ? ' checked' : '') + '><span><strong>' + window.wrelayT(labels[key]) + '</strong><small>' + window.wrelayT(descriptions[key]) + '</small></span></label>').join("") + window.wrelayMarkup('<label class="onboarding-option"><input type="radio" name="onboardingPurpose" value="personal"><span><strong>连接个人 QQ</strong><small>通过 NapCat 或 SnowLuma 接收消息</small></span></label></div>');
     } else if (step === 1) {
       const bots = availableBots();
       if (personalAccount()) {
-        form.innerHTML = '<h4>选择接收账号</h4><label>已配置 QQ 账号<select id="onboardingBot">' + option("", "填写新的官方账号", "") + bots.map(bot => option(bot.appid, bot.name ? "个人 QQ · " + bot.name : bot.appid, draft.bot_id)).join("") + '</select></label><p class="help-text">请先通过个人 QQ 配置连接 NapCat 或 SnowLuma。</p>' +
-          (draft.purpose === "discord" ? '<label>Discord Token' + (credentials.discord_configured ? '（已配置，留空保留）' : '') + '<input id="onboardingToken" type="password" autocomplete="new-password"></label><p class="help-text">在 Discord 开发者平台创建 Bot，开启 Message Content Intent，邀请其进入来源服务器，并授予查看频道和读取历史消息权限。</p><a class="external-link-button" href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">Discord 开发者平台 ↗</a>' : '') +
-          '<div class="onboarding-actions">' + button("personalConfig", "个人 QQ 配置") + (draft.purpose === "discord" ? button("credentials", "保存 Discord 账号") + button("connect", "启动／重启并检查") : '') + button("refreshConnection", "刷新连接状态") + '</div>' + (draft.purpose === "discord" ? '<p class="help-text">保存新 Token 后需要启动或重启机器人；重启会短暂中断现有转发。</p>' : '') + '<p id="onboardingConnection">' + connectionText() + '</p>';
+        form.innerHTML = window.wrelayMarkup('<h4>选择接收账号</h4><label>已配置 QQ 账号<select id="onboardingBot">') + option("", window.wrelayT("填写新的官方账号"), "") + bots.map(bot => option(bot.appid, bot.name ? window.wrelayT("个人 QQ · ") + bot.name : bot.appid, draft.bot_id)).join("") + window.wrelayMarkup('</select></label><p class="help-text">请先通过个人 QQ 配置连接 NapCat 或 SnowLuma。</p>') +
+          (draft.purpose === "discord" ? '<label>Discord Token' + (credentials.discord_configured ? window.wrelayT('（已配置，留空保留）') : '') + window.wrelayMarkup('<input id="onboardingToken" type="password" autocomplete="new-password"></label><p class="help-text">在 Discord 开发者平台创建 Bot，开启 Message Content Intent，邀请其进入来源服务器，并授予查看频道和读取历史消息权限。</p><a class="external-link-button" href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">Discord 开发者平台 ↗</a>') : '') +
+          '<div class="onboarding-actions">' + button("personalConfig", "个人 QQ 配置") + (draft.purpose === "discord" ? button("credentials", "保存 Discord 账号") + button("connect", "启动／重启并检查") : '') + button("refreshConnection", "刷新连接状态") + '</div>' + (draft.purpose === "discord" ? window.wrelayMarkup('<p class="help-text">保存新 Token 后需要启动或重启机器人；重启会短暂中断现有转发。</p>') : '') + '<p id="onboardingConnection">' + connectionText() + '</p>';
       } else {
-      form.innerHTML = '<h4>连接需要的机器人账号</h4><p class="help-text">在 QQ 开放平台创建官方机器人，取得 AppID 和 AppSecret，并按平台要求开通群聊／私聊能力。已有账号可直接选用。保存账号不会立即重启。</p>' +
-        '<div class="onboarding-actions"><a class="external-link-button" href="https://q.qq.com/" target="_blank" rel="noopener noreferrer">QQ 开放平台 ↗</a></div>' +
-        '<div class="onboarding-fields"><label class="onboarding-wide">已配置 QQ 账号<select id="onboardingBot">' + option("", "填写新的账号", bots.some(bot => bot.appid === draft.bot_id) ? draft.bot_id : "") + bots.map(bot => option(bot.appid, bot.name ? "个人 QQ · " + bot.name : bot.appid, draft.bot_id)).join("") + '</select></label>' +
-        field("bot_id", "QQ AppID", "") + '<label>QQ AppSecret（已有账号留空保留）<input id="onboardingSecret" type="password" autocomplete="new-password"></label>' +
-        (draft.purpose === "discord" ? '<label class="onboarding-wide">Discord Token' + (credentials.discord_configured ? '（已配置，留空保留）' : '') + '<input id="onboardingToken" type="password" autocomplete="new-password"></label>' : '') + '</div>' +
-        (draft.purpose === "discord" ? '<p class="help-text">在 Discord 开发者平台创建 Bot，开启 Message Content Intent，并邀请进入来源服务器，授予查看频道和读取历史消息的权限。本机须能访问 Discord；可在 .env.prod 设置 Discord 专用 DISCORD_PROXY，或使用可用的系统虚拟网卡（TUN）路由。</p><a class="external-link-button" href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">Discord 开发者平台 ↗</a>' : '') +
-        '<div class="onboarding-actions">' + button("credentials", "保存账号") + button("connect", "启动／重启并检查") + button("refreshConnection", "刷新连接状态") + '</div><p class="help-text">启动或重启会作用于整个机器人进程，现有转发也会短暂重连。连接可能需要数秒；未连接时请核对凭据、平台权限和网络，再刷新。</p><p id="onboardingConnection">' + connectionText() + '</p>';
+      form.innerHTML = window.wrelayMarkup('<h4>连接需要的机器人账号</h4><p class="help-text">在 QQ 开放平台创建官方机器人，取得 AppID 和 AppSecret，并按平台要求开通群聊／私聊能力。已有账号可直接选用。保存账号不会立即重启。</p>') +
+        window.wrelayMarkup('<div class="onboarding-actions"><a class="external-link-button" href="https://q.qq.com/" target="_blank" rel="noopener noreferrer">QQ 开放平台 ↗</a></div>') +
+        window.wrelayMarkup('<div class="onboarding-fields"><label class="onboarding-wide">已配置 QQ 账号<select id="onboardingBot">') + option("", window.wrelayT("填写新的账号"), bots.some(bot => bot.appid === draft.bot_id) ? draft.bot_id : "") + bots.map(bot => option(bot.appid, bot.name ? window.wrelayT("个人 QQ · ") + bot.name : bot.appid, draft.bot_id)).join("") + '</select></label>' +
+        field("bot_id", "QQ AppID", "") + window.wrelayMarkup('<label>QQ AppSecret（已有账号留空保留）<input id="onboardingSecret" type="password" autocomplete="new-password"></label>') +
+        (draft.purpose === "discord" ? '<label class="onboarding-wide">Discord Token' + (credentials.discord_configured ? window.wrelayT('（已配置，留空保留）') : '') + '<input id="onboardingToken" type="password" autocomplete="new-password"></label>' : '') + '</div>' +
+        (draft.purpose === "discord" ? window.wrelayMarkup('<p class="help-text">在 Discord 开发者平台创建 Bot，开启 Message Content Intent，并邀请进入来源服务器，授予查看频道和读取历史消息的权限。本机须能访问 Discord；可在 .env.prod 设置 Discord 专用 DISCORD_PROXY，或使用可用的系统虚拟网卡（TUN）路由。</p><a class="external-link-button" href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">Discord 开发者平台 ↗</a>') : '') +
+        '<div class="onboarding-actions">' + button("credentials", "保存账号") + button("connect", "启动／重启并检查") + button("refreshConnection", "刷新连接状态") + window.wrelayMarkup('</div><p class="help-text">启动或重启会作用于整个机器人进程，现有转发也会短暂重连。连接可能需要数秒；未连接时请核对凭据、平台权限和网络，再刷新。</p><p id="onboardingConnection">') + connectionText() + '</p>';
       }
     } else if (step === 2) {
       if (personalAccount()) {
-        form.innerHTML = '<h4>个人 QQ 接收账号</h4><p>自动投递无需授权操作用户，可继续选择接收群。</p>';
+        form.innerHTML = window.wrelayMarkup('<h4>个人 QQ 接收账号</h4><p>自动投递无需授权操作用户，可继续选择接收群。</p>');
       } else {
-      form.innerHTML = '<h4>确认谁可以操作机器人</h4><p class="help-text">新增接收群需要一位已授权用户提交申请。让该用户先私聊机器人发送下方命令，将示例 QQ 号与昵称替换为本人信息，然后刷新列表。</p><code>register 123456789 我的昵称</code><p class="help-text">审核只登记身份；点击授权后，该用户可以使用私聊转发及现有管理命令（包括重启）。请只授权可信用户。已有接收群的自动转发可跳过本步。</p>' +
+      form.innerHTML = window.wrelayMarkup('<h4>确认谁可以操作机器人</h4><p class="help-text">新增接收群需要一位已授权用户提交申请。让该用户先私聊机器人发送下方命令，将示例 QQ 号与昵称替换为本人信息，然后刷新列表。</p><code>register 123456789 我的昵称</code><p class="help-text">审核只登记身份；点击授权后，该用户可以使用私聊转发及现有管理命令（包括重启）。请只授权可信用户。已有接收群的自动转发可跳过本步。</p>') +
         button("refresh", "刷新用户列表") + userList() + pendingList("users");
       }
     } else if (step === 3) {
-      form.innerHTML = '<h4>选择接收消息的 QQ 群</h4>' + (personalAccount() ? '<p class="help-text">在个人 QQ 配置中点击该账号的「接收群」并添加目标群，然后刷新列表并勾选。</p>' + button("personalConfig", "个人 QQ 配置") : '<p class="help-text">把当前机器人加入目标群，由上一步已授权用户在群内 @机器人，发送以下命令（替换群号和群名）。刷新后审核，再勾选接收群。</p><code>register-group 987654321 我的接收群</code><p class="help-text">群需要具备平台允许的消息接收权限。这里只列出当前机器人登记的群；审核不会自动启用，最后确认时才启用所选群。</p>') +
-        button("refresh", "刷新群列表") + '<div class="onboarding-list">' + relevantGroups().map(item => '<label><input type="checkbox" data-group="' + esc(item.openid) + '"' + (draft.groups.includes(item.openid) ? ' checked' : '') + '><span>' + esc(name(item)) + '<small>' + esc(item.qq_id || shortId(item.openid)) + (item.enabled ? ' · 已启用' : ' · 待启用') + '</small></span></label>').join("") + '</div>' +
-        (!relevantGroups().length ? '<p class="help-text">还没有接收群，请先添加后刷新。</p>' : '') + (personalAccount() ? '' : pendingList("groups"));
+      form.innerHTML = window.wrelayMarkup('<h4>选择接收消息的 QQ 群</h4>') + (personalAccount() ? window.wrelayMarkup('<p class="help-text">在个人 QQ 配置中点击该账号的「接收群」并添加目标群，然后刷新列表并勾选。</p>') + button("personalConfig", "个人 QQ 配置") : window.wrelayMarkup('<p class="help-text">把当前机器人加入目标群，由上一步已授权用户在群内 @机器人，发送以下命令（替换群号和群名）。刷新后审核，再勾选接收群。</p><code>register-group 987654321 我的接收群</code><p class="help-text">群需要具备平台允许的消息接收权限。这里只列出当前机器人登记的群；审核不会自动启用，最后确认时才启用所选群。</p>')) +
+        button("refresh", "刷新群列表") + '<div class="onboarding-list">' + relevantGroups().map(item => '<label><input type="checkbox" data-group="' + esc(item.openid) + '"' + (draft.groups.includes(item.openid) ? ' checked' : '') + '><span>' + esc(name(item)) + '<small>' + esc(item.qq_id || shortId(item.openid)) + (item.enabled ? window.wrelayT(' · 已启用') : window.wrelayT(' · 待启用')) + '</small></span></label>').join("") + '</div>' +
+        (!relevantGroups().length ? window.wrelayMarkup('<p class="help-text">还没有接收群，请先添加后刷新。</p>') : '') + (personalAccount() ? '' : pendingList("groups"));
     } else if (step === 4) {
       renderSource();
     } else if (step === 5) {
       const targets = relevantGroups().filter(item => draft.groups.includes(item.openid)).map(name);
-      form.innerHTML = '<h4>确认这次配置</h4><div class="onboarding-summary"><strong>' + esc(labels[draft.purpose]) + '</strong><br>QQ 机器人：' + esc(draft.bot_id) + '<br>接收群：' + esc(targets.join("、")) +
-        (draft.purpose === "qq" ? '<br>由已授权用户主动选择接收群并发送消息' : '<br>来源：' + esc(sourceLabel())) + '</div><p class="help-text">确认后会启用所选来源和接收群，并保存转发关系。已有筛选条件继续生效；启用已登记来源或群也可能使其他包含它的转发组恢复投递。</p>' +
-        (draft.purpose === "x" || draft.purpose === "bilibili" ? '<p class="help-text">RSSHub 地址由这条链路的所有来源共用。本次保存地址：' + esc(draft.rsshub) + '。首次启用从当前内容建立基线，等待之后的新内容，不批量发送历史窗口。</p>' : '') +
-        (draft.purpose === "qq" ? '<p class="help-text">私聊用户可选择所有已启用的接收群，本次勾选不构成独立的用户权限范围。不会创建群聊自动转发。</p>' : '');
+      form.innerHTML = window.wrelayMarkup('<h4>确认这次配置</h4><div class="onboarding-summary"><strong>') + esc(labels[draft.purpose]) + window.wrelayMarkup('</strong><br>QQ 机器人：') + esc(draft.bot_id) + window.wrelayMarkup('<br>接收群：') + esc(targets.join("、")) +
+        (draft.purpose === "qq" ? window.wrelayMarkup('<br>由已授权用户主动选择接收群并发送消息') : window.wrelayMarkup('<br>来源：') + esc(sourceLabel())) + window.wrelayMarkup('</div><p class="help-text">确认后会启用所选来源和接收群，并保存转发关系。已有筛选条件继续生效；启用已登记来源或群也可能使其他包含它的转发组恢复投递。</p>') +
+        (draft.purpose === "x" || draft.purpose === "bilibili" ? window.wrelayMarkup('<p class="help-text">RSSHub 地址由这条链路的所有来源共用。本次保存地址：') + esc(draft.rsshub) + window.wrelayMarkup('。首次启用从当前内容建立基线，等待之后的新内容，不批量发送历史窗口。</p>') : '') +
+        (draft.purpose === "qq" ? window.wrelayMarkup('<p class="help-text">私聊用户可选择所有已启用的接收群，本次勾选不构成独立的用户权限范围。不会创建群聊自动转发。</p>') : '');
     } else {
-      form.innerHTML = '<h4>配置已保存，接下来验证投递</h4><p class="help-text">' + connectionText() + '。连接成功不代表消息已经送达。</p><div class="onboarding-summary">' +
-        (draft.purpose === "discord" ? '请在所选 Discord 频道发送一条符合当前筛选条件的新消息，再到所选 QQ 群确认收到。' : draft.purpose === "qq" ? '由授权用户私聊机器人发送 <code>relay list</code>，按返回列表发送 <code>relay 序号</code>，然后发送一条测试文字，并到所选群确认收到。' : '等待所选来源发布新内容。首次轮询只建立基线；之后的新内容才会转发，可在对应功能页查看轮询状态。') +
-        '</div><div class="onboarding-actions">' + button("verify", "刷新投递结果") + button("received", "我已在目标群收到消息") + button("another", "再配置一种用途") + '</div><p class="help-text">点击“完成”可进入对应页面，稍后继续查看消息追踪。测试内容由你主动发送，向导不会自动向群发消息。</p>';
+      form.innerHTML = window.wrelayMarkup('<h4>配置已保存，接下来验证投递</h4><p class="help-text">') + connectionText() + window.wrelayMarkup('。连接成功不代表消息已经送达。</p><div class="onboarding-summary">') +
+        (draft.purpose === "discord" ? window.wrelayMarkup('请在所选 Discord 频道发送一条符合当前筛选条件的新消息，再到所选 QQ 群确认收到。') : draft.purpose === "qq" ? window.wrelayMarkup('由授权用户私聊机器人发送 <code>relay list</code>，按返回列表发送 <code>relay 序号</code>，然后发送一条测试文字，并到所选群确认收到。') : window.wrelayMarkup('等待所选来源发布新内容。首次轮询只建立基线；之后的新内容才会转发，可在对应功能页查看轮询状态。')) +
+        '</div><div class="onboarding-actions">' + button("verify", "刷新投递结果") + button("received", "我已在目标群收到消息") + button("another", "再配置一种用途") + window.wrelayMarkup('</div><p class="help-text">点击“完成”可进入对应页面，稍后继续查看消息追踪。测试内容由你主动发送，向导不会自动向群发消息。</p>');
       if (saved.receipt_confirmed) notice("你已确认在目标群收到消息。");
     }
     controls();
@@ -175,12 +175,12 @@
   }
   function userList() {
     return '<div class="onboarding-list">' + (snapshot.qq_user_openids || []).map(item => item.enabled ?
-      '<label><input type="checkbox" data-user="' + esc(item.openid) + '"' + (draft.users.includes(item.openid) ? ' checked' : '') + '><span>' + esc(name(item)) + '<small>已授权 · ' + esc(item.qq_id || shortId(item.openid)) + '</small></span></label>' :
-      '<div class="onboarding-entry"><span>' + esc(name(item)) + '<small>已审核，尚未授权 · ' + esc(item.qq_id || shortId(item.openid)) + '</small></span><button type="button" class="sec" data-authorize="' + esc(item.openid) + '">授权此用户</button></div>').join("") + '</div>';
+      '<label><input type="checkbox" data-user="' + esc(item.openid) + '"' + (draft.users.includes(item.openid) ? ' checked' : '') + '><span>' + esc(name(item)) + window.wrelayMarkup('<small>已授权 · ') + esc(item.qq_id || shortId(item.openid)) + '</small></span></label>' :
+      '<div class="onboarding-entry"><span>' + esc(name(item)) + window.wrelayMarkup('<small>已审核，尚未授权 · ') + esc(item.qq_id || shortId(item.openid)) + '</small></span><button type="button" class="sec" data-authorize="' + esc(item.openid) + window.wrelayMarkup('">授权此用户</button></div>')).join("") + '</div>';
   }
   function pendingList(kind) {
     const items = (registrations[kind] || []).filter(item => kind === "users" || item.bot_id === draft.bot_id);
-    return '<div class="onboarding-list">' + items.map(item => '<div class="onboarding-entry"><span>' + esc(item.nickname || item.group_name || shortId(item.openid)) + '<small>待审核 · 识别码 ' + esc(item.application_code || "需重新提交") + '</small></span><button type="button" class="sec" data-review="' + esc(item.openid) + '" data-review-kind="' + kind + '">审核通过</button></div>').join("") + '</div>';
+    return '<div class="onboarding-list">' + items.map(item => '<div class="onboarding-entry"><span>' + esc(item.nickname || item.group_name || shortId(item.openid)) + window.wrelayMarkup('<small>待审核 · 识别码 ') + esc(item.application_code || "需重新提交") + '</small></span><button type="button" class="sec" data-review="' + esc(item.openid) + '" data-review-kind="' + kind + window.wrelayMarkup('">审核通过</button></div>')).join("") + '</div>';
   }
   function sourceItems() {
     const items = snapshot[{discord: "discord_channels", x: "x_rss_sources", bilibili: "bilibili_sources", youtube: "youtube_sources", steam: "steam_sources"}[draft.purpose]] || [];
@@ -195,25 +195,25 @@
   }
   function renderSource() {
     if (draft.purpose === "qq") {
-      form.innerHTML = '<h4>通过私聊手动转发</h4><p class="help-text">授权用户先发送 <code>relay list</code> 查看群，再发送 <code>relay 序号</code> 选择目标，下一条文字会转发到该群。纯文字转发不需要 Discord 账号；抓取 Discord 消息链接仍需另行配置 Discord。</p>';
+      form.innerHTML = window.wrelayMarkup('<h4>通过私聊手动转发</h4><p class="help-text">授权用户先发送 <code>relay list</code> 查看群，再发送 <code>relay 序号</code> 选择目标，下一条文字会转发到该群。纯文字转发不需要 Discord 账号；抓取 Discord 消息链接仍需另行配置 Discord。</p>');
       return;
     }
     const existing = sourceItems();
     if (["youtube", "steam"].includes(draft.purpose)) {
       const youtube = draft.purpose === "youtube";
       const kind = ["game", "creator"].includes(draft.source_kind) ? draft.source_kind : "game";
-      form.innerHTML = '<h4>选择要转发的内容</h4><div class="onboarding-fields"><label class="onboarding-wide">已登记的来源<select data-draft="source_id" id="onboardingSource">' + option("", "添加新的来源", draft.source_id) + existing.map(item => option(String(item.id), item.name || item.value || item.id, draft.source_id)).join("") + '</select></label>' +
-        (youtube ? field("source_value", "频道 ID、@用户名或频道主页地址", "@example") : '<label>来源类型<select data-draft="source_kind" id="onboardingSteamKind">' + option("game", "游戏", kind) + option("creator", "开发商 / 发行商", kind) + '</select></label>' + field("source_value", kind === "game" ? "游戏 AppID 或商店地址" : "开发商或发行商主页地址", kind === "game" ? "620" : "https://store.steampowered.com/developer/example")) + field("name", "显示名称（可选）", "") + '</div><p class="help-text">' + (youtube ? '仅支持频道来源；YouTube Data API Key 可选。' : '游戏默认监控公告、新闻和折扣；开发商／发行商默认监控折扣及发行状态。') + '向导检查地址格式，保存后可在链路页面查看实际连接状态。</p>';
+      form.innerHTML = window.wrelayMarkup('<h4>选择要转发的内容</h4><div class="onboarding-fields"><label class="onboarding-wide">已登记的来源<select data-draft="source_id" id="onboardingSource">') + option("", window.wrelayT("添加新的来源"), draft.source_id) + existing.map(item => option(String(item.id), item.name || item.value || item.id, draft.source_id)).join("") + '</select></label>' +
+        (youtube ? field("source_value", "频道 ID、@用户名或频道主页地址", "@example") : window.wrelayMarkup('<label>来源类型<select data-draft="source_kind" id="onboardingSteamKind">') + option("game", window.wrelayT("游戏"), kind) + option("creator", window.wrelayT("开发商 / 发行商"), kind) + '</select></label>' + field("source_value", kind === "game" ? "游戏 AppID 或商店地址" : "开发商或发行商主页地址", kind === "game" ? "620" : "https://store.steampowered.com/developer/example")) + field("name", "显示名称（可选）", "") + '</div><p class="help-text">' + window.wrelayMarkup(youtube ? '仅支持频道来源；YouTube Data API Key 可选。' : '游戏默认监控公告、新闻和折扣；开发商／发行商默认监控折扣及发行状态。') + window.wrelayMarkup('向导检查地址格式，保存后可在链路页面查看实际连接状态。</p>');
       return;
     }
-    form.innerHTML = '<h4>选择要转发的内容</h4><div class="onboarding-fields"><label class="onboarding-wide">已登记的来源<select data-draft="source_id" id="onboardingSource">' + option("", "添加新的来源", draft.source_id) + existing.map(item => { const id = String(draft.purpose === "x" ? item.source : item.id); const label = draft.purpose === "bilibili" ? item.value || id : item.name || item.value || id; return option(id, label, draft.source_id); }).join("") + '</select></label>' +
-      (draft.purpose === "discord" ? '<label class="onboarding-wide">可读取的频道<select id="onboardingChannel">' + option("", "先点击扫描频道", draft.source_value) + scanned.map(item => option(String(item.id), (item.guild || "") + " / " + item.name, draft.source_value)).join("") + '</select></label>' :
+    form.innerHTML = window.wrelayMarkup('<h4>选择要转发的内容</h4><div class="onboarding-fields"><label class="onboarding-wide">已登记的来源<select data-draft="source_id" id="onboardingSource">') + option("", window.wrelayT("添加新的来源"), draft.source_id) + existing.map(item => { const id = String(draft.purpose === "x" ? item.source : item.id); const label = draft.purpose === "bilibili" ? item.value || id : item.name || item.value || id; return option(id, label, draft.source_id); }).join("") + '</select></label>' +
+      (draft.purpose === "discord" ? window.wrelayMarkup('<label class="onboarding-wide">可读取的频道<select id="onboardingChannel">') + option("", window.wrelayT("先点击扫描频道"), draft.source_value) + scanned.map(item => option(String(item.id), (item.guild || "") + " / " + item.name, draft.source_value)).join("") + '</select></label>' :
         field("rsshub", "RSSHub 服务地址", "http://127.0.0.1:1200") +
-        (draft.purpose === "bilibili" ? '<label>来源类型<select data-draft="source_kind">' + [["up", "UP 主投稿"], ["tag", "标签"], ["keyword", "关键词"]].map(item => option(item[0], item[1], draft.source_kind)).join("") + '</select></label>' : '') +
+        (draft.purpose === "bilibili" ? window.wrelayMarkup('<label>来源类型<select data-draft="source_kind">') + [["up", "UP 主投稿"], ["tag", "标签"], ["keyword", "关键词"]].map(item => option(item[0], window.wrelayT(item[1]), draft.source_kind)).join("") + '</select></label>' : '') +
         field("source_value", draft.purpose === "x" ? "X 用户名" : "UID、标签或关键词", draft.purpose === "x" ? "example" : "")) +
       (draft.purpose === "bilibili" ? "" : field("name", "显示名称（可选）", "")) + '</div>' +
-      (draft.purpose === "discord" ? button("scan", "扫描可读取频道") + '<p class="help-text">没有找到频道时，确认机器人已加入服务器，具有查看频道、读取历史消息权限，并已开启 Message Content Intent。</p>' :
-        '<p class="help-text">需要一个已运行且可从本机访问的 RSSHub 服务。只填写地址不会安装服务；没有服务时可稍后继续。Bilibili 标签／关键词可能需要 RSSHub 配置 Cookie 或浏览器支持。</p><div class="onboarding-actions"><a class="external-link-button" href="https://docs.rsshub.app/" target="_blank" rel="noopener noreferrer">RSSHub 使用说明 ↗</a>' + button("probe", "检测来源") + '</div>');
+      (draft.purpose === "discord" ? button("scan", "扫描可读取频道") + window.wrelayMarkup('<p class="help-text">没有找到频道时，确认机器人已加入服务器，具有查看频道、读取历史消息权限，并已开启 Message Content Intent。</p>') :
+        window.wrelayMarkup('<p class="help-text">需要一个已运行且可从本机访问的 RSSHub 服务。只填写地址不会安装服务；没有服务时可稍后继续。Bilibili 标签／关键词可能需要 RSSHub 配置 Cookie 或浏览器支持。</p><div class="onboarding-actions"><a class="external-link-button" href="https://docs.rsshub.app/" target="_blank" rel="noopener noreferrer">RSSHub 使用说明 ↗</a>') + button("probe", "检测来源") + '</div>');
   }
   async function open() {
     trigger = document.activeElement;
@@ -272,18 +272,18 @@
         if (!draft.rsshub) draft.rsshub = snapshot[draft.purpose + "_rsshub_base"] || "http://127.0.0.1:1200";
       }
       if (step === 1) {
-        if (el("onboardingSecret")?.value || el("onboardingToken")?.value) throw new Error("请先点击“保存账号”，再启动／重启并检查连接");
+        if (el("onboardingSecret")?.value || el("onboardingToken")?.value) throw new Error(window.wrelayT("请先点击“保存账号”，再启动／重启并检查连接"));
         await refresh();
-        if (!availableBots().some(bot => bot.appid === draft.bot_id)) throw new Error("请先保存当前 QQ 账号");
-        if (draft.purpose === "discord" && !credentials.discord_configured) throw new Error("请先保存 Discord Token");
-        if ((!personalAccount() || draft.purpose === "discord") && credentials.restart_needed) throw new Error("账号已修改，请先点击“启动／重启并检查”，使新配置生效");
+        if (!availableBots().some(bot => bot.appid === draft.bot_id)) throw new Error(window.wrelayT("请先保存当前 QQ 账号"));
+        if (draft.purpose === "discord" && !credentials.discord_configured) throw new Error(window.wrelayT("请先保存 Discord Token"));
+        if ((!personalAccount() || draft.purpose === "discord") && credentials.restart_needed) throw new Error(window.wrelayT("账号已修改，请先点击“启动／重启并检查”，使新配置生效"));
         const c = connections();
-        if (!c.qq || (draft.purpose === "discord" && !c.discord)) throw new Error(connectionText() + "。请检查凭据、平台权限和网络，启动／重启后刷新连接状态。");
+        if (!c.qq || (draft.purpose === "discord" && !c.discord)) throw new Error(connectionText() + window.wrelayT("。请检查凭据、平台权限和网络，启动／重启后刷新连接状态。"));
       }
-      if (step === 2 && draft.purpose === "qq" && !draft.users.length) throw new Error("请至少选择一位已明确授权的用户");
-      if (step === 3 && !draft.groups.length) throw new Error("请至少勾选一个接收群");
+      if (step === 2 && draft.purpose === "qq" && !draft.users.length) throw new Error(window.wrelayT("请至少选择一位已明确授权的用户"));
+      if (step === 3 && !draft.groups.length) throw new Error(window.wrelayT("请至少勾选一个接收群"));
       if (step === 4) {
-        if (draft.purpose === "discord" && !draft.source_id && !draft.source_value) throw new Error("请扫描并选择一个频道");
+        if (draft.purpose === "discord" && !draft.source_id && !draft.source_value) throw new Error(window.wrelayT("请扫描并选择一个频道"));
         if (["x", "bilibili"].includes(draft.purpose)) { notice("正在检测来源，请稍候…"); checked(await jpost(accountUrl("/api/onboarding/probe"), draft)); }
         if (["youtube", "steam"].includes(draft.purpose)) checked(await jpost(accountUrl("/api/onboarding/source-check"), draft));
       }
@@ -302,8 +302,8 @@
       credentials = result.credentials; await persist(); render(); notice("账号已保存。请点击“启动／重启并检查”使配置生效。");
     },
     connect: async () => {
-      if (el("onboardingSecret")?.value || el("onboardingToken")?.value) throw new Error("请先保存输入的账号");
-      if (!availableBots().some(bot => bot.appid === draft.bot_id)) throw new Error("请先保存当前 QQ 账号");
+      if (el("onboardingSecret")?.value || el("onboardingToken")?.value) throw new Error(window.wrelayT("请先保存输入的账号"));
+      if (!availableBots().some(bot => bot.appid === draft.bot_id)) throw new Error(window.wrelayT("请先保存当前 QQ 账号"));
       await persist(); await refresh();
       await post("/api/onboarding/start");
       await refresh(); render(); notice("已提交启动请求，请稍等数秒，再点击“刷新连接状态”。");
@@ -363,7 +363,7 @@
     if (target.dataset.authorize) {
       const id = target.dataset.authorize;
       const item = (snapshot.qq_user_openids || []).find(user => user.openid === id);
-      showConfirmDlg("授权操作用户", "确认授权“" + name(item) + "”使用私聊转发和现有管理命令（包括重启机器人）？", () => run(async () => { await post("/api/onboarding/authorize", {openid: id, confirm: true}); draft.users.push(id); await refresh(); render(); }), "授权");
+      showConfirmDlg(window.wrelayT("授权操作用户"), window.wrelayT("确认授权“") + name(item) + window.wrelayT("”使用私聊转发和现有管理命令（包括重启机器人）？"), () => run(async () => { await post("/api/onboarding/authorize", {openid: id, confirm: true}); draft.users.push(id); await refresh(); render(); }), "授权");
     }
   });
   el("onboardingBack").onclick = () => {
@@ -375,7 +375,7 @@
   el("onboardingLater").onclick = close;
   el("onboardingRestart").onclick = () => {
     if (busy) return;
-    showConfirmDlg("重新开始配置向导", "将清除当前向导进度，从用途选择重新开始。已保存的账号和转发配置会保留。", () => run(async () => {
+    showConfirmDlg(window.wrelayT("重新开始配置向导"), window.wrelayT("将清除当前向导进度，从用途选择重新开始。已保存的账号和转发配置会保留。"), () => run(async () => {
       const previous = draft;
       draft = fresh();
       try { await persist(true); } catch (err) { draft = previous; throw err; }
@@ -385,6 +385,6 @@
     }), "重新开始");
   };
   keyboardModalClosers.onboardingModal = close;
-  el("btnOnboarding").onclick = () => open().catch(err => showAlert("配置向导", err.message));
+  el("btnOnboarding").onclick = () => open().catch(err => showAlert(window.wrelayT("配置向导"), err.message));
   jget("/api/onboarding").then(result => { if (result.ok && result.show_welcome) return open(); }).catch(() => {});
 })();

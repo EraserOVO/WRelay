@@ -21,7 +21,7 @@ if BASE_DIR not in sys.path:
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from desktop_controls import DesktopPreferences, DesktopControls, CustomTrayIcon
+from desktop_controls import DesktopPreferences, DesktopControls, CustomTrayIcon, desktop_text
 from panel.local_bridge import ManagerPipeServer, dispatch, request_manager
 from plugins.paths import COMPILED, EDITION, PROJECT_ROOT as SHARED_ROOT
 
@@ -43,6 +43,11 @@ WINDOW_DEFAULT_SIZE = (1360, 880)
 
 
 def _message(message):
+    try:
+        language = DesktopPreferences(PREFERENCES_PATH).get().get("ui_language", "zh-CN")
+        message = desktop_text(message, language)
+    except Exception:
+        pass
     ctypes.windll.user32.MessageBoxW(None, message, "WRelay", 0x10)
 
 
@@ -216,7 +221,7 @@ def _is_window_maximized(window, fallback=False):
         return bool(fallback)
 
 
-def _native_choice(window, kind, form_factory=None):
+def _native_choice(window, kind, form_factory=None, language="zh-CN"):
     """Run an owned WinForms dialog on the UI thread, outside the closing event."""
     from System import Action
     from System.Drawing import Size, Point, Color
@@ -225,7 +230,7 @@ def _native_choice(window, kind, form_factory=None):
     result = ["cancel"]
     def display():
         dialog = (form_factory or Form)()
-        dialog.Text = "停止机器人并退出 WRelay？" if kind == "stop_exit" else "关闭 WRelay"
+        dialog.Text = desktop_text("停止机器人并退出 WRelay？" if kind == "stop_exit" else "关闭 WRelay", language)
         dialog.ClientSize = Size(500, 160)
         dialog.FormBorderStyle = FormBorderStyle.FixedDialog
         dialog.StartPosition = FormStartPosition.CenterParent
@@ -233,8 +238,8 @@ def _native_choice(window, kind, form_factory=None):
         dialog.MinimizeBox = False
         dialog.ShowInTaskbar = False
         message = Label()
-        message.Text = ("机器人将停止运行，所有转发服务都会中断。" if kind == "stop_exit"
-                        else "请选择关闭方式。退出桌面端不会停止机器人。")
+        message.Text = desktop_text("机器人将停止运行，所有转发服务都会中断。" if kind == "stop_exit"
+                                    else "请选择关闭方式。退出桌面端不会停止机器人。", language)
         message.Location = Point(20, 20)
         message.Size = Size(460, 55)
         dialog.Controls.Add(message)
@@ -242,7 +247,7 @@ def _native_choice(window, kind, form_factory=None):
             ("收起到托盘", "tray"), ("退出桌面端", "exit"), ("取消", "cancel")]
         for index, (label, value) in enumerate(choices):
             button = Button()
-            button.Text = label
+            button.Text = desktop_text(label, language)
             button.Size = Size(140, 36)
             button.Location = Point(480 - 150 * (len(choices) - index), 105)
             def clicked(sender, event, choice=value):
@@ -277,11 +282,22 @@ class DesktopApi:
         self._panel = panel
         self._capability = capability
         self._preferences = DesktopPreferences(PREFERENCES_PATH)
+        self._controls = None
         self._maximized = False
         self._chrome = None
 
     def get_desktop_preferences(self):
         return self._preferences.get()
+
+    def set_ui_language(self, value):
+        try:
+            preferences = self._preferences.set_ui_language(value)
+            if self._controls is not None:
+                self._controls.refresh_language()
+            return {"ok": True, **preferences}
+        except (OSError, ValueError) as exc:
+            return {"ok": False, "msg": desktop_text("无法保存界面语言偏好：%s" % exc,
+                                                         self._preferences.get().get("ui_language", "zh-CN"))}
 
     def get_bridge_capability(self):
         return self._capability
@@ -518,10 +534,12 @@ def main():
         controls = DesktopControls(
             api._preferences, panel.bot_status, panel._bot_health_cached,
             lambda action: _panel_action(panel, action), show_window, window.hide,
-            quit_desktop, lambda kind: _native_choice(window, kind), _message,
+            quit_desktop, lambda kind: _native_choice(window, kind, language=api._preferences.get().get("ui_language", "zh-CN")), _message,
         )
+        api._controls = controls
         controls.running = bool(panel.bot_status().get("running"))
-        controls.tooltip = "WRelay · 机器人运行中" if controls.running else "WRelay · 机器人已停止"
+        controls._status_text = "WRelay · 机器人运行中" if controls.running else "WRelay · 机器人已停止"
+        controls.tooltip = controls.translate(controls._status_text)
         tray = CustomTrayIcon(ICON_PATH, controls, api._preferences.get_window_theme)
         controls.tray = tray
         panel.DESKTOP_RESTART_CALLBACK = restart_desktop

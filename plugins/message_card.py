@@ -58,6 +58,8 @@ class CardSource:
     box_first_line: bool = False
     small_body: bool = False
     result_targets: tuple = ()
+    message_title: str = ""
+    body_font_size: int = 0
 
 
 @dataclass(frozen=True)
@@ -451,6 +453,10 @@ def _render(source, theme, body, original, attachments, avatar_data=None):
             lines = _wrap([name], CONTENT - 90, 27, True)
             rows.append(("result", max(52, 18 + 34 * len(lines)), (lines, delivered), colors.ink))
             rows.append(("space", 8, None, ""))
+    if source.message_title:
+        for line in _wrap([source.message_title], CONTENT, 26, True):
+            rows.append(("line", 35, line, colors.ink))
+        rows.append(("space", 8, None, ""))
     for parts, label in ((body, ""), (original, "原文")):
         if not parts:
             continue
@@ -461,9 +467,10 @@ def _render(source, theme, body, original, attachments, avatar_data=None):
         small_body = source.box_numbered_lines or source.box_first_line or source.small_body
 
         def add_text(parts, quote=False):
-            size = 19 if quote else 20 if small_body else 27
+            size = 19 if quote else source.body_font_size or (20 if small_body else 27)
+            line_height = 31 if quote else 25 if source.body_font_size else 30 if small_body else 38
             for line in _wrap(parts, CONTENT - (32 if quote else 0), size):
-                rows.append(("quote" if quote else "line", 31 if quote else 30 if small_body else 38, line,
+                rows.append(("quote" if quote else "line", line_height, line,
                              colors.muted if small_body and not quote else colors.ink))
 
         if label:

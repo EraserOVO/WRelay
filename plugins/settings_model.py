@@ -951,6 +951,13 @@ def _validate_scheduled_messages(data):
             return prefix + ".content 必须是字符串"
         if len(content) > 20000:
             return prefix + ".content 不能超过 20000 个字符"
+        title = message.get("title", "")
+        if not isinstance(title, str):
+            return prefix + ".title 必须是字符串"
+        if "\n" in title or "\r" in title:
+            return prefix + ".title 不能包含换行符"
+        if len(title) > 200:
+            return prefix + ".title 不能超过 200 个字符"
         image_data = message.get("image_data", "")
         if not isinstance(image_data, str):
             return prefix + ".image_data 必须是字符串"

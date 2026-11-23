@@ -1370,6 +1370,7 @@ def get_scheduled_message_config():
             continue
         item = {
             "id": str(raw.get("id") or "message-" + str(index + 1)),
+            "title": str(raw.get("title") or "").strip(),
             "content": content,
             "schedule_type": raw.get("schedule_type"),
         }
