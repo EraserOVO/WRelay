@@ -1713,7 +1713,7 @@ def api_app_update_download():
 
 @app.post("/api/app/update-install")
 def api_app_update_install():
-    """启动已自动下载并校验的安装程序；安装向导仍由用户确认。"""
+    """启动已下载并校验的安装程序；安装向导仍由用户确认。"""
     with UPDATE_START_LOCK:
         state = _update_state_snapshot()
         if state["running"]:
@@ -1752,33 +1752,38 @@ def api_status(bot_id: str = ""):
         health = _bot_health_cached(owner)
     with bot_profiles.scope(owner):
         settings = load_settings()
-    scheduled_message = settings.get("scheduled_message", {})
-    if isinstance(scheduled_message, dict):
-        scheduled_message = dict(scheduled_message)
-        messages = scheduled_message.get("messages")
+    scheduled_config = settings.get("scheduled_message", {})
+
+    def execution_statuses(messages):
         if not isinstance(messages, list):
-            messages = []
-        scheduled_message["messages"] = [
+            return []
+        return [
             {
-                key: value
-                for key, value in message.items()
-                if key != "image_data"
+                "id": str(message.get("id") or "message-%d" % (index + 1)),
+                "execution_status": message.get("execution_status")
+                if message.get("execution_status") in ("sent", "missed") else "",
             }
-            for message in messages
-            if isinstance(message, dict)
+            for index, message in enumerate(messages)
+            if isinstance(message, dict) and message.get("schedule_type") == "once"
         ]
-        groups = scheduled_message.get("message_groups")
-        if isinstance(groups, list):
-            scheduled_message["message_groups"] = [
-                dict(group, messages=[
-                    {key: value for key, value in message.items() if key != "image_data"}
-                    for message in (group.get("messages") or [])
-                    if isinstance(message, dict)
-                ])
-                for group in groups if isinstance(group, dict)
-            ]
+
+    if isinstance(scheduled_config, dict):
+        groups = scheduled_config.get("message_groups")
+        if isinstance(groups, list) and groups:
+            scheduled_message_status = {
+                "message_groups": [
+                    {
+                        "id": str(group.get("id") or "scheduled-group-%d" % (index + 1)),
+                        "messages": execution_statuses(group.get("messages")),
+                    }
+                    for index, group in enumerate(groups)
+                    if isinstance(group, dict)
+                ],
+            }
+        else:
+            scheduled_message_status = {"messages": execution_statuses(scheduled_config.get("messages"))}
     else:
-        scheduled_message = {}
+        scheduled_message_status = {"messages": []}
     return {
         "running": st["running"],
         "pid": st["pid"],
@@ -1792,8 +1797,8 @@ def api_status(bot_id: str = ""):
         "backfill_seq": _backfill_seq,
         "backfill_enabled": settings.get("backfill_enabled", True),
         "backfill_limit": settings.get("backfill_limit", 10),
-        # status 每 3 秒轮询；图片附件仍由 /api/settings 单独读取，避免反复传 Base64。
-        "scheduled_message": scheduled_message,
+        # 仅轮询一次性消息的执行状态，不在状态响应中重复传递定时消息配置。
+        "scheduled_message_status": scheduled_message_status,
     }
 
 

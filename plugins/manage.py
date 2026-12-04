@@ -200,11 +200,16 @@ def _management_api_error(data, fallback):
 def _help_text():
     return (
         "WRelay菜单\n"
-        "/运行状态 运行总览\n"
+        "/状态 查看运行状态\n"
         "/转发 列表 手动转发目标与方法\n"
-        "/定时消息 查询或清空定时消息\n"
-        "/QQ账号与群 用户/群注册申请\n"
-        "/重启 重启机器人"
+        "/注册 提交用户注册申请\n"
+        "/定时 查看定时消息\n"
+        "/补发 查看离线补发\n"
+        "/分组 [类型] [页码]\n"
+        "/分组 详情 类型 序号 [页码]\n"
+        "/账号 [页码]、/群组 [页码]\n"
+        "/频道 [页码]、/权限 [页码]\n"
+        "/申请 用户或群 [页码]"
     )
 
 
@@ -412,7 +417,7 @@ async def _cmd_registration_requests(kind, page=1):
     data = await asyncio.to_thread(load_registrations)
     key = "users" if kind in ("用户", "users") else "groups" if kind in ("群", "groups") else None
     if key is None:
-        return "用法：/注册申请 用户 或 /注册申请 群"
+        return "用法：/申请 用户 或 /申请 群"
     entries = list((data.get(key) or {}).items())
     page_size = 8
     total_pages = max(1, (len(entries) + page_size - 1) // page_size)
@@ -554,6 +559,7 @@ async def _reply_rows(cmd, args=None, reply=None):
 
 
 def _reply_title(cmd, reply=None):
+    cmd, _ = _normalize_management_command(cmd, [])
     first_line = str(reply or "").splitlines()
     known_titles = {
         "机器人状态",
@@ -574,6 +580,7 @@ def _reply_title(cmd, reply=None):
     if first_line and first_line[0].strip() in known_titles:
         return first_line[0].strip()
     return {
+        "/菜单": "WRelay菜单",
         "/运行状态": "机器人状态",
         "/自动转发": "自动转发",
         "/QQ账号与群": "QQ账号与群",
@@ -924,7 +931,20 @@ async def _cmd_timer(args):
     return "仅支持：/定时消息（查询）或 /定时消息 <开启/关闭/清空>"
 
 
-PRIVATE_UNKNOWN_COMMAND_REPLY = "该命令未知，点击下方按钮展开菜单："
+PRIVATE_UNKNOWN_COMMAND_REPLY = "该命令未知。发送 /菜单 查看可用命令。"
+
+
+def _normalize_management_command(cmd, args):
+    """Resolve short private query commands before applying the read-only guard."""
+    args = list(args)
+    if cmd == "/分组" and args and args[0] == "详情":
+        return "/转发组详情", args[1:]
+    aliases = {
+        "/状态": "/运行状态", "/定时": "/定时消息", "/补发": "/补发状态",
+        "/分组": "/转发组", "/账号": "/Bot账号", "/群组": "/群列表",
+        "/频道": "/频道列表", "/权限": "/权限列表", "/申请": "/注册申请",
+    }
+    return aliases.get(cmd, cmd), args
 
 
 def _unknown_command_rows():
@@ -943,6 +963,11 @@ def _stop_group_hint_propagation():
 
 
 async def _dispatch(cmd, args):
+    cmd, args = _normalize_management_command(cmd, args)
+    if cmd == "/重启" or (cmd == "/定时消息" and args) or (
+        cmd == "/补发状态" and args and args != ["刷新"]
+    ):
+        return "该操作请在 WRelay 管理界面完成。"
     if cmd == "/菜单":
         return _help_text()
 
@@ -956,7 +981,7 @@ async def _dispatch(cmd, args):
         return "注册申请\n查看用户/群待审申请，或提交用户注册申请。"
 
     if cmd == "/维护":
-        return "维护\n离线补发、定时消息与机器人重启。"
+        return "维护\n输入 /补发 或 /定时 查看状态。"
 
     if cmd == "/转发组":
         kind = args[0] if args else "discord"
@@ -965,7 +990,7 @@ async def _dispatch(cmd, args):
 
     if cmd == "/转发组详情":
         if len(args) < 2 or not str(args[1]).isascii() or not str(args[1]).isdecimal():
-            return "用法：/转发组详情 类型 序号"
+            return "用法：/分组 详情 类型 序号 [页码]"
         page = _page_number(args[2:]) if len(args) > 2 else 1
         return await _cmd_route_group_detail(args[0], int(args[1]), page)
 
@@ -1085,63 +1110,6 @@ async def _handle_profile(bot, event):
         message
     )
 
-    # 菜单用带按钮的 markdown 消息：按钮点击后发送的就是现有命令文本，
-    # 不引入新的解析路径；按钮消息发送失败时回退为原纯文本清单。
-    if cmd == "/菜单":
-
-        await send_with_buttons(
-            bot,
-            event,
-            _help_markdown(),
-            _private_help_rows(),
-            fallback=_help_text(),
-        )
-
-        return
-
-    # restart 由管理面板结束本进程（taskkill 进程树），
-    # 确认回复必须先于进程退出发出；同时写标记文件，
-    # 供重启后的新进程 QQ 重连时回复"重启完毕"
-    if cmd == "/重启":
-
-        await send_titled_reply(
-            bot,
-            event,
-            "机器人重启",
-            "正在重启机器人...",
-        )
-
-        try:
-            await _write_restart_pending_async(event.author.id, _qq_bot_id(bot))
-        except asyncio.CancelledError:
-            # The write helper waits for the atomic replace before propagating
-            # cancellation; remove the orphan marker before leaving the handler.
-            await _clear_restart_pending_async()
-            raise
-
-        try:
-            result = await _panel_post("/api/bot/restart")
-        except Exception as exc:
-            result = {"ok": False, "msg": str(exc)}
-
-        if not isinstance(result, dict) or not result.get("ok"):
-            reason = (
-                result.get("msg", "桌面端返回无效响应")
-                if isinstance(result, dict)
-                else "桌面端返回无效响应"
-            )
-            logger.warning("调用面板 restart 失败: {}", reason)
-            # 重启未发生，清除标记避免之后误发"重启完毕"
-            await _clear_restart_pending_async()
-            await send_titled_reply(
-                bot,
-                event,
-                "机器人重启",
-                "机器人重启失败，请检查桌面端日志",
-            )
-
-        return
-
     try:
 
         reply = await _dispatch(
@@ -1168,46 +1136,10 @@ async def _handle_profile(bot, event):
         reply = "管理命令执行失败（请查看日志）"
 
     if reply == PRIVATE_UNKNOWN_COMMAND_REPLY:
-
-        rows = _unknown_command_rows()
-        # 不认识的具体命令追加成按原文执行的按钮（enter 模式），误触也是原命令，
-        # 不会改动原有命令语义。
-        if cmd.startswith("/") and len(cmd) <= 20 and len(rows) < 4:
-            rows = rows + command_rows([
-                command_button("try-cmd", cmd, cmd),
-            ], per_row=3)
-
-        await send_titled_reply(
-            bot,
-            event,
-            "WRelay菜单",
-            reply,
-            rows,
-        )
-
-    elif reply:
-
-        # 管理结果页附上对应快捷操作，省去手输常用命令。
-        rows = await _reply_rows(cmd, args, reply)
-
-        if rows:
-
-            await send_titled_reply(
-                bot,
-                event,
-                _reply_title(cmd, reply),
-                reply,
-                rows,
-            )
-
-        else:
-
-            await send_titled_reply(
-                bot,
-                event,
-                _reply_title(cmd, reply),
-                reply,
-            )
+        reply = "该命令未知。发送 /菜单 查看可用命令。"
+    if reply:
+        normalized_cmd, _ = _normalize_management_command(cmd, args)
+        await send_titled_reply(bot, event, _reply_title(normalized_cmd, reply), reply)
 
 
 # =====================================================

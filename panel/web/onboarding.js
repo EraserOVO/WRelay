@@ -149,7 +149,7 @@
       if (personalAccount()) {
         form.innerHTML = window.wrelayMarkup('<h4>个人 QQ 接收账号</h4><p>自动投递无需授权操作用户，可继续选择接收群。</p>');
       } else {
-      form.innerHTML = window.wrelayMarkup('<h4>确认谁可以操作机器人</h4><p class="help-text">新增接收群需要一位已授权用户提交申请。让该用户先私聊机器人发送下方命令，将示例 QQ 号与昵称替换为本人信息，然后刷新列表。</p><code>register 123456789 我的昵称</code><p class="help-text">审核只登记身份；点击授权后，该用户可以使用私聊转发及现有管理命令（包括重启）。请只授权可信用户。已有接收群的自动转发可跳过本步。</p>') +
+      form.innerHTML = window.wrelayMarkup('<h4>确认谁可以操作机器人</h4><p class="help-text">新增接收群需要一位已授权用户提交申请。让该用户先私聊机器人发送下方命令，将示例 QQ 号与昵称替换为本人信息，然后刷新列表。</p><code>register 123456789 我的昵称</code><p class="help-text">审核只登记身份；点击授权后，该用户可以使用私聊转发及管理信息查询。请只授权可信用户。已有接收群的自动转发可跳过本步。</p>') +
         button("refresh", "刷新用户列表") + userList() + pendingList("users");
       }
     } else if (step === 3) {
@@ -363,7 +363,7 @@
     if (target.dataset.authorize) {
       const id = target.dataset.authorize;
       const item = (snapshot.qq_user_openids || []).find(user => user.openid === id);
-      showConfirmDlg(window.wrelayT("授权操作用户"), window.wrelayT("确认授权“") + name(item) + window.wrelayT("”使用私聊转发和现有管理命令（包括重启机器人）？"), () => run(async () => { await post("/api/onboarding/authorize", {openid: id, confirm: true}); draft.users.push(id); await refresh(); render(); }), "授权");
+      showConfirmDlg(window.wrelayT("授权操作用户"), window.wrelayT("确认授权“") + name(item) + window.wrelayT("”使用私聊转发和管理信息查询？"), () => run(async () => { await post("/api/onboarding/authorize", {openid: id, confirm: true}); draft.users.push(id); await refresh(); render(); }), "授权");
     }
   });
   el("onboardingBack").onclick = () => {

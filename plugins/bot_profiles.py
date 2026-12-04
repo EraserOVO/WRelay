@@ -20,7 +20,7 @@ GROUP_KEYS = ("forwarding_groups", "x_forwarding_groups", "bilibili_forwarding_g
 VALUE_KEYS = ("x_rss_poll_interval", "x_rsshub_base", "x_protection", "bilibili_poll_interval",
               "bilibili_rsshub_base", "bilibili_protection", "youtube_poll_interval", "youtube_protection",
               "steam_poll_interval", "steam_region", "steam_protection",
-              "backfill_enabled", "backfill_limit", "bilibili_auto_resolve",
+              "backfill_enabled", "backfill_limit", "bilibili_auto_resolve", "discord_forward_reaction",
               "qq_c2c_relay_filter", "x_c2c_relay_filter", "bilibili_c2c_relay_filter",
               "scheduled_message", "translation", "x_translation")
 USER_KEY = "qq_user_openids"

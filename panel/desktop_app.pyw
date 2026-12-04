@@ -372,6 +372,14 @@ class DesktopApi:
         return True
 
     @staticmethod
+    def open_installed_apps():
+        try:
+            os.startfile("ms-settings:appsfeatures")
+            return True
+        except (OSError, AttributeError):
+            return False
+
+    @staticmethod
     def open_external(url):
         if not isinstance(url, str) or not url.startswith(("https://", "http://")):
             return False

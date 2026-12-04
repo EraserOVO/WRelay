@@ -177,7 +177,7 @@ def remove_registration(kind, openid):
 #
 # 用户注册（私聊）：/注册 —— 任何用户可用
 #   （注册 ≠ 授权，审核通过后仍需管理员在面板勾选放行）
-# 群注册（群聊）：/注册群 —— 仅白名单用户可用
+# 群注册（群聊）：/注册群 —— 仅白名单用户可用；未开启群内全量消息时需 @机器人发送
 #   （qq_user_openids 是唯一权限来源；QQ 群消息事件中发送者
 #   标识为 member_openid，按其校验白名单）
 #
@@ -238,7 +238,7 @@ async def _handle_register_scoped(bot, event):
                 bot,
                 event,
                 "群注册",
-                "请在目标群点击菜单中的“注册本群”按钮；无需填写群号或群名称。",
+                "请在目标群 @机器人发送 /注册群；如已开启群内“接收所有消息”，也可直接发送。",
             )
             return
 
@@ -305,7 +305,7 @@ async def _handle_user_register(bot: QQBot, event: C2CMessageCreateEvent, messag
 async def _handle_group_register(bot: QQBot, event: GroupMessageCreateEvent, message):
 
     parts = message.split(maxsplit=2)
-    # 菜单按钮发送裸 /注册群 即提交当前群申请；群身份直接取事件 OpenID。
+    # 群内裸命令或 @机器人后发送 /注册群 均提交当前群申请；群身份取事件 OpenID。
     # 群号/名称作为可选资料，不参与申请归属或识别。
     qq_id = parts[1].strip() if len(parts) >= 3 else ""
     group_name = parts[2].strip() if len(parts) >= 3 else ""

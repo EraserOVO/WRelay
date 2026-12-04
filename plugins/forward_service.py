@@ -66,5 +66,6 @@ async def prepare_discord_message(
         source = CardSource("Discord", message.get("username") or "unknown", detail, url,
                             avatar_url=message.get("avatar_url", ""))
         return await render_forward_card(source, filter_config.get("image_card_theme", "dark"),
-                                         original, text_parts, media_items, translation_config)
+                                         original, text_parts, media_items, translation_config,
+                                         show_link_qr=filter_config.get("image_card_show_link_qr", True))
     return text_parts, media_items

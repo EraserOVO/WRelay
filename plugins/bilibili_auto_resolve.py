@@ -141,7 +141,8 @@ def _mentions_bot(bot, event, segments):
 
 
 async def _reply(bot, event, segments):
-    await bot.send(event, Message(segments))
+    from plugins.qq_keyboard import send_event_message
+    await send_event_message(bot, event, Message(segments))
 
 
 async def _resolve_and_send(bot, event, url):

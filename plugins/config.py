@@ -217,6 +217,7 @@ def _image_card_options(data):
     return {
         "image_card_enabled": data.get("image_card_enabled", True),
         "image_card_theme": data.get("image_card_theme", "dark"),
+        "image_card_show_link_qr": data.get("image_card_show_link_qr", True),
     }
 
 
@@ -318,6 +319,11 @@ def get_bilibili_source_delivery_config(source_id):
 def get_bilibili_protection():
     """返回 Bilibili → QQ 全局限速与积压保护配置。"""
     return normalize_protection_config(_load_settings().get("bilibili_protection"))
+
+
+def get_discord_forward_reaction_enabled():
+    """Read the current QQ workspace preference for Discord delivery reactions."""
+    return _load_settings().get("discord_forward_reaction", True) is True
 
 
 def get_bilibili_auto_resolve_enabled():
@@ -931,8 +937,8 @@ USER_NOT_AUTHORIZED_TEXT = (
 )
 
 GROUP_NOT_REGISTERED_TEXT = (
-    "本群尚未登记，暂不能使用该功能。请发送 /注册群 提交群注册申请，"
-    "等待管理员审核通过并启用后再试。"
+    "本群尚未登记，暂不能使用该功能。已获授权的用户请在群内 @机器人发送 /注册群 提交申请；"
+    "如已开启“接收所有消息”，也可直接发送。等待管理员审核并启用后再试。"
 )
 
 

@@ -317,20 +317,9 @@ async def dispatch(bot, event):
         elif private:
             from plugins import manage
             command, *args = text.split()
-            if command == "/重启":
-                await reply(bot, event, "正在重启机器人…")
-                await manage._write_restart_pending_async(user_id(event), sender.self_id)
-                try:
-                    result = await manage._panel_post("/api/bot/restart")
-                    if not isinstance(result, dict) or not result.get("ok"):
-                        raise ValueError("重启失败")
-                except Exception:
-                    await manage._clear_restart_pending_async()
-                    await reply(bot, event, "重启失败，请检查桌面端")
-            elif command == "/菜单":
-                await reply(bot, event, "/运行状态\n/转发 列表\n/定时消息\n/转发组\n/群列表\n/频道列表\n/权限列表\n/补发状态\n/重启")
-            else:
-                await reply(bot, event, await manage._dispatch(command, args))
+            result = await manage._dispatch(command, args)
+            normalized_cmd, _ = manage._normalize_management_command(command, args)
+            await reply(bot, event, result, title=manage._reply_title(normalized_cmd, result))
         return
     if private:
         if authorized:

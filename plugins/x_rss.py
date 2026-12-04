@@ -1126,7 +1126,12 @@ async def _dispatch_one_locked():
                 text_parts, media_items = await render_forward_card(
                     card_source, delivery_config.get("image_card_theme", "dark"),
                     original, text_parts, media_items, delivery_config["translation"],
+                    show_link_qr=delivery_config.get("image_card_show_link_qr", True),
                 )
+                if text_parts:
+                    logger.info("X 图片化结果: 消息={} 未生成卡片，已按原格式处理", item["id"])
+            else:
+                logger.info("X 图片化结果: 消息={} 图片化已关闭", item["id"])
 
             # 投递前重新读取路由与游标，避免设置变化后仍投到已暂停的群。
             active_groups = await _load_source_groups(source_key)

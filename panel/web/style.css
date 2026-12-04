@@ -14,6 +14,12 @@
     --row-icon-size: 32px;
     --radius-control: 8px;
     --radius-card: 10px;
+    --status-sheen-blue-hue: 219deg;
+    --status-ambient-blue: hsl(var(--status-sheen-blue-hue) 78.42% 72.75%);
+    --status-ambient-blue-light: hsl(var(--status-sheen-blue-hue) 73.91% 77.45%);
+    --status-ambient-blue-overview-light: hsl(var(--status-sheen-blue-hue) 59.79% 61.96%);
+    --status-ambient-blue-healthy: hsl(var(--status-sheen-blue-hue) 45.79% 58.04%);
+    --status-ambient-blue-healthy-light: hsl(var(--status-sheen-blue-hue) 31.36% 66.86%);
     --success: #63c58a;
     --warning: #e5b567;
     --error: #e47b7b;
@@ -116,42 +122,40 @@
     padding: 16px 18px; margin-bottom: 16px;
   }
   /* Keep sheen layers behind controls and within their active surface. */
-  :is(#xrssCard, #bilibiliCard, #youtubeCard, .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active) {
+  :is(#xrssCard, #bilibiliCard, #youtubeCard, .overview-route[data-state="on"], .overview-route[data-state="warn"], .overview-route[data-state="off"], .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active, #pageSettings .settings-row.status-warning-active, #pageSettings .settings-row.status-failure-active) {
     position: relative;
     isolation: isolate;
-    --status-ambient-color: #83b7f0;
+    --status-ambient-color: var(--status-ambient-blue);
     --status-sheen-color: color-mix(in srgb, var(--status-ambient-color) 18%, transparent);
-    --status-tab-sheen-color: color-mix(in srgb, var(--status-ambient-color) 9%, transparent);
+    --status-tab-sheen-edge-color: color-mix(in srgb, var(--status-ambient-color) 4%, transparent);
+    --status-tab-sheen-center-color: color-mix(in srgb, var(--status-ambient-color) 6%, transparent);
   }
   .overview-status-card {
     position: relative;
     isolation: isolate;
-    --status-ambient-color: #83b7f0;
+    --status-ambient-color: var(--status-ambient-blue);
     --status-sheen-color: color-mix(in srgb, var(--status-ambient-color) 18%, transparent);
   }
-  body.theme-light :is(#xrssCard, #bilibiliCard, #youtubeCard, .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active) {
-    --status-ambient-color: #9bbcf0;
+  body.theme-light :is(#xrssCard, #bilibiliCard, #youtubeCard, .overview-route[data-state="on"], .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active) {
+    --status-ambient-color: var(--status-ambient-blue-light);
     /* A lighter source and a clearer band keep the sweep visible on white cards. */
     --status-sheen-color: color-mix(in srgb, var(--status-ambient-color) 26%, transparent);
-    --status-tab-sheen-color: color-mix(in srgb, var(--status-ambient-color) 16%, transparent);
+    --status-tab-sheen-edge-color: color-mix(in srgb, var(--status-ambient-color) 7%, transparent);
+    --status-tab-sheen-center-color: color-mix(in srgb, var(--status-ambient-color) 10%, transparent);
   }
   body.theme-light .overview-status-card {
-    --status-ambient-color: #648fd8;
+    --status-ambient-color: var(--status-ambient-blue-overview-light);
     --status-sheen-color: color-mix(in srgb, var(--status-ambient-color) 26%, transparent);
   }
-  #pageSettings .settings-row.status-sheen-row-active {
-    --status-ambient-color: var(--success);
-  }
-  /* Match the healthy process sweep to the running badge's theme-aware green. */
-  .overview-status-card.status-ambient-active,
-  body.theme-light .overview-status-card.status-ambient-active {
-    --status-ambient-color: var(--success);
+  #pageSettings .settings-row.status-sheen-row-active,
+  .overview-status-card.status-ambient-active {
+    --status-ambient-color: var(--status-ambient-blue-healthy);
   }
   body.theme-light .overview-status-card.status-ambient-active,
   body.theme-light #pageSettings .settings-row.status-sheen-row-active {
-    --status-ambient-color: color-mix(in srgb, var(--success) 45%, white);
+    --status-ambient-color: var(--status-ambient-blue-healthy-light);
   }
-  :is(.overview-status-card.status-ambient-active, #xrssCard.status-ambient-active, #bilibiliCard.status-ambient-active, #youtubeCard.status-ambient-active, .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active)::before {
+  :is(.overview-status-card.status-ambient-active, #xrssCard.status-ambient-active, #bilibiliCard.status-ambient-active, #youtubeCard.status-ambient-active, .overview-route[data-state="on"], .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active)::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -159,7 +163,7 @@
     border-radius: inherit;
     pointer-events: none;
   }
-  :is(.overview-status-card.status-ambient-active, #xrssCard.status-ambient-active, #bilibiliCard.status-ambient-active, #youtubeCard.status-ambient-active, .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active)::before {
+  :is(.overview-status-card.status-ambient-active, #xrssCard.status-ambient-active, #bilibiliCard.status-ambient-active, #youtubeCard.status-ambient-active, .overview-route[data-state="on"], .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active)::before {
     background-image: linear-gradient(110deg,
       transparent 40%, var(--status-sheen-color) 50%, transparent 60%);
     background-size: 300% 100%;
@@ -172,7 +176,17 @@
     right: -19px;
     border-radius: 0;
   }
-  .overview-status-card.status-failure-active::before {
+  :is(.card.status-warning-active, .overview-route[data-state="warn"], .fgtab.paused, #pageSettings .settings-row.status-warning-active)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background-color: color-mix(in srgb, var(--warning) 20%, transparent);
+    animation: status-state-breathe 4s ease-in-out infinite;
+  }
+  :is(.card.status-failure-active, .overview-route[data-state="off"], #pageSettings .settings-row.status-failure-active)::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -180,33 +194,34 @@
     border-radius: inherit;
     pointer-events: none;
     background-color: color-mix(in srgb, var(--error) 28%, transparent);
-    animation: status-failure-pulse 4s ease-in-out infinite;
+    animation: status-state-breathe 4s ease-in-out infinite;
   }
-  @keyframes status-failure-pulse {
+  @keyframes status-state-breathe {
     0%, 100% { opacity: 0; }
     50% { opacity: 1; }
   }
   /* Keep the selected group tab's sweep broad and subdued. */
   .fgtab.active:not(.paused)::before {
     background-image: linear-gradient(110deg,
-      transparent 10%, var(--status-tab-sheen-color) 50%, transparent 90%);
-    background-size: 220% 100%;
+      transparent 0%,
+      var(--status-tab-sheen-edge-color) 27%,
+      var(--status-tab-sheen-center-color) 43%,
+      var(--status-tab-sheen-center-color) 57%,
+      var(--status-tab-sheen-edge-color) 73%,
+      transparent 100%);
+    background-size: 260% 100%;
+    animation-duration: 6s;
   }
   @keyframes status-gradient-sheen {
     0% { background-position: 100% 0; }
     65%, 100% { background-position: 0% 0; }
   }
-  body.status-sheen-disabled :is(.overview-status-card.status-ambient-active, #xrssCard.status-ambient-active, #bilibiliCard.status-ambient-active, #youtubeCard.status-ambient-active, .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active)::before {
-    content: none;
-    animation: none;
-  }
-  body.status-sheen-disabled .overview-status-card.status-failure-active::before {
+  body.status-sheen-disabled :is(.overview-status-card.status-ambient-active, #xrssCard.status-ambient-active, #bilibiliCard.status-ambient-active, #youtubeCard.status-ambient-active, .overview-route[data-state="on"], .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active, .card.status-warning-active, .overview-route[data-state="warn"], .fgtab.paused, #pageSettings .settings-row.status-warning-active, .card.status-failure-active, .overview-route[data-state="off"], #pageSettings .settings-row.status-failure-active)::before {
     content: none;
     animation: none;
   }
   @media (prefers-reduced-motion: reduce) {
-    :is(.overview-status-card.status-ambient-active, #xrssCard.status-ambient-active, #bilibiliCard.status-ambient-active, #youtubeCard.status-ambient-active, .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active)::before { content: none; animation: none; }
-    .overview-status-card.status-failure-active::before { content: none; animation: none; }
+    :is(.overview-status-card.status-ambient-active, #xrssCard.status-ambient-active, #bilibiliCard.status-ambient-active, #youtubeCard.status-ambient-active, .overview-route[data-state="on"], .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active, .card.status-warning-active, .overview-route[data-state="warn"], .fgtab.paused, #pageSettings .settings-row.status-warning-active, .card.status-failure-active, .overview-route[data-state="off"], #pageSettings .settings-row.status-failure-active)::before { content: none; animation: none; }
   }
   .card h2 { font-size: 15px; margin: 0 0 12px; color: #818DF9; }
   body.theme-light .card h2 { color: #5E6CD8; }
@@ -594,11 +609,23 @@
   .scheduled-message-image-preview[hidden] { display: none; }
   .scheduled-message-image-preview {
     position: fixed; z-index: 1110; box-sizing: border-box; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px);
-    padding: 6px; border: 1px solid var(--modal-border); border-radius: 8px;
-    background: var(--modal-bg); box-shadow: 0 12px 32px rgba(0, 0, 0, .38);
+    padding: 0; overflow: hidden; border: 0; border-radius: 8px;
+    background: transparent; box-shadow: none;
   }
-  .scheduled-message-image-preview :is(img, video) { display: block; max-width: min(320px, calc(100vw - 40px)); max-height: min(240px, calc(100vh - 40px)); object-fit: contain; border-radius: 4px; }
+  .scheduled-message-image-preview :is(img, video) { display: block; max-width: min(320px, calc(100vw - 40px)); max-height: min(240px, calc(100vh - 40px)); object-fit: contain; border-radius: 8px; }
   .scheduled-message-image-preview :is(img, video)[hidden] { display: none; }
+  .scheduled-message-card-preview[hidden] { display: none; }
+  .scheduled-message-card-preview {
+    position: fixed; z-index: 1112; display: flex; flex-direction: column; align-items: center; gap: 7px;
+    width: min(500px, calc(100vw - 24px)); max-height: calc(100vh - 24px); box-sizing: border-box; padding: 0;
+    overflow: visible; border: 0; border-radius: 0;
+    background: transparent; color: var(--fg); box-shadow: none;
+    pointer-events: none;
+  }
+  .scheduled-message-card-preview-status { align-self: stretch; color: var(--muted); font-size: 12px; line-height: 1.4; text-align: center; }
+  .scheduled-message-card-preview img { display: block; max-width: 100%; max-height: min(72vh, 680px); object-fit: contain; border-radius: 8px; }
+  .scheduled-message-card-preview img[hidden] { display: none; }
+  .scheduled-group-message-preview:disabled { background: var(--sec-bg); border-color: var(--field-border); color: var(--muted); cursor: not-allowed; }
   .scheduled-date-picker-popover-content { display: grid; grid-template-columns: minmax(0, 1fr) 142px; align-items: start; gap: 12px; }
   .scheduled-date-picker-popover[data-picker-kind="time"] .scheduled-date-picker-popover-content { grid-template-columns: minmax(0, 1fr); }
   .scheduled-date-picker-month { display: grid; grid-template-columns: 30px minmax(0, 1fr) 30px; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -1280,6 +1307,7 @@
   .content-filter-check.disabled { opacity: .45; cursor: not-allowed; }
   .image-card-options { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
   .image-card-options .content-filter-check { align-self: flex-start; max-width: 100%; box-sizing: border-box; border-radius: var(--radius-control); }
+  .image-card-options-secondary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .source-content-form { display: flex; flex-direction: column; gap: 12px; }
   .source-content-field { display: flex; min-width: 0; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13px; }
   .source-content-field input { width: 100%; min-width: 0; box-sizing: border-box; }
@@ -1352,6 +1380,8 @@
   .fgtab.active { background: var(--primary); border-color: var(--primary-border); color: var(--btn-fg); }
   /* 未选中的暂停转发组使用淡橙色，降低与选中状态的视觉强调。 */
   .fgtab.paused {
+    position: relative;
+    isolation: isolate;
     background: var(--badge-warn-bg);
     background: color-mix(in srgb, var(--warn-bg) 25%, var(--sec-bg));
     border: 1px solid var(--field-border);
@@ -2778,14 +2808,14 @@ button.hintbtn { display: inline-grid; place-items: center; width: 24px; height:
 #steamWorkspace > .steam-pane { display: flex; min-width: 0; min-height: 180px; flex-direction: column; }
 .steam-field { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
 .steam-field-label { color: var(--muted); font-size: 13px; line-height: 1.4; }
-.steam-filter-groups { display: flex; flex-direction: column; gap: 6px; margin: 5px 0 10px; }
-.steam-filter-group { overflow: hidden; border: 1px solid var(--panel-border); border-radius: var(--radius-control); background: var(--card-bg); }
-.steam-filter-group-header { display: flex; align-items: center; gap: 8px; padding: 4px 6px; }
+.steam-filter-groups { display: flex; flex-direction: column; gap: 10px; margin: 5px 0 10px; }
+.steam-filter-group { overflow: visible; border: 0; border-radius: 0; background: transparent; }
+.steam-filter-group-header { display: flex; align-items: center; gap: 8px; padding: 0; }
 .steam-filter-group-check { flex: 1 1 auto; border-color: transparent; background: transparent; }
 .steam-filter-group-toggle { display: inline-flex; flex: 0 0 32px; align-items: center; justify-content: center; width: 32px; height: 30px; min-height: 30px; padding: 0; }
 .steam-filter-group-toggle svg { transition: transform 140ms ease; }
 .steam-filter-group-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.steam-filter-group-children { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 10px 10px 16px; padding: 8px 0 0 16px; border-top: 1px solid var(--panel-border); }
+.steam-filter-group-children { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 2px 16px; padding: 8px 0 0 16px; border-top: 1px solid var(--panel-border); }
 .steam-filter-extra-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
 .steam-filter-extra-title { flex: 0 0 100%; color: var(--muted); font-size: 12px; }
 .steam-field .steam-input {
@@ -3361,10 +3391,15 @@ body.desktop-host .desktop-connection-group .badge { max-width: none; }
   .ai-model-priority-status { grid-column: 3; margin-top: -2px; }
 }
 
-/* Process actions share the overview/link status row; maintenance remains in Settings. */
+/* Process actions share the overview/link status row; profile import/export lives in Settings. */
 .discord-log-heading { display: none; }
 body:not(.desktop-host):not([data-active-page="overview"]) .robot-status-actions { display: none; }
 .profile-config-menu { position: relative; display: inline-flex; }
+.settings-profile-config-menu { flex: 0 0 104px; width: 104px; min-width: 104px; justify-content: center; }
+#pageSettings .settings-profile-config-menu #profileMenuButton {
+  width: 100%; min-width: 0; justify-content: center; box-sizing: border-box;
+  font: 14px/20px "Microsoft YaHei", Arial, sans-serif;
+}
 .profile-config-options { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 120px; padding: 6px; border: 1px solid var(--panel-border); border-radius: 8px; background: var(--card-bg); box-shadow: 0 8px 24px #0004; }
 .profile-config-options[hidden] { display: none; }
 .profile-config-options button { display: block; width: 100%; white-space: nowrap; }
@@ -3560,7 +3595,7 @@ body.desktop-host[data-active-page="youtube"] #youtubeFgBody .fgtab-list {
 body.desktop-host[data-active-page="youtube"] #youtubeFgBody .fgtab-list > button { flex-shrink: 0; }
 body.desktop-host[data-active-page="youtube"] #youtubeFgBody > .fgsection {
   display: flex; flex-direction: column; min-width: 0; min-height: 0;
-  padding: 0 14px 10px; margin: 0; border: 0; border-radius: var(--radius-control);
+  padding: 0 14px; margin: 0; border: 0; border-radius: var(--radius-control);
   background: var(--field-bg);
 }
 body.desktop-host[data-active-page="youtube"] #youtubeFgBody .fgh3 {
@@ -3919,16 +3954,8 @@ body.desktop-host:is([data-active-page="overview"], [data-active-page="discord"]
 }
 body.desktop-host:is([data-active-page="overview"], [data-active-page="discord"], [data-active-page="x"],
     [data-active-page="bilibili"], [data-active-page="youtube"], [data-active-page="steam"], [data-active-page="qq"])
-    .overview-status-card .robot-action-slot > :is(button, .profile-config-menu) {
+    .overview-status-card .robot-action-slot > button {
   grid-area: 1 / 1;
-}
-body.desktop-host:is([data-active-page="overview"], [data-active-page="discord"], [data-active-page="x"],
-    [data-active-page="bilibili"], [data-active-page="youtube"], [data-active-page="steam"], [data-active-page="qq"])
-    .overview-status-card .robot-action-slot > .profile-config-menu {
-  width: 36px;
-  height: 36px;
-  align-items: center;
-  justify-content: center;
 }
 body.desktop-host:is([data-active-page="overview"], [data-active-page="discord"], [data-active-page="x"],
     [data-active-page="bilibili"], [data-active-page="youtube"], [data-active-page="steam"], [data-active-page="qq"])
@@ -3975,7 +4002,7 @@ body.desktop-host:not([data-active-page="overview"]) .robot-core-actions
   background: var(--badge-on-bg);
   color: var(--badge-on-fg);
 }
-:is(#failureNotificationShortcut, #btnBilibiliAutoResolveToggle)[data-state="on"] {
+:is(#failureNotificationShortcut, #btnBilibiliAutoResolveToggle, #btnDiscordForwardReaction)[data-state="on"] {
   border-color: var(--filter-active-border);
   background: var(--filter-active-bg);
   color: var(--btn-fg);
@@ -4002,7 +4029,7 @@ body.desktop-host:not([data-active-page="overview"]) .robot-core-actions
 }
 body.desktop-host:is([data-active-page="discord"], [data-active-page="x"], [data-active-page="bilibili"],
     [data-active-page="youtube"], [data-active-page="steam"], [data-active-page="qq"])
-    .overview-status-card .robot-action-slot > :is(.profile-config-menu, #btnStart, #btnStop, #btnRestart) {
+    .overview-status-card .robot-action-slot > :is(#btnStart, #btnStop, #btnRestart) {
   visibility: hidden;
 }
 
@@ -4013,7 +4040,7 @@ body .modal-overlay > .chain-detail-modal {
   max-height: 85vh;
 }
 #chainDetailModal { z-index: 990; }
-body .scheduled-message-detail > .chain-detail-modal { --modal-width: 1100px; }
+body #chainDetailModal.scheduled-message-detail > .chain-detail-modal { --modal-width: 1100px; background: var(--card-bg); }
 body .scheduled-message-detail .modal-shell .chain-detail-footer { display: none; }
 .scheduled-message-detail .modal-heading .scheduled-message-workspace-heading { min-height: 0; margin: 0; }
 .scheduled-message-detail .modal-heading .scheduled-message-workspace-heading h2 { min-height: 0; font-size: 18px; font-weight: 600; line-height: 1.4; }
@@ -4133,10 +4160,13 @@ body.desktop-host[data-active-page="qq"] .scheduled-message-group-layout > .fgse
   padding-left: 6px !important; padding-right: 6px !important;
 }
 #scheduledGroupMessageTable th:nth-child(3) { width: auto; }
-#scheduledGroupMessageTable th:nth-child(4) { width: 140px !important; }
-#scheduledGroupMessageTable th:nth-child(5) { width: 84px !important; }
+#scheduledGroupMessageTable th:nth-child(4) { box-sizing: border-box; width: 104px !important; }
+#scheduledGroupMessageTable th:nth-child(5),
+#scheduledGroupMessageTable td:nth-child(5) {
+  box-sizing: border-box; width: 124px !important; min-width: 124px; max-width: 124px;
+}
 #scheduledGroupMessageTable th:nth-child(4),
-#scheduledGroupMessageTable td:nth-child(4) { padding-left: 18px; }
+#scheduledGroupMessageTable td:nth-child(4) { padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #scheduledGroupTargetTable th:nth-child(3) { width: 20%; }
 #scheduledGroupTargetTable th:nth-child(4) { width: 16% !important; }
 #scheduledGroupTargetTable th:nth-child(5) { width: 34% !important; white-space: nowrap; }
@@ -4149,9 +4179,9 @@ body.desktop-host[data-active-page="qq"] .scheduled-message-group-layout > .fgse
 .scheduled-message-group-layout .pane-main-actions { display: flex; align-items: center; gap: 8px; min-width: 0; box-sizing: border-box; }
 .scheduled-message-group-layout #btnScheduledMessageEdit { width: auto; height: var(--control-height); min-width: 0; padding: 0 16px; margin: 0; }
 .scheduled-group-message-copy { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; }
-.scheduled-group-message-copy strong { display: block; flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--fg); font-size: 13px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.scheduled-group-message-copy strong { display: block; flex: 1 1 0; min-width: min(4em, 100%); overflow: hidden; color: var(--fg); font-size: 13px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .scheduled-group-message-copy .scheduled-message-preview-value { display: block; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scheduled-group-message-copy small { flex: none; white-space: nowrap; }
+.scheduled-group-message-copy small { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scheduled-group-message-copy small:empty { display: none; }
 .fgsection .scheduled-message-schedule .middle-value[data-copy-value] { cursor: default; }
 #scheduledGroupTargetTable tbody tr:not(.fgempty-row) td:nth-child(3),
@@ -4165,50 +4195,52 @@ tr.scheduled-group-target-mode td { padding: 7px 6px; color: var(--muted); font-
   .scheduled-message-group-layout { grid-template-columns: 1fr; }
 }
 
-/* The application card matches its peer and aligns its divider to Appearance's second row divider. */
-#pageSettings .application-settings-card {
-  position: relative; align-self: stretch; display: flex; flex-direction: column; min-height: 0;
-}
-#pageSettings .application-settings-card::after {
-  content: ""; position: absolute; top: calc(12px + var(--control-height) + 152px);
-  left: 18px; right: 18px; border-top: 1px solid color-mix(in srgb, var(--panel-border) 55%, transparent);
-  pointer-events: none;
-}
-#pageSettings .application-settings-card h2 { flex: 0 0 var(--control-height); font-size: 18px; }
-#pageSettings .application-settings-main {
-  display: flex; flex: 0 0 152px; align-items: center; justify-content: center;
-  min-width: 0; box-sizing: border-box;
-}
-#pageSettings .application-version-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 24px;
-  width: 100%; min-height: 62px;
-}
-#pageSettings .application-version-label { color: var(--fg); font-size: 16px; font-weight: 700; }
-#pageSettings .application-version-value { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
-#pageSettings .application-current-status { color: var(--muted); font-size: 13px; white-space: nowrap; }
-#pageSettings .application-current-status[hidden] { display: none !important; }
-#pageSettings .application-version-row .version-badge { padding: 7px 13px; font-size: 14px; }
-#pageSettings .application-settings-lower {
-  display: flex; flex: 1 1 152px; flex-direction: column; align-items: stretch; justify-content: center;
-  gap: 12px; min-width: 0; min-height: 152px;
-}
-#pageSettings .application-update-status {
-  min-height: 0; margin: 0; padding: 0;
-  color: var(--muted); font-size: 14px; line-height: 1.6;
-}
-#pageSettings .application-update-status[hidden] { display: none !important; }
-#pageSettings .application-install-button[hidden] { display: none !important; }
-#pageSettings .application-install-button:not([hidden]) {
-  width: auto; min-width: 132px; min-height: 42px; padding: 0 18px; font-size: 15px;
-}
-#pageSettings .application-feedback-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 24px;
-  width: 100%; min-height: 76px;
-}
-#pageSettings .application-feedback-row .settings-item-copy strong { font-size: 16px; font-weight: 700; }
-#pageSettings .application-feedback-button {
-  width: 104px; min-width: 104px; height: var(--control-height); min-height: var(--control-height);
-  box-sizing: border-box; padding: 0 12px; font-size: 16px; line-height: 20px;
-}
-#pageSettings .application-feedback-button::before { content: none; }
-#pageSettings .application-feedback-button > svg { display: block; flex: none; width: 14px; height: 14px; }
+/* Application identity and actions. */
+#pageSettings .application-settings-card { position: relative; align-self: stretch; min-height: 320px; display: grid; place-items: center; }
+.application-center { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.application-logo-wrap { position: relative; display: block; width: 112px; height: 112px; }
+.application-logo { position: relative; z-index: 1; display: block; width: 100%; height: 100%; object-fit: contain; }
+.application-logo-glow { position: absolute; z-index: 2; inset: 0; opacity: 0; pointer-events: none; background:
+  radial-gradient(circle at var(--logo-glow-x, 50%) var(--logo-glow-y, 50%), rgba(194,202,255,.34) 0, rgba(169,182,246,.22) 14%, rgba(146,161,230,.12) 34%, transparent 72%),
+  radial-gradient(circle at calc(var(--logo-glow-x, 50%) + 15%) calc(var(--logo-glow-y, 50%) - 12%), rgba(170,184,246,.14), transparent 42%),
+  radial-gradient(circle at calc(var(--logo-glow-x, 50%) - 16%) calc(var(--logo-glow-y, 50%) + 13%), rgba(155,172,237,.12), transparent 45%);
+  filter: blur(8px); mix-blend-mode: screen; -webkit-mask: url("./wrelay-logo.svg") center / contain no-repeat; mask: url("./wrelay-logo.svg") center / contain no-repeat; transition: opacity 180ms ease; }
+.application-logo-wrap.is-lit .application-logo-glow { opacity: .72; }
+.application-version-link { border: 0; padding: 2px 6px; background: transparent; color: var(--fg); font: inherit; font-size: 20px; font-weight: 700; cursor: pointer; transition: color 140ms ease, text-shadow 140ms ease; }
+.application-version-link:hover, .application-version-link:focus-visible { color: #aeb9ff; text-shadow: 0 0 18px rgba(139,152,255,.3); outline: none; }
+.application-modal-body { display: flex; flex-direction: column; gap: 8px; }
+.application-current-status, .application-update-status { color: var(--muted); font-size: 13px; }
+.application-modal-body [hidden] { display: none !important; }
+.application-action { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; box-sizing: border-box; padding: 12px 14px; border: 0; border-radius: 8px; background: transparent; color: var(--fg); text-decoration: none; text-align: left; font: inherit; line-height: 24px; cursor: pointer; }
+.application-action:hover, .application-action:focus-visible { background: var(--hover, rgba(128,128,128,.12)); }
+.application-uninstall { color: var(--danger, #f36d76); }
+
+/* Application actions and status share the same row rhythm. */
+.application-status-row { display: flex; align-items: center; box-sizing: border-box; min-height: 52px; padding: 12px 14px; line-height: 24px; }
+#applicationModal .modal-shell .application-action { flex: 0 0 52px; height: 52px; min-height: 52px; max-height: 52px; }
+.application-update-action::after { content: "›"; }
+
+/* Steam source filtering uses the same shell dimensions as other source filters. */
+body #confirmModal:has(.steam-filter-groups) > .modal-shell { --modal-width: 640px; box-sizing: border-box; height: min(760px, 85vh); min-height: 0; }
+body #confirmModal:has(.steam-filter-groups) #confirmBody { line-height: 1.5 !important; }
+body #confirmModal:has(.steam-filter-groups) .steam-filter-groups { margin: 8px 0 20px; }
+body #confirmModal:has(.steam-filter-groups) .steam-field { margin-top: 20px; }
+body #confirmModal:has(.steam-filter-groups) :is(.steam-filter-group-children, .content-filter-check)[hidden] { display: none; }
+
+#applicationModal .modal-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+#applicationModal .modal-heading [hidden] { display: none !important; }
+#applicationModal .application-current-status, #applicationModal .application-update-status { min-width: 0; overflow-wrap: anywhere; }
+
+/* QQ manual forwarding: independent cards with aligned inner panes. */
+body.desktop-host[data-active-page="qq"] #qqFgBody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+body.desktop-host[data-active-page="qq"] #qqFgBody > .qq-workspace-card { min-width: 0; margin: 0; padding: 12px 18px; display: flex; flex-direction: column; }
+body.desktop-host[data-active-page="qq"] #qqFgBody > .qq-workspace-card > h2 { display: flex; align-items: center; min-height: var(--control-height); box-sizing: border-box; margin: 0 0 12px; }
+body.desktop-host[data-active-page="qq"] #qqFgTabs, body.desktop-host[data-active-page="qq"] .qq-workspace-spacer { min-height: var(--control-height); margin: 0 0 22px; }
+body.desktop-host[data-active-page="qq"] #qqFgBody .qq-workspace-card > .fgsection { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 14px; margin: 0; border: 0; border-radius: var(--radius-control); background: var(--field-bg); }
+body.desktop-host[data-active-page="qq"] #qqFgBody .qq-workspace-card > .fgsection > div[id$="Content"] { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
+body.desktop-host[data-active-page="qq"] #qqFgBody .qq-workspace-card > .fgsection .tablewrap { flex: 1 1 auto; min-width: 0; }
+body.theme-light.desktop-host[data-active-page="qq"] #qqFgBody .qq-workspace-card > .fgsection { background: #f3f5fa; border: 1px solid #dfe4ef; }
+@media (max-width: 1280px) { body.desktop-host[data-active-page="qq"] #qqFgBody { grid-template-columns: 1fr; } }
+
+body.desktop-host[data-active-page="qq"] .qq-workspace-spacer { display: flex; align-items: center; justify-content: flex-end; }
+body.desktop-host[data-active-page="qq"] #failureNotificationShortcut:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; min-width: 36px; height: 36px; padding: 0; border-radius: 8px; }

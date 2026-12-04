@@ -227,6 +227,22 @@ def _font(size, bold=False, emoji=False):
 # Keep emoji variation selectors, skin tones and joined emoji on the same line.
 _WORD = re.compile(r"\n|[^\S\n]+|[!-~]+(?:\ufe0f\u20e3)?|.(?:[\ufe0e\ufe0f\U0001f3fb-\U0001f3ff]|\u200d.)*")
 _STEAM_PRICE = re.compile(r"^原价：([^\n]{1,32})\n现价：([^\n]{1,32}?)（-(\d{1,3})%）$", re.MULTILINE)
+_BODY_URL = re.compile(r"https?://[^\s<>\"'，。；！？、]+", re.I)
+
+
+def _body_links(parts):
+    links = []
+    for part in parts:
+        if not isinstance(part, str):
+            continue
+        for match in _BODY_URL.finditer(part):
+            url = match.group().rstrip(".,;!?，。；！？、）】》」』")
+            for opening, closing in (("(", ")"), ("[", "]"), ("{", "}")):
+                while url.endswith(closing) and url.count(closing) > url.count(opening):
+                    url = url[:-1]
+            if valid_source_url(url) and url not in links:
+                links.append(url)
+    return links
 
 
 def _unicode_emoji(value):
@@ -283,7 +299,7 @@ def _draw_runs(canvas, draw, runs, x, center_y, ink):
         x += length
 
 
-def _footer(url, colors):
+def _link_qr(url, colors):
     if not url:
         return None, []
     import qrcode
@@ -312,13 +328,11 @@ def _footer(url, colors):
     return code, _wrap([display], CONTENT - size - 24, 16)
 
 
-def _png_page(colors, header, rows, footer, index, avatar):
+def _png_page(colors, header, rows, index, avatar):
     from PIL import Image, ImageColor, ImageDraw
 
-    qr, links = footer
     header_height = 48 + sum(height for _, height, _, _ in header)
-    footer_height = 18 + max(qr.height, len(links) * 23) if qr else 0
-    height = header_height + sum(row[1] for row in rows) + footer_height + 22
+    height = header_height + sum(row[1] for row in rows) + 22
     canvas = Image.new("RGBA", (WIDTH, height), colors.surface)
     draw = ImageDraw.Draw(canvas)
     draw.rounded_rectangle((0, 0, WIDTH - 1, height - 1), RADIUS, outline=colors.border)
@@ -366,6 +380,13 @@ def _png_page(colors, header, rows, footer, index, avatar):
     for kind, row_height, data, ink in rows:
         if kind == "image":
             canvas.alpha_composite(data, (PAD, y))
+        elif kind == "qr":
+            code, links = data
+            canvas.alpha_composite(code, (WIDTH - PAD - code.width, y))
+            link_y = y + max(0, (code.height - len(links) * 23) // 2)
+            for line in links:
+                _draw_runs(canvas, draw, line, PAD, link_y + 11, colors.accent)
+                link_y += 23
         elif kind == "price":
             old, current, percent = data
             center = y + row_height // 2
@@ -404,14 +425,6 @@ def _png_page(colors, header, rows, footer, index, avatar):
                 inset = 18
             _draw_runs(canvas, draw, data, PAD + inset, y + row_height // 2, ink)
         y += row_height
-    if qr:
-        footer_top = y + 18
-        canvas.alpha_composite(qr, (WIDTH - PAD - qr.width, footer_top))
-        link_y = footer_top + max(0, (qr.height - len(links) * 23) // 2)
-        for line in links:
-            _draw_runs(canvas, draw, line, PAD, link_y + 11, colors.accent)
-            link_y += 23
-
     # Only the four outer corners are transparent. The entire reading surface remains opaque.
     mask = Image.new("L", (WIDTH * 2, height * 2), 0)
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, WIDTH * 2 - 1, height * 2 - 1), RADIUS * 2, fill=255)
@@ -440,7 +453,7 @@ def _card_header(source, colors):
         diameter = target
 
 
-def _render(source, theme, body, original, attachments, avatar_data=None):
+def _render(source, theme, body, original, attachments, avatar_data=None, *, show_link_qr=True):
     from PIL import Image
 
     colors = PALETTES.get(theme, PALETTES["dark"])
@@ -520,12 +533,14 @@ def _render(source, theme, body, original, attachments, avatar_data=None):
         rows.append(("space", 12, None, ""))
         rows.append(("image", image.height, image, ""))
 
-    footer = _footer(valid_source_url(source.url), colors)
+    if show_link_qr:
+        for url in _body_links(body + original):
+            code, links = _link_qr(url, colors)
+            rows.append(("space", 18, None, ""))
+            rows.append(("qr", max(code.height, len(links) * 23), (code, links), ""))
     if not rows:
-        return [_png_page(colors, header, [], footer, 1, avatar)] if footer[0] else []
+        return []
     reserved = 70 + sum(row[1] for row in header)
-    if footer[0]:
-        reserved += max(footer[0].height, len(footer[1]) * 23) + 18
     pages, page, used = [], [], reserved
     for row in rows:
         if used + row[1] > MAX_PAGE_HEIGHT and page:
@@ -537,11 +552,12 @@ def _render(source, theme, body, original, attachments, avatar_data=None):
         pages.append(page)
     if len(pages) > MAX_PAGES or reserved >= MAX_PAGE_HEIGHT - 800:
         raise ValueError("卡片超过排版上限")
-    return [_png_page(colors, header, page, footer if i == len(pages) else (None, []), i, avatar)
+    return [_png_page(colors, header, page, i, avatar)
             for i, page in enumerate(pages, 1)]
 
 
-def _render_animation(source, theme, body, original, pictures, animated, avatar_data):
+def _render_animation(source, theme, body, original, pictures, animated, avatar_data,
+                      *, show_link_qr=True):
     """Compose a bounded, single-page GIF; raise on any unsupported workload."""
     from bisect import bisect_right
     from PIL import Image
@@ -591,7 +607,8 @@ def _render_animation(source, theme, body, original, pictures, animated, avatar_
                         for data, (frames, ends, duration) in decoded.items()}
         def replace(parts):
             return [replacements.get(part, part) if isinstance(part, bytes) else part for part in parts]
-        pages = _render(source, theme, replace(body), replace(original), replace(pictures), avatar_data)
+        pages = _render(source, theme, replace(body), replace(original), replace(pictures), avatar_data,
+                        show_link_qr=show_link_qr)
         if len(pages) != 1:
             raise ValueError("动画卡片不支持分页")
         with Image.open(BytesIO(pages[0])) as page:
@@ -615,16 +632,20 @@ async def render_configured_card(source, options, before_translation, text_parts
     if options.get("image_card_enabled", True):
         return await render_forward_card(source, options.get("image_card_theme", "dark"),
                                          before_translation, text_parts, media_items,
-                                         translation_config, header_parts=header_parts)
+                                         translation_config, header_parts=header_parts,
+                                         show_link_qr=options.get("image_card_show_link_qr", True))
     return text_parts, media_items
 
 
 async def render_forward_card(source, theme, before_translation, text_parts, media_items,
-                              translation_config, *, header_parts=1):
+                              translation_config, *, header_parts=1, show_link_qr=True):
     """Return PNG pages and untouched non-image media, or the existing output on failure."""
     from nonebot.adapters.qq import MessageSegment
 
-    if any(getattr(part, "type", "") not in ("text", "file_image") for part in (*before_translation, *text_parts)):
+    unsupported_types = sorted({str(getattr(part, "type", "")) for part in (*before_translation, *text_parts)
+                                if getattr(part, "type", "") not in ("text", "file_image")})
+    if unsupported_types:
+        logger.info("{} 图片化回退: 不支持的文本段类型={}", source.platform, unsupported_types)
         return text_parts, media_items
 
     candidates = [_image_bytes(part) for part in (*before_translation, *text_parts)]
@@ -663,13 +684,16 @@ async def render_forward_card(source, theme, before_translation, text_parts, med
         else:
             rest.append(item)
     if not body and not pictures and not animated and not source.result_targets:
+        logger.info("{} 图片化回退: 没有可渲染的正文或图片", source.platform)
         return text_parts, media_items
-    if sum(len(part) for part in body + original if isinstance(part, str)) > 40_000 or len(pictures) > 24:
+    text_length = sum(len(part) for part in body + original if isinstance(part, str))
+    if text_length > 40_000 or len(pictures) > 24:
+        logger.info("{} 图片化回退: 超出限制（文字长度={}，图片数={}）", source.platform, text_length, len(pictures))
         return text_parts, media_items
     try:
         url = valid_source_url(source.url)
         if url:
-            # A standalone source address belongs in the footer once. Leave URLs within prose alone.
+            # Exclude standalone source metadata from the message body.
             for parts in (body, original):
                 parts[:] = ["\n".join(line for line in part.split("\n") if line.strip() != url)
                             if isinstance(part, str) else part for part in parts]
@@ -682,7 +706,7 @@ async def render_forward_card(source, theme, before_translation, text_parts, med
                 try:
                     gif = await run_in_thread_to_completion(
                         _render_animation, source, theme, body, original, pictures,
-                        selected_animations, avatar_data,
+                        selected_animations, avatar_data, show_link_qr=show_link_qr,
                     )
                     pages = [(gif, "gif")]
                 except Exception as exc:
@@ -694,11 +718,13 @@ async def render_forward_card(source, theme, before_translation, text_parts, med
                 if selected_animations and not static_body and not static_original and not static_pictures:
                     static_body = ["动态图片"]
                 rendered = await run_in_thread_to_completion(
-                    _render, source, theme, static_body, static_original, static_pictures, avatar_data
+                    _render, source, theme, static_body, static_original, static_pictures, avatar_data,
+                    show_link_qr=show_link_qr,
                 )
                 pages = [(data, "png") for data in rendered]
                 rest = fallback_animations + rest
         if not pages:
+            logger.info("{} 图片化回退: 渲染未生成页面", source.platform)
             return text_parts, media_items
         preview = " ".join(part_text(part) for part in text_parts)[:300]
         items = [dict(kind="转发卡片", segment=MessageSegment.file_image(data, f"wrelay-card-{i}.{ext}"),

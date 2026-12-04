@@ -300,11 +300,20 @@ class SteamStartupTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual([proxy for _, proxy, _ in self.requests], [None, self.DISCORD_PROXY])
 
-    async def test_pool_timeout_does_not_retry_the_same_request(self):
-        self.replies = [httpx.PoolTimeout("")]
+    async def test_pool_timeout_recreates_client_and_recovers(self):
+        for proxy in (None, self.STEAM_PROXY):
+            self.steam_proxy = proxy
+            self.replies = [httpx.PoolTimeout(""), (200, {})]
+            self.requests.clear()
+            await steam._get(self.STORE)
+            self.assertEqual([request[1] for request in self.requests], [proxy, proxy])
+
+    async def test_repeated_pool_timeout_stops_after_one_retry(self):
+        self.replies = [httpx.PoolTimeout(""), httpx.PoolTimeout("")]
         with self.assertRaises(httpx.PoolTimeout):
             await steam._get(self.STORE)
-        self.assertEqual(len(self.requests), 1)
+        self.assertEqual(len(self.requests), 2)
+        self.assertIsNone(steam._client)
 
     async def test_failed_source_is_visible_while_next_source_is_scanning(self):
         owner = "steam-partial-error"

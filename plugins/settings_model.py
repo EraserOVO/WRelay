@@ -205,8 +205,10 @@ class SettingsModel(dict):
                 "disabled_groups": [],
             }],
             "discord_channels": channels,
+            "discord_forward_reaction": True,
             "image_card_enabled": True,
             "image_card_theme": "dark",
+            "image_card_show_link_qr": True,
             "qq_c2c_relay_filter": {
                 "filter_message_types": list(DISCORD_MESSAGE_TYPES),
             },
@@ -502,6 +504,8 @@ def _validate_image_card(data):
         return "image_card_enabled 必须是布尔值"
     if data.get("image_card_theme", "dark") not in ("dark", "light"):
         return "image_card_theme 必须是 dark 或 light"
+    if not isinstance(data.get("image_card_show_link_qr", True), bool):
+        return "image_card_show_link_qr 必须是布尔值"
     return None
 
 
@@ -632,6 +636,9 @@ def _validate_bilibili_sources_and_protection(data):
             return "bilibili_protection.backlog_limit 范围必须是 1-1000"
         if protection.get("overflow_policy") not in {"latest", "oldest"}:
             return "bilibili_protection.overflow_policy 只支持 latest 或 oldest"
+
+    if not isinstance(data.get("discord_forward_reaction", True), bool):
+        return "discord_forward_reaction 必须是布尔值"
 
     auto_resolve = data.get("bilibili_auto_resolve")
     if auto_resolve is not None:

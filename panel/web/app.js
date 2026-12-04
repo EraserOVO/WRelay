@@ -290,6 +290,7 @@ function setActivePage(page, fromHistory = false) {
   renderChainStatusShortcut();
   renderPageCredentialShortcut();
   renderFailureNotificationShortcut();
+  renderDiscordForwardReaction();
   renderBilibiliAutoResolveToggle(!!(settings && settings.bilibili_auto_resolve && settings.bilibili_auto_resolve.enabled));
   if (activePage === "steam" && window.renderSteamPage) window.renderSteamPage();
   if (settings) {
@@ -671,13 +672,30 @@ function renderOverviewCounts() {
 
 async function loadAppInfo() {
   const versionEl = document.getElementById("appVersion");
-  if (!versionEl) return;
+  const modalVersionEl = document.getElementById("applicationModalVersion");
+  if (!versionEl && !modalVersionEl) return;
+  let versionText;
   try {
     const info = await jget("/api/app/info");
-    versionEl.textContent = info && info.version && info.version !== "未知" ? "v" + info.version : window.wrelayT("版本未知");
+    versionText = info && info.version && info.version !== "未知" ? "v" + info.version : window.wrelayT("版本未知");
   } catch (err) {
-    versionEl.textContent = window.wrelayT("版本信息不可用");
+    versionText = window.wrelayT("版本信息不可用");
   }
+  if (versionEl) versionEl.textContent = versionText;
+  if (modalVersionEl) modalVersionEl.textContent = versionText;
+}
+
+const applicationLogo = document.querySelector(".application-logo-wrap");
+if (applicationLogo) {
+  applicationLogo.addEventListener("pointermove", function (event) {
+    const bounds = applicationLogo.getBoundingClientRect();
+    applicationLogo.style.setProperty("--logo-glow-x", ((event.clientX - bounds.left) / bounds.width * 100) + "%");
+    applicationLogo.style.setProperty("--logo-glow-y", ((event.clientY - bounds.top) / bounds.height * 100) + "%");
+    applicationLogo.classList.add("is-lit");
+  });
+  applicationLogo.addEventListener("pointerleave", function () {
+    applicationLogo.classList.remove("is-lit");
+  });
 }
 
 const UPDATE_POLL_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -685,8 +703,10 @@ let pendingUpdate = null;
 let updateActionRunning = false;
 let updateCheckRunning = false;
 let updateInstallerStarted = false;
+let updateDownloadedVersion = "";
 let updateProgressPromise = null;
 let updateStatusMessage = null;
+let updatePreview = false;
 let installButtonState = {visible: false, key: "install_update", disabled: false};
 
 function setUpdateStatus(key, values) {
@@ -739,11 +759,12 @@ function updateFailureStatus(code, version) {
 
 async function checkForUpdates() {
   const status = document.getElementById("updateStatus");
-  if (!status || !IS_DESKTOP_HOST || updateCheckRunning || updateActionRunning || updateInstallerStarted) return;
+  if (!status || !IS_DESKTOP_HOST || updatePreview || updateCheckRunning || updateActionRunning || updateInstallerStarted) return;
   updateCheckRunning = true;
   setUpdateStatus("update_checking");
   try {
     const result = await jget("/api/app/update-check");
+    if (updatePreview) return;
     if (!result || !result.ok) {
       updateFailureStatus("release_lookup_failed");
       return;
@@ -756,15 +777,22 @@ async function checkForUpdates() {
         setUpdateStatus("update_no_package", {version: latest});
       } else {
         pendingUpdate = {latest: latest};
-        await startAutomaticUpdateDownload(latest);
+        if (updateDownloadedVersion === latest) {
+          setInstallButton(true, "install_update", false);
+          setUpdateStatus("update_ready", {version: latest});
+        } else {
+          setInstallButton(true, "download_update", false);
+          setUpdateStatus("update_found", {version: latest});
+        }
       }
     } else {
       pendingUpdate = null;
+      updateDownloadedVersion = "";
       setInstallButton(false);
       setLatestUpdateIndicator();
     }
   } catch (err) {
-    updateFailureStatus("release_lookup_failed");
+    if (!updatePreview) updateFailureStatus("release_lookup_failed");
   } finally {
     updateCheckRunning = false;
   }
@@ -788,15 +816,18 @@ async function pollUpdateProgress() {
         }
         if (stage === "failed") {
           if (state.downloaded) {
+            updateDownloadedVersion = version;
             pendingUpdate = {latest: version};
             setInstallButton(true, "install_update", false);
           } else {
-            setInstallButton(false);
+            updateDownloadedVersion = "";
+            setInstallButton(true, "download_update", false);
           }
           updateFailureStatus(state.error, version);
           return;
         }
         if (state.downloaded) {
+          updateDownloadedVersion = version;
           pendingUpdate = {latest: version};
           setInstallButton(true, "install_update", false);
           setUpdateStatus("update_ready", {version: version});
@@ -824,14 +855,16 @@ async function pollUpdateProgress() {
   return updateProgressPromise;
 }
 
-async function startAutomaticUpdateDownload(version) {
+async function startUpdateDownload(version) {
   if (updateActionRunning) return;
   updateActionRunning = true;
-  setUpdateStatus("update_found", {version: version});
+  setInstallButton(true, "download_update", true);
+  setUpdateStatus("update_downloading", {version: version, percent: 0});
   try {
     const result = await jpost("/api/app/update-download");
     if (!result || !result.ok) {
       updateFailureStatus(result && result.code, version);
+      setInstallButton(true, "download_update", false);
       return;
     }
     if (result.update_available === false) {
@@ -848,6 +881,7 @@ async function startAutomaticUpdateDownload(version) {
     await pollUpdateProgress();
   } catch (err) {
     updateFailureStatus("download_failed", version);
+    setInstallButton(true, "download_update", false);
   } finally {
     updateActionRunning = false;
   }
@@ -875,7 +909,12 @@ async function startUpdate() {
 }
 
 async function runUpdateAction() {
-  await startUpdate();
+  if (updatePreview || !pendingUpdate) return;
+  if (updateDownloadedVersion === pendingUpdate.latest) {
+    await startUpdate();
+  } else {
+    await startUpdateDownload(pendingUpdate.latest);
+  }
 }
 
 async function resumeUpdateProgressIfRunning() {
@@ -957,18 +996,31 @@ let maintenanceBannerPositionRestored = false;
 let maintenancePreview = false;
 let maintenancePreviewKeys = "";
 const MAINTENANCE_PREVIEW_CODE = "wrelayreminder";
+let backupRestoreAccessKeys = "";
+const BACKUP_RESTORE_ACCESS_CODE = "wrelaybackup";
 let statusFailurePreview = false;
 let statusFailurePreviewKeys = "";
 let statusCardLastHealthy = false;
 let statusCardLastFailed = false;
+let selectedBotStatusState = "neutral";
 const STATUS_FAILURE_PREVIEW_CODE = "wrelayfail";
 let clearTestPreviewKeys = "";
 const CLEAR_TEST_PREVIEWS_CODE = "wrelayclear";
+let updatePreviewKeys = "";
+const UPDATE_PREVIEW_CODE = "wrelayupdate";
 
 function clearTestPreviewStates() {
   maintenancePreviewKeys = "";
   statusFailurePreviewKeys = "";
   clearTestPreviewKeys = "";
+  backupRestoreAccessKeys = "";
+  updatePreviewKeys = "";
+  if (updatePreview) {
+    updatePreview = false;
+    setInstallButton(false);
+    setUpdateStatus("update_checking");
+    void checkForUpdates();
+  }
   statusFailurePreview = false;
   if (maintenancePreview) {
     maintenancePreview = false;
@@ -1090,6 +1142,8 @@ document.addEventListener("keydown", function (event) {
     maintenancePreviewKeys = "";
     statusFailurePreviewKeys = "";
     clearTestPreviewKeys = "";
+    backupRestoreAccessKeys = "";
+    updatePreviewKeys = "";
     return;
   }
   if (event.key.length !== 1 || event.repeat) return;
@@ -1097,6 +1151,8 @@ document.addEventListener("keydown", function (event) {
   maintenancePreviewKeys = (maintenancePreviewKeys + key).slice(-MAINTENANCE_PREVIEW_CODE.length);
   statusFailurePreviewKeys = (statusFailurePreviewKeys + key).slice(-STATUS_FAILURE_PREVIEW_CODE.length);
   clearTestPreviewKeys = (clearTestPreviewKeys + key).slice(-CLEAR_TEST_PREVIEWS_CODE.length);
+  backupRestoreAccessKeys = (backupRestoreAccessKeys + key).slice(-BACKUP_RESTORE_ACCESS_CODE.length);
+  updatePreviewKeys = (updatePreviewKeys + key).slice(-UPDATE_PREVIEW_CODE.length);
   if (maintenancePreviewKeys === MAINTENANCE_PREVIEW_CODE) {
     maintenancePreviewKeys = "";
     maintenancePreview = true;
@@ -1110,7 +1166,20 @@ document.addEventListener("keydown", function (event) {
     statusFailurePreview = !statusFailurePreview;
     setStatusCardAmbient(document.getElementById("badge"), statusCardLastHealthy, statusCardLastFailed);
   }
+  if (updatePreviewKeys === UPDATE_PREVIEW_CODE) {
+    updatePreviewKeys = "";
+    if (IS_DESKTOP_HOST && !updateActionRunning && !updateProgressPromise && !updateInstallerStarted) {
+      updatePreview = true;
+      setUpdateStatus("update_found", {version: "9.9.9"});
+      setInstallButton(true, "download_update", false);
+    }
+  }
   if (clearTestPreviewKeys === CLEAR_TEST_PREVIEWS_CODE) clearTestPreviewStates();
+  if (backupRestoreAccessKeys === BACKUP_RESTORE_ACCESS_CODE) {
+    backupRestoreAccessKeys = "";
+    const settingsPage = document.getElementById("pageSettings");
+    if (settingsPage && getComputedStyle(settingsPage).display !== "none") openBackupRestore();
+  }
 });
 document.getElementById("btnMaintenanceDismiss").addEventListener("click", function () {
   if (maintenancePreview) {
@@ -1132,7 +1201,8 @@ async function refreshMaintenance() {
     maintenanceEnabled = st.enabled;
     const alerts = Array.isArray(st.alerts) ? st.alerts : [];
     const last = st.last_backup_ts ? new Date(st.last_backup_ts * 1000).toLocaleString() : "尚未成功备份";
-    document.getElementById("maintenanceStatus").textContent = alerts.length ? window.wrelayT("有 ") + alerts.length + window.wrelayT(" 项维护提醒，请查看") : (st.enabled ? window.wrelayT("自动备份已开启 · 最近备份 ") + last : window.wrelayT("自动备份已关闭"));
+    const maintenanceStatus = document.getElementById("maintenanceStatus");
+    if (maintenanceStatus) maintenanceStatus.textContent = alerts.length ? window.wrelayT("有 ") + alerts.length + window.wrelayT(" 项维护提醒，请查看") : (st.enabled ? window.wrelayT("自动备份已开启 · 最近备份 ") + last : window.wrelayT("自动备份已关闭"));
     const toggle = document.getElementById("btnAutoBackupToggle");
     toggle.querySelector(".pill-switch-label").textContent = st.enabled ? window.wrelayT("已开启") : window.wrelayT("已关闭");
     toggle.dataset.on = st.enabled ? "1" : "0";
@@ -1253,14 +1323,20 @@ document.getElementById("log").addEventListener("scroll", function () {
   logFollow = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
 });
 
-function setStatusCardAmbient(badge, healthy, failed) {
+function setStatusCardAmbient(badge, healthy, failed, warning) {
   const card = badge && badge.closest(".card");
-  statusCardLastHealthy = !!healthy;
-  statusCardLastFailed = !!failed;
+  const isMainStatus = badge && badge.id === "badge";
+  if (isMainStatus) {
+    statusCardLastHealthy = !!healthy;
+    statusCardLastFailed = !!failed;
+  }
+  const showFailure = !!failed || !!(badge && badge.classList.contains("off"))
+    || (isMainStatus && statusFailurePreview);
+  const showWarning = !showFailure && (!!warning || !!(badge && badge.classList.contains("warn")));
   if (card) {
-    const showFailure = statusCardLastFailed || statusFailurePreview;
     card.classList.toggle("status-failure-active", showFailure);
-    card.classList.toggle("status-ambient-active", statusCardLastHealthy && !showFailure);
+    card.classList.toggle("status-warning-active", showWarning);
+    card.classList.toggle("status-ambient-active", !!healthy && !showFailure && !showWarning);
   }
 }
 
@@ -1331,7 +1407,12 @@ function renderStatus(st) {
     (!selectedBotConnected && !qqConnectionPending)
     || (needsDiscord && !h.discord && !discordConnectionPending)
   );
-  setStatusCardAmbient(b, statusCardHealthy, statusCardFailed);
+  const statusCardWarning = st.running && !statusCardHealthy && !statusCardFailed;
+  selectedBotStatusState = !st.running ? "neutral"
+    : selectedBotConnected ? "on"
+    : !h || qqConnectionPending ? "warn" : "off";
+  setStatusCardAmbient(b, statusCardHealthy, statusCardFailed, statusCardWarning);
+  renderStatusSheenToggle(isStatusSheenEnabled());
   const stats = st.stats || {};
   const retry = (st.health && st.health.retry) || {};
   const statValues = {
@@ -1448,16 +1529,19 @@ function renderFailureNotificationToggle(on) {
 function renderImageCardSettings() {
   const enabled = settings?.image_card_enabled !== false;
   const light = settings?.image_card_theme === "light";
+  const showLinkQr = settings?.image_card_show_link_qr !== false;
   const cardButton = document.getElementById("btnImageCardToggle");
   const lightButton = document.getElementById("btnImageCardLightToggle");
-  [[cardButton, enabled], [lightButton, light]].forEach(function ([button, on]) {
+  const linkQrButton = document.getElementById("btnImageCardLinkQrToggle");
+  [[cardButton, enabled], [lightButton, light], [linkQrButton, showLinkQr]].forEach(function ([button, on]) {
     if (!button) return;
     button.checked = on;
   });
-  if (lightButton) {
-    lightButton.disabled = !enabled;
-    lightButton.closest("label")?.classList.toggle("disabled", !enabled);
-  }
+  [lightButton, linkQrButton].forEach(function (button) {
+    if (!button) return;
+    button.disabled = !enabled;
+    button.closest("label")?.classList.toggle("disabled", !enabled);
+  });
 }
 
 function closeImageCardModal() {
@@ -1472,8 +1556,10 @@ async function saveImageCardOption(input) {
   if (!settings) { renderImageCardSettings(); return; }
   const changes = input.id === "btnImageCardToggle"
     ? {image_card_enabled: input.checked}
-    : {image_card_theme: input.checked ? "light" : "dark"};
-  const inputs = [document.getElementById("btnImageCardToggle"), document.getElementById("btnImageCardLightToggle")];
+    : input.id === "btnImageCardLinkQrToggle"
+      ? {image_card_show_link_qr: input.checked}
+      : {image_card_theme: input.checked ? "light" : "dark"};
+  const inputs = [document.getElementById("btnImageCardToggle"), document.getElementById("btnImageCardLightToggle"), document.getElementById("btnImageCardLinkQrToggle")];
   inputs.forEach(control => { control.disabled = true; });
   try {
     await saveAndReloadWithImageCard(changes);
@@ -1487,6 +1573,20 @@ async function saveImageCardOption(input) {
 
 document.getElementById("btnImageCardToggle").addEventListener("change", function () { void saveImageCardOption(this); });
 document.getElementById("btnImageCardLightToggle").addEventListener("change", function () { void saveImageCardOption(this); });
+document.getElementById("btnImageCardLinkQrToggle").addEventListener("change", function () { void saveImageCardOption(this); });
+
+function renderDiscordForwardReaction() {
+  const btn = document.getElementById("btnDiscordForwardReaction");
+  if (!btn) return;
+  btn.hidden = !IS_DESKTOP_HOST || activePage !== "discord";
+  const on = !settings || settings.discord_forward_reaction !== false;
+  btn.dataset.on = on ? "1" : "0";
+  btn.dataset.state = on ? "on" : "neutral";
+  btn.setAttribute("aria-checked", String(on));
+  const label = window.wrelayT("discord_forward_reaction") + "：" + window.wrelayT(on ? "已开启" : "已关闭");
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+}
 
 function renderFailureNotificationShortcut() {
   const btn = document.getElementById("failureNotificationShortcut");
@@ -1508,7 +1608,12 @@ function renderStatusSheenToggle(on) {
   const btn = document.getElementById("btnStatusSheenToggle");
   if (!btn) return;
   const row = btn.closest(".settings-row");
-  if (row) row.classList.toggle("status-sheen-row-active", !!on);
+  if (row) {
+    const state = on ? selectedBotStatusState : "neutral";
+    row.classList.toggle("status-sheen-row-active", state === "on");
+    row.classList.toggle("status-warning-active", state === "warn");
+    row.classList.toggle("status-failure-active", state === "off");
+  }
   btn.dataset.on = on ? "1" : "0";
   btn.setAttribute("aria-checked", String(!!on));
   const label = window.wrelayT("界面动画：") + (on ? window.wrelayT("已开启") : window.wrelayT("已关闭"));
@@ -1643,6 +1748,7 @@ function pillSwitchMarkup(label, on) {
 }
 
 function renderScheduledMessageWorkspace() {
+  closeScheduledMessageCardPreview();
   const group = activeScheduledMessageGroup();
   const tabs = document.getElementById("scheduledMessageGroupTabs");
   const list = document.getElementById("scheduledGroupMessageList");
@@ -1681,19 +1787,35 @@ function renderScheduledMessageWorkspace() {
     return;
   }
   const messages = group.messages || [];
+  const imageCardEnabled = settings?.image_card_enabled !== false;
   list.innerHTML = messages.length ? messages.map(function (message, index) {
-    const schedule = message.schedule_type === "once"
-      ? formatScheduledDateTime(message.once_at) + (message.execution_status === "sent" ? " · 已执行" : message.execution_status === "missed" ? " · 已错过" : " · 待发送")
+    const scheduleBase = message.schedule_type === "once"
+      ? formatScheduledDateTime(message.once_at)
       : message.schedule_type === "calendar"
       ? ({weekly:"每周", monthly:"每月", yearly:"每年"}[message.calendar_type] || "日历计划") + " " + (message.send_time || "09:00")
       : "每隔 " + ([message.interval_days ? message.interval_days + "日" : "", message.interval_hours ? message.interval_hours + "时" : "", message.interval_minutes ? message.interval_minutes + "分" : ""].filter(Boolean).join(" ") || "1分");
+    const executionStatus = message.schedule_type !== "once" ? ""
+      : message.execution_status === "sent" ? " · " + window.wrelayT("已执行")
+      : message.execution_status === "missed" ? " · " + window.wrelayT("已错过")
+      : " · " + window.wrelayT("待发送");
+    const schedule = scheduleBase + executionStatus;
     const attachment = scheduledMessageAttachment(message);
     const titleText = String(message.title || "").trim();
     const bodyText = String(message.content || "");
     const copyValue = titleText || (bodyText.trim() ? bodyText : (attachment ? "（纯" + ({image:"图片", video:"视频", audio:"音频"}[attachment.type] || "附件") + "消息）" : "（空消息）"));
     const summaryText = copyValue.replace(/\s+/g, " ").trim();
     const attachmentSummary = attachment ? ({image:"附图", video:"附视频", audio:"附音频"}[attachment.type] || "附件") : "";
-    return '<tr data-id="' + escapeHtml(String(message.id)) + window.wrelayMarkup('"><td class="drag-handle" title="拖拽排序">') + SVG_GRIP + window.wrelayMarkup('</td><td style="text-align:center"><input type="checkbox" class="scheduled-message-enabled" aria-label="启用消息 ') + (index + 1) + '"' + (message.enabled !== false ? ' checked' : '') + '></td><td><div class="scheduled-group-message-copy"><strong data-copy-value-override="' + escapeHtml(copyValue) + '">' + escapeHtml(summaryText) + '</strong><small>' + attachmentSummary + '</small></div></td><td class="scheduled-message-schedule">' + escapeHtml(schedule) + window.wrelayMarkup('</td><td><div class="table-actions"><button type="button" class="sec rowicon scheduled-group-message-edit" title="编辑" aria-label="编辑">') + SVG_PEN + window.wrelayMarkup('</button><button type="button" class="danger rowicon scheduled-group-message-remove" title="删除" aria-label="删除">') + SVG_TRASH + '</button></div></td></tr>';
+    const previewLabel = window.wrelayT(imageCardEnabled ? "scheduled_message_preview" : "enable_image_cards_to_preview");
+    const previewButton = '<button type="button" class="sec rowicon scheduled-group-message-preview"' + (imageCardEnabled ? '' : ' disabled')
+      + ' title="' + escapeHtml(previewLabel) + '" aria-label="' + escapeHtml(previewLabel) + '">' + mcIcon("eye", 16) + '</button>';
+    return '<tr data-id="' + escapeHtml(String(message.id)) + window.wrelayMarkup('"><td class="drag-handle" title="拖拽排序">') + SVG_GRIP
+      + window.wrelayMarkup('</td><td style="text-align:center"><input type="checkbox" class="scheduled-message-enabled" aria-label="启用消息 ')
+      + (index + 1) + '"' + (message.enabled !== false ? ' checked' : '') + '></td><td><div class="scheduled-group-message-copy"><strong data-copy-value-override="'
+      + escapeHtml(copyValue) + '">' + escapeHtml(summaryText) + '</strong><small>' + attachmentSummary + '</small></div></td><td class="scheduled-message-schedule" data-schedule-type="'
+      + escapeHtml(message.schedule_type) + '" data-schedule-base="' + escapeHtml(scheduleBase) + '">'
+      + escapeHtml(schedule) + window.wrelayMarkup('</td><td><div class="table-actions">') + previewButton
+      + window.wrelayMarkup('<button type="button" class="sec rowicon scheduled-group-message-edit" title="编辑" aria-label="编辑">') + SVG_PEN
+      + window.wrelayMarkup('</button><button type="button" class="danger rowicon scheduled-group-message-remove" title="删除" aria-label="删除">') + SVG_TRASH + '</button></div></td></tr>';
   }).join("") : window.wrelayMarkup('<tr class="fgempty-row"><td colspan="5" class="fgempty-msg">这个消息组还没有定时消息。</td></tr>');
 
   const allQQGroups = settings && Array.isArray(settings.qq_group_openids) ? settings.qq_group_openids : [];
@@ -2170,6 +2292,216 @@ function scheduledMessageAttachmentBytes(message) {
   const attachment = scheduledMessageAttachment(message);
   return attachment ? (attachment.size || 0) : 0;
 }
+
+const scheduledMessageCardPreviewCache = new Map();
+const SCHEDULED_MESSAGE_CARD_PREVIEW_CACHE_LIMIT = 4;
+
+function scheduledMessageCardPreviewKey(message) {
+  return JSON.stringify([
+    currentQQBotId(),
+    message.id || "",
+    message.title || "",
+    message.content || "",
+    message.image_data || "",
+    message.image_name || "",
+    message.attachment_id || "",
+    message.attachment_type || "",
+    message.attachment_mime || "",
+    message.attachment_name || "",
+    Number(message.attachment_size) || 0,
+    settings?.image_card_enabled !== false,
+    settings?.image_card_theme || "dark",
+    settings?.image_card_show_link_qr !== false,
+  ]);
+}
+
+function getCachedScheduledMessageCardPreview(cacheKey) {
+  const cached = scheduledMessageCardPreviewCache.get(cacheKey);
+  if (!cached) return null;
+  scheduledMessageCardPreviewCache.delete(cacheKey);
+  scheduledMessageCardPreviewCache.set(cacheKey, cached);
+  return cached;
+}
+
+function cacheScheduledMessageCardPreview(cacheKey, objectUrl, pageCount) {
+  const previous = scheduledMessageCardPreviewCache.get(cacheKey);
+  if (previous) URL.revokeObjectURL(previous.objectUrl);
+  scheduledMessageCardPreviewCache.delete(cacheKey);
+  const cached = {objectUrl, pageCount};
+  scheduledMessageCardPreviewCache.set(cacheKey, cached);
+  while (scheduledMessageCardPreviewCache.size > SCHEDULED_MESSAGE_CARD_PREVIEW_CACHE_LIMIT) {
+    const oldestMessage = scheduledMessageCardPreviewCache.keys().next().value;
+    const oldest = scheduledMessageCardPreviewCache.get(oldestMessage);
+    URL.revokeObjectURL(oldest.objectUrl);
+    scheduledMessageCardPreviewCache.delete(oldestMessage);
+  }
+  return cached;
+}
+
+function discardScheduledMessageCardPreview(cacheKey, cached) {
+  if (scheduledMessageCardPreviewCache.get(cacheKey) !== cached) return;
+  URL.revokeObjectURL(cached.objectUrl);
+  scheduledMessageCardPreviewCache.delete(cacheKey);
+}
+
+function clearScheduledMessageCardPreviewCache() {
+  scheduledMessageCardPreviewCache.forEach(function (cached) { URL.revokeObjectURL(cached.objectUrl); });
+  scheduledMessageCardPreviewCache.clear();
+}
+
+window.addEventListener("pagehide", clearScheduledMessageCardPreviewCache);
+
+function ensureScheduledMessageCardPreview() {
+  let preview = document.getElementById("scheduledMessageCardPreview");
+  if (preview) return preview;
+  preview = document.createElement("div");
+  preview.id = "scheduledMessageCardPreview";
+  preview.className = "scheduled-message-card-preview";
+  preview.setAttribute("role", "tooltip");
+  preview.hidden = true;
+  preview.innerHTML = '<div class="scheduled-message-card-preview-status" hidden></div><img alt="" hidden>';
+  document.body.appendChild(preview);
+  return preview;
+}
+
+function placeScheduledMessageCardPreview(anchor, preview) {
+  if (!anchor || !preview || preview.hidden) return;
+  const rect = anchor.getBoundingClientRect();
+  const margin = 12;
+  const width = preview.offsetWidth || 440;
+  const height = preview.offsetHeight || 280;
+  const left = Math.max(margin, Math.min(window.innerWidth - width - margin, rect.left + rect.width / 2 - width / 2));
+  let top = rect.top - height - 10;
+  if (top < margin) top = rect.bottom + 10;
+  top = Math.max(margin, Math.min(window.innerHeight - height - margin, top));
+  preview.style.left = left + "px";
+  preview.style.top = top + "px";
+}
+
+function closeScheduledMessageCardPreview() {
+  const preview = document.getElementById("scheduledMessageCardPreview");
+  if (!preview) return;
+  if (preview._anchor) preview._anchor.removeAttribute("aria-describedby");
+  preview._requestId = (preview._requestId || 0) + 1;
+  preview._anchor = null;
+  const image = preview.querySelector("img");
+  if (image) {
+    image.onload = null;
+    image.onerror = null;
+    image.removeAttribute("src");
+    image.hidden = true;
+    image.alt = "";
+  }
+  const status = preview.querySelector(".scheduled-message-card-preview-status");
+  if (status) {
+    status.hidden = true;
+    status.textContent = "";
+  }
+  preview.hidden = true;
+  preview.style.left = "";
+  preview.style.top = "";
+}
+
+function scheduledMessageForPreviewButton(button) {
+  const row = button && button.closest("tr[data-id]");
+  const list = button && button.closest("#scheduledGroupMessageList");
+  if (!row || !list) return null;
+  const group = scheduledMessageGroupsDraft.find(function (item) { return String(item.id) === String(list.dataset.groupId); });
+  const message = group && (group.messages || []).find(function (item) { return String(item.id) === String(row.dataset.id); });
+  return message || null;
+}
+
+function displayScheduledMessageCardPreviewImage(anchor, preview, image, status, cached, cacheKey, requestId) {
+  const pageCount = Math.max(1, Number(cached.pageCount) || 1);
+  status.textContent = pageCount > 1
+    ? window.wrelayT("image_card_preview_pages", {count: pageCount}) : "";
+  status.hidden = pageCount <= 1;
+  image.alt = window.wrelayT("scheduled_message_preview");
+  image.onload = function () {
+    if (preview._requestId === requestId && preview._anchor === anchor) placeScheduledMessageCardPreview(anchor, preview);
+  };
+  image.onerror = function () {
+    if (preview._requestId !== requestId || preview._anchor !== anchor) return;
+    discardScheduledMessageCardPreview(cacheKey, cached);
+    image.hidden = true;
+    status.textContent = window.wrelayT("image_card_preview_failed");
+    status.hidden = false;
+    placeScheduledMessageCardPreview(anchor, preview);
+  };
+  image.hidden = false;
+  image.src = cached.objectUrl;
+  placeScheduledMessageCardPreview(anchor, preview);
+}
+
+async function showScheduledMessageCardPreview(anchor) {
+  if (!anchor || anchor.disabled || settings?.image_card_enabled === false) return;
+  const message = scheduledMessageForPreviewButton(anchor);
+  if (!message) return;
+  const preview = ensureScheduledMessageCardPreview();
+  if (preview._anchor === anchor && !preview.hidden) return;
+  const cacheKey = scheduledMessageCardPreviewKey(message);
+  const cached = getCachedScheduledMessageCardPreview(cacheKey);
+  closeScheduledMessageCardPreview();
+  const requestId = (preview._requestId || 0) + 1;
+  preview._requestId = requestId;
+  preview._anchor = anchor;
+  anchor.setAttribute("aria-describedby", preview.id);
+  const image = preview.querySelector("img");
+  const status = preview.querySelector(".scheduled-message-card-preview-status");
+  preview.hidden = false;
+  if (cached) {
+    displayScheduledMessageCardPreviewImage(anchor, preview, image, status, cached, cacheKey, requestId);
+    return;
+  }
+  status.textContent = window.wrelayT("image_card_preview_loading");
+  status.hidden = false;
+  placeScheduledMessageCardPreview(anchor, preview);
+  try {
+    await ensurePanelToken();
+    const response = await fetch(withActiveQQBot("/api/scheduled-message-preview"), {
+      method: "POST",
+      headers: {"X-WRelay-Token": panelToken, "Content-Type": "application/json"},
+      body: JSON.stringify({message: {
+        title: message.title || "",
+        content: message.content || "",
+        image_data: message.image_data || "",
+        image_name: message.image_name || "",
+        attachment_id: message.attachment_id || "",
+        attachment_type: message.attachment_type || "",
+        attachment_mime: message.attachment_mime || "",
+        attachment_name: message.attachment_name || "",
+        attachment_size: Number(message.attachment_size) || 0,
+      }}),
+    });
+    if (preview._requestId !== requestId || preview._anchor !== anchor) return;
+    if (!response.ok) {
+      const result = await response.json().catch(function () { return {}; });
+      const messages = {
+        image_cards_disabled: "enable_image_cards_to_preview",
+        no_image_card: "image_card_preview_unavailable",
+        invalid_preview_media: "image_card_preview_failed",
+        preview_too_large: "image_card_preview_failed",
+      };
+      status.textContent = window.wrelayT(messages[result.code] || "image_card_preview_failed");
+      placeScheduledMessageCardPreview(anchor, preview);
+      return;
+    }
+    const blob = await response.blob();
+    if (preview._requestId !== requestId || preview._anchor !== anchor) return;
+    const objectUrl = URL.createObjectURL(blob);
+    const pageCount = Math.max(1, Number(response.headers.get("X-WRelay-Preview-Pages")) || 1);
+    const rendered = cacheScheduledMessageCardPreview(cacheKey, objectUrl, pageCount);
+    displayScheduledMessageCardPreviewImage(anchor, preview, image, status, rendered, cacheKey, requestId);
+  } catch (_error) {
+    if (preview._requestId !== requestId || preview._anchor !== anchor) return;
+    status.textContent = window.wrelayT("image_card_preview_failed");
+    status.hidden = false;
+    placeScheduledMessageCardPreview(anchor, preview);
+  }
+}
+
+window.addEventListener("scroll", closeScheduledMessageCardPreview, true);
+window.addEventListener("resize", closeScheduledMessageCardPreview);
 
 function openScheduledImagePreview(anchor) {
   const index = Number(anchor && anchor.dataset.messageIndex);
@@ -2893,6 +3225,28 @@ function initScheduledPickers() {
     renderScheduledMessageWorkspace();
     await saveScheduledMessageGroups();
   });
+  if (messageList) messageList.addEventListener("pointerover", function (event) {
+    const button = event.target.closest(".scheduled-group-message-preview");
+    const related = event.relatedTarget;
+    if (!button || button.disabled || (related && related.nodeType && button.contains(related))) return;
+    void showScheduledMessageCardPreview(button);
+  });
+  if (messageList) messageList.addEventListener("pointerout", function (event) {
+    const button = event.target.closest(".scheduled-group-message-preview");
+    const related = event.relatedTarget;
+    if (!button || (related && related.nodeType && button.contains(related))) return;
+    closeScheduledMessageCardPreview();
+  });
+  if (messageList) messageList.addEventListener("focusin", function (event) {
+    const button = event.target.closest(".scheduled-group-message-preview");
+    if (button && !button.disabled) void showScheduledMessageCardPreview(button);
+  });
+  if (messageList) messageList.addEventListener("focusout", function (event) {
+    const button = event.target.closest(".scheduled-group-message-preview");
+    const related = event.relatedTarget;
+    if (!button || (related && related.nodeType && button.contains(related))) return;
+    closeScheduledMessageCardPreview();
+  });
   if (messageList) messageList.addEventListener("click", function (event) {
     const action = event.target.closest(".scheduled-group-message-edit, .scheduled-group-message-remove");
     if (!action || scheduledMessageSavePending) return;
@@ -3119,6 +3473,31 @@ function renderScheduledMessage(config) {
     activeScheduledMessageGroupId = scheduledMessageGroupsDraft[0] ? scheduledMessageGroupsDraft[0].id : null;
   }
   renderScheduledMessageWorkspace();
+}
+
+function renderScheduledMessageExecutionStatuses(statusConfig) {
+  const list = document.getElementById("scheduledGroupMessageList");
+  if (!list || !statusConfig) return;
+  let messages = Array.isArray(statusConfig.messages) ? statusConfig.messages : [];
+  if (Array.isArray(statusConfig.message_groups)) {
+    const group = statusConfig.message_groups.find(function (item) {
+      return String(item.id) === String(list.dataset.groupId);
+    });
+    messages = group && Array.isArray(group.messages) ? group.messages : [];
+  }
+  const statusById = new Map(messages.map(function (message) {
+    return [String(message.id), message.execution_status];
+  }));
+  list.querySelectorAll("tr[data-id]").forEach(function (row) {
+    const cell = row.querySelector(".scheduled-message-schedule[data-schedule-type='once']");
+    if (!cell) return;
+    const status = statusById.get(String(row.dataset.id));
+    const suffix = status === "sent" ? " · " + window.wrelayT("已执行")
+      : status === "missed" ? " · " + window.wrelayT("已错过")
+      : " · " + window.wrelayT("待发送");
+    const value = (cell.dataset.scheduleBase || "") + suffix;
+    if (cell.textContent !== value) cell.textContent = value;
+  });
 }
 
 function preserveScheduledMessageAttachments(statusConfig, currentConfig) {
@@ -3697,6 +4076,8 @@ if (qqBotWorkspace) {
   qqBotWorkspace.addEventListener("change", async function (event) {
     const previous = settings?._profile_bot || activeQQBotId;
     activeQQBotId = String(event.target.value || "");
+    selectedBotStatusState = "neutral";
+    renderStatusSheenToggle(isStatusSheenEnabled());
     workspaceEpoch += 1;
     document.body.classList.add("workspace-switching");
     beginPanelLoading("正在切换账号…", true);
@@ -4231,6 +4612,7 @@ function renderBilibiliPage() {
   if (overflowPolicy && document.activeElement !== overflowPolicy) {
     overflowPolicy.value = protection.overflow_policy === "oldest" ? "oldest" : "latest";
   }
+  renderDiscordForwardReaction();
   renderBilibiliAutoResolveToggle(!!(settings.bilibili_auto_resolve && settings.bilibili_auto_resolve.enabled));
 }
 
@@ -7163,12 +7545,32 @@ document.getElementById("filterSave").addEventListener("click", async function (
 });
 
 async function saveAndReloadWithImageCard(changes) {
+  if (!settings) return false;
   const original = settings;
   const previous = Object.fromEntries(Object.keys(changes).map(key => [key, original[key]]));
+  const epoch = workspaceEpoch;
   Object.assign(original, changes);
   let saved = false;
   try {
-    saved = await saveAndReload();
+    const result = await jpost("/api/settings/save", original);
+    if (epoch !== workspaceEpoch) return false;
+    if (!result || !result.ok) {
+      if (result && result.conflict) {
+        const loaded = result.settings || await jget("/api/settings");
+        if (epoch !== workspaceEpoch) return false;
+        settings = loaded;
+        renderSettings();
+        showAlert(window.wrelayT("配置已刷新"), window.wrelayT("配置已被其他操作修改，当前页面已刷新，请重新确认本次修改。"));
+      } else {
+        showAlert(window.wrelayT("保存失败"), (result && result.msg) || window.wrelayT("配置保存失败"));
+      }
+      return false;
+    }
+    settings = result.settings || await jget("/api/settings");
+    if (epoch !== workspaceEpoch) return false;
+    renderImageCardSettings();
+    renderScheduledMessageWorkspace();
+    saved = true;
     return saved;
   } finally {
     if (!saved && settings === original) {
@@ -7176,6 +7578,8 @@ async function saveAndReloadWithImageCard(changes) {
         if (value === undefined) delete original[key];
         else original[key] = value;
       }
+      renderImageCardSettings();
+      renderScheduledMessageWorkspace();
     }
   }
 }
@@ -7225,12 +7629,14 @@ function collectQQBotRows() {
 function renderQQBotRows() {
   const body = document.getElementById("qqConfigBots");
   body.innerHTML = qqBotDraft.map(function (bot, index) {
-    return '<div class="qq-bot-form-row">' +
-      '<label class="credential-enabled"><input type="checkbox" class="qq-bot-enabled" data-i="' + index + '"' + (bot.enabled !== false ? ' checked' : '') + window.wrelayMarkup(' aria-label="启用此 QQ Bot"></label>') +
-      window.wrelayMarkup('<label style="font-size:13px;color:var(--muted);">账号名称<input class="qq-bot-name" data-i="') + index + '" maxlength="80" value="' + escapeHtml(bot.name || "") + '" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;"></label>' +
+    const removeTitle = qqBotDraft.length === 1 && !personalQQConnections.some(item => item.enabled)
+      ? "至少保留一个 Bot" : "删除此 Bot";
+    return window.wrelayMarkup('<div class="qq-bot-form-row">' +
+      '<label class="credential-enabled"><input type="checkbox" class="qq-bot-enabled" data-i="' + index + '"' + (bot.enabled !== false ? ' checked' : '') + ' aria-label="启用此 QQ Bot"></label>' +
+      '<label style="font-size:13px;color:var(--muted);">账号名称<input class="qq-bot-name" data-i="' + index + '" maxlength="80" value="' + escapeHtml(bot.name || "") + '" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;"></label>' +
       '<label style="font-size:13px;color:var(--muted);">AppID<input class="qq-bot-appid" data-i="' + index + '" value="' + escapeHtml(bot.appid || "") + '" autocomplete="off" spellcheck="false" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;"></label>' +
       '<label style="font-size:13px;color:var(--muted);">AppSecret<input class="qq-bot-secret" data-i="' + index + '" type="password" value="' + escapeHtml(bot.secret || "") + '" autocomplete="new-password" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;"></label>' +
-      '<button type="button" class="danger rowicon qq-bot-remove" data-i="' + index + '" aria-label="' + window.wrelayT("删除此 Bot") + '" ' + (qqBotDraft.length === 1 && !personalQQConnections.some(item => item.enabled) ? 'disabled title="' + window.wrelayT("至少保留一个 Bot") + '"' : 'title="' + window.wrelayT("删除此 Bot") + '"') + '>' + mcIcon("delete-2", 16) + '</button></div>';
+      '<button type="button" class="danger rowicon qq-bot-remove" data-i="' + index + '" aria-label="删除此 Bot" title="' + removeTitle + '"' + (removeTitle === "至少保留一个 Bot" ? " disabled" : "") + '>' + mcIcon("delete-2", 16) + '</button></div>');
   }).join("");
   body.querySelectorAll(".qq-bot-remove").forEach(function (button) {
     button.addEventListener("click", function () {
@@ -8088,6 +8494,7 @@ document.addEventListener("click", async function (e) {
   }
   if (btn.classList.contains("modal-x") || btn.dataset.close) {
     const closeMap = {
+      applicationModal: function () { document.getElementById("applicationModal").style.display = "none"; document.getElementById("btnApplicationMore").focus(); },
       runtimeLogModal: function () { document.getElementById("runtimeLogModal").style.display = "none"; },
       confirmModal: hideConfirm,
       bilibiliSourceModal: closeBilibiliSourceModal,
@@ -8116,6 +8523,18 @@ document.addEventListener("click", async function (e) {
   if (btn.dataset.hint) {
     const tip = document.getElementById(btn.dataset.hint);
     showAlert(btn.dataset.title, (tip && tip.textContent) || window.wrelayT("当前无附加说明。"));
+    return;
+  }
+  if (btn.id === "btnApplicationMore") {
+    document.getElementById("applicationModal").style.display = "flex";
+    document.querySelector('#applicationModal .modal-x').focus();
+    return;
+  }
+  if (btn.id === "btnUninstallWRelay") {
+    const api = window.pywebview && window.pywebview.api;
+    let opened = false;
+    try { opened = !!(api && api.open_installed_apps && await api.open_installed_apps()); } catch (err) {}
+    if (!opened) showAlert(window.wrelayT("uninstall_wrelay"), window.wrelayT("uninstall_help"));
     return;
   }
   if (btn.id === "btnBilibiliProtection") {
@@ -8188,7 +8607,7 @@ document.addEventListener("click", async function (e) {
     }
     return;
   }
-  if (["btnMaintenanceOpen", "btnMaintenanceBanner"].includes(btn.id)) { openBackupRestore(); return; }
+  if (btn.id === "btnMaintenanceBanner") { openBackupRestore(); return; }
   if (["btnAutoBackupToggle", "btnAutoBackupNow", "btnAutoBackupRestore"].includes(btn.id)) { await runMaintenanceAction(btn); return; }
   if (btn.id === "btnBackupExport") {
     try { await exportBackup(); } catch (err) { showAlert(window.wrelayT("导出备份"), err.message || window.wrelayT("导出失败")); }
@@ -8619,6 +9038,9 @@ document.addEventListener("click", async function (e) {
     renderAutostart(stateButton, r && r.ok ? !!r.enabled : stateButton.dataset.on === "1");
     stateButton.disabled = false;
     btn.disabled = false;
+  } else if (btn.id === "btnDiscordForwardReaction") {
+    settings.discord_forward_reaction = btn.dataset.on !== "1";
+    await saveAndReload();
   } else if (btn.id === "btnBilibiliAutoResolveToggle") {
     settings.bilibili_auto_resolve = settings.bilibili_auto_resolve || {};
     settings.bilibili_auto_resolve.enabled = btn.dataset.on !== "1";
@@ -8678,6 +9100,7 @@ document.addEventListener("click", async function (e) {
 });
 
 const keyboardModalClosers = {
+  applicationModal: function () { document.getElementById("applicationModal").style.display = "none"; document.getElementById("btnApplicationMore").focus(); },
   personalQQModal: function () { window.WRelayPersonalQQ.close(); },
   confirmModal: hideConfirm,
   bilibiliSourceModal: closeBilibiliSourceModal,
@@ -9057,12 +9480,8 @@ async function refreshStatus() {
     latestStatus = st;
     renderStatus(st);
     if (processChanged) void refreshWatchedChainStatuses();
-    if (st.scheduled_message !== undefined && settings && !scheduledMessageEditorFocused() && !scheduledMessageTargetPickerOpen && !scheduledMessageGroupRenameActive) {
-      settings.scheduled_message = preserveScheduledMessageAttachments(
-        st.scheduled_message,
-        settings.scheduled_message,
-      );
-      renderScheduledMessage(settings.scheduled_message);
+    if (st.scheduled_message_status && !scheduledMessageEditorFocused() && !scheduledMessageTargetPickerOpen && !scheduledMessageGroupRenameActive) {
+      renderScheduledMessageExecutionStatuses(st.scheduled_message_status);
     }
   } catch (err) {
     const badge = document.getElementById("badge");

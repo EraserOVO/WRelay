@@ -170,8 +170,9 @@ def _retry_after_seconds(response, fallback):
 
 
 async def _request(url, params, proxy, retry_delay):
-    global _last_request
+    global _last_request, _client, _proxy_client, _proxy_address
     host = httpx.URL(url).host
+    pool_retried = False
     while True:
         async with _request_lock:
             now = time.monotonic()
@@ -182,7 +183,21 @@ async def _request(url, params, proxy, retry_delay):
                 if delay > 0:
                     await asyncio.sleep(delay)
                 _last_request = time.monotonic()
-                response = await (await _client_instance(proxy)).get(url, params=params)
+                client = await _client_instance(proxy)
+                try:
+                    response = await client.get(url, params=params)
+                except httpx.PoolTimeout:
+                    # No other Steam request can use this client while the lock
+                    # is held. Discard a stuck pool before trying it once more.
+                    if proxy:
+                        _proxy_client = _proxy_address = None
+                    else:
+                        _client = None
+                    await client.aclose()
+                    if pool_retried:
+                        raise
+                    pool_retried = True
+                    continue
                 if response.status_code == 429:
                     wait = _retry_after_seconds(response, retry_delay)
                     _host_cooldowns[host] = time.monotonic() + wait

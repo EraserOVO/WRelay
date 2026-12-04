@@ -271,17 +271,30 @@ async def send_with_buttons(bot, event, content, rows, fallback=None):
             pages = await group_reply_card("消息", plain)
             if pages:
                 for index, data in enumerate(pages, 1):
-                    await bot.send(event, Message([MessageSegment.file_image(data, f"wrelay-reply-{index}.png")]))
+                    await send_event_message(
+                        bot, event,
+                        Message([MessageSegment.file_image(data, f"wrelay-reply-{index}.png")]),
+                    )
                 return False
-        await bot.send(event, plain)
+        await send_event_message(bot, event, plain)
         return False
     try:
-        await bot.send(event, message)
+        await send_event_message(bot, event, message)
         return True
     except Exception:
         logger.exception("发送 QQ 按钮消息失败，回退为纯文本")
-        await bot.send(event, plain)
+        await send_event_message(bot, event, plain)
         return False
+
+
+async def send_event_message(bot, event, message):
+    """官方 QQ 群消息直接发送到群，不附加原事件回复或发言人提及。"""
+    if isinstance(event, GroupMessageCreateEvent):
+        send_to_group = getattr(bot, "send_to_group", None)
+        if callable(send_to_group):
+            await send_to_group(group_openid=event.group_openid, message=message)
+            return
+    await bot.send(event, message)
 
 
 def titled_markdown(title, content):
@@ -341,6 +354,7 @@ async def group_reply_card(title, content, *, result_targets=()):
             CardSource("WRelay", str(title), box_numbered_lines=title == "转发群列表",
                        box_first_line=bool(registration_code),
                        small_body=title in ("转发结果", "消息", "机器人重启", "WRelay 转发失败"),
+                       body_font_size=20 if title in ("WRelay菜单", "机器人状态") else 0,
                        result_targets=tuple(result_targets)),
             options, parts, parts, [], header_parts=0
         )
@@ -360,27 +374,35 @@ async def send_titled_reply(bot, event, title, content, rows=None, *, result_tar
         pages = await group_reply_card(title, content, result_targets=result_targets)
         if pages:
             for index, data in enumerate(pages, 1):
-                await bot.send(event, Message([MessageSegment.file_image(data, f"wrelay-reply-{index}.png")]))
+                await send_event_message(
+                    bot, event,
+                    Message([MessageSegment.file_image(data, f"wrelay-reply-{index}.png")]),
+                )
             return False
     message = markdown_message(markdown, rows)
     try:
         if message is None:
-            await bot.send(event, Message([MessageSegment.markdown(markdown)]))
+            plain = str(content or "").strip()
+            if plain.startswith("【") and "】" in plain.splitlines()[0]:
+                plain = "\n".join(plain.splitlines()[1:]).strip()
+            if plain.splitlines() and plain.splitlines()[0].strip() == str(title).strip():
+                plain = "\n".join(plain.splitlines()[1:]).strip()
+            await send_event_message(bot, event, str(title) + ("\n" + plain if plain else ""))
         else:
-            await bot.send(event, message)
+            await send_event_message(bot, event, message)
         return bool(rows)
     except Exception:
         logger.exception("发送带标题的 QQ 回复失败，回退为纯文本")
         if rows:
             try:
-                await bot.send(event, Message([MessageSegment.markdown(markdown)]))
+                await send_event_message(bot, event, Message([MessageSegment.markdown(markdown)]))
                 return False
             except Exception:
                 logger.exception("发送带标题的 QQ Markdown 回退消息失败")
         plain = str(content or "").strip()
         if plain.startswith("【") and "】" in plain.splitlines()[0]:
             plain = "\n".join(plain.splitlines()[1:]).strip()
-        await bot.send(event, str(title) + ("\n" + plain if plain else ""))
+        await send_event_message(bot, event, str(title) + ("\n" + plain if plain else ""))
         return False
 
 

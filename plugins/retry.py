@@ -762,6 +762,31 @@ def get_retry_status(bot_id=None):
     }
 
 
+async def _react_to_forwarded_discord_message(channel_id, message_id):
+    """Best-effort acknowledgement after an actual successful QQ delivery."""
+    from nonebot import get_bots
+    from nonebot.adapters.discord import Bot as DiscordBot
+    from plugins.config import get_discord_forward_reaction_enabled
+
+    try:
+        if not await asyncio.to_thread(get_discord_forward_reaction_enabled):
+            return
+        bots = [bot for bot in get_bots().values() if isinstance(bot, DiscordBot)]
+        for bot in bots:
+            try:
+                await asyncio.wait_for(bot.call_api("create_reaction", channel_id=int(channel_id),
+                                                    message_id=int(message_id), emoji="✅"), timeout=5)
+                return
+            except Exception as exc:
+                logger.warning("Discord 转发表情失败: 频道={} 消息={} 错误={}",
+                               channel_id, message_id, type(exc).__name__)
+        if not bots:
+            logger.warning("Discord 转发表情失败: 频道={} 消息={} Discord Bot 未连接", channel_id, message_id)
+    except Exception as exc:
+        logger.warning("Discord 转发表情失败: 频道={} 消息={} 错误={}",
+                       channel_id, message_id, type(exc).__name__)
+
+
 async def send_and_record(
     channel_id,
     message_id,
@@ -911,6 +936,10 @@ async def send_and_record(
                 message_id,
                 deduplicated_groups,
             )
+
+        if (success_groups and not idempotency_key and channel_value.isascii() and channel_value.isdecimal()
+                and message_value.isascii() and message_value.isdecimal()):
+            await _react_to_forwarded_discord_message(channel_value, message_value)
 
         return SendResult(
             ok_map,
