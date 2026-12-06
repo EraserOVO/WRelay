@@ -14,11 +14,13 @@ let uploads = 0;
 
 function getElementById(id) {
   if (id === "scheduledMessageContentModal") return modal;
+  if (id === "scheduledMessageCardPreview") return null;
   if (!elements.has(id)) elements.set(id, {innerHTML: "", textContent: "", dataset: {}});
   return elements.get(id);
 }
 
 const context = vm.createContext({
+  window: {addEventListener() {}, wrelayT: value => value, wrelayMarkup: value => value},
   document: {
     getElementById,
     querySelector: () => ({focus() { focused = draft()[0]?.content; }}),
@@ -32,6 +34,7 @@ const context = vm.createContext({
   groupInActiveQQBotWorkspace: () => true,
   syncHeaderAll: () => {},
   scheduledLocalDateTimeValue: () => "2030-01-01T09:00",
+  formatScheduledDateTime: value => value,
   renderScheduledMessageEditor: () => {},
   readScheduledMessageEditor: () => structuredClone(draft()),
   closeScheduledImagePreview: () => {},
@@ -52,17 +55,55 @@ function load(start, end) {
 }
 
 const handlers = {};
-for (const id of ["scheduledGroupMessageList", "scheduledMessageEntries", "scheduledMessageAllEnabled"]) {
+for (const id of ["scheduledGroupMessageList", "scheduledMessageEntries", "scheduledMessageAllEnabled", "scheduledGroupTargetList"]) {
   getElementById(id).addEventListener = (event, handler) => { handlers[id + ":" + event] = handler; };
 }
-load("const SCHEDULED_TARGET_MODES", "function pillSwitchMarkup(");
-load("function renderScheduledMessageWorkspace(", "async function saveScheduledMessageGroups(");
-load("function scheduledMessageAttachment(", "function openScheduledImagePreview(");
-load("function newScheduledMessage(", "function scheduledOptionMarkup(");
-load("function openScheduledMessageEditor(", "async function uploadScheduledMessageAttachment(");
-load("function preserveScheduledMessageAttachments(", "// ---------- 转发组");
-load('  const messageList = document.getElementById("scheduledGroupMessageList");', '  const targetList = document.getElementById("scheduledGroupTargetList");');
-load('  document.getElementById("scheduledMessageEntries").addEventListener("change", async', '  document.getElementById("scheduledMessageContentConfirm").addEventListener');
+evaluate(fs.readFileSync(path.join(__dirname, "../panel/web/scheduled-model.js"), "utf8"));
+evaluate(`const SCHEDULED_TARGET_MODES = ["groups", "forward_group", "all"];
+let scheduledMessageDraft = null, scheduledMessageEditorTarget = null, scheduledMessageSavePending = false;
+let scheduledMessageGroupsDraft = [], activeScheduledMessageGroupId = null;
+let scheduledMessageTargetPickerOpen = false, scheduledMessageGroupRenameActive = false;
+const {newScheduledMessage, normalizeScheduledMessages, normalizeScheduledMessageGroups, preserveScheduledMessageAttachments,
+  activeScheduledMessageGroup, resolveScheduledMessageTarget, scheduledAttachmentBytesExcept, scheduledMessageGroupTargetSelection,
+  scheduledTargetEnabled, setScheduledTargetEnabled} = createScheduledModel({getSettings: () => settings, scheduledLocalDateTimeValue, SCHEDULED_TARGET_MODES,
+  getGroupsDraft: () => scheduledMessageGroupsDraft, getActiveGroupId: () => activeScheduledMessageGroupId,
+  getWorkspaceEpoch: () => workspaceEpoch, scheduledMessageAttachmentBytes: message => scheduledMessageAttachmentBytes(message)});`);
+evaluate(fs.readFileSync(path.join(__dirname, "../panel/web/scheduled-workspace-view.js"), "utf8"));
+evaluate(`var {renderScheduledMessageWorkspace} = createScheduledWorkspaceView({
+  getGroupsDraft: () => scheduledMessageGroupsDraft, getRenameActive: () => scheduledMessageGroupRenameActive, getSettings: () => settings,
+  closeScheduledMessageCardPreview: () => closeScheduledMessageCardPreview(), activeScheduledMessageGroup, escapeHtml, mcIcon,
+  SVG_PLAY, SVG_PAUSE, SVG_PEN, SVG_TRASH, SVG_GRIP, formatScheduledDateTime,
+  scheduledMessageAttachment: message => scheduledMessageAttachment(message), groupInActiveQQBotWorkspace,
+  scheduledMessageGroupTargetSelection, scheduledTargetEnabled, renderIdCell: value => renderIdCell(value), syncHeaderAll,
+});`);
+evaluate(fs.readFileSync(path.join(__dirname, "../panel/web/scheduled-preview.js"), "utf8"));
+evaluate('var {scheduledMessageAttachment, scheduledMessageAttachmentBytes, closeScheduledMessageCardPreview} = createScheduledPreview({getGroups: () => [], getDraft: () => [], getSettings: () => settings, getPanelToken: () => "", currentQQBotId: () => "", scheduledImageDataSize: () => 0, ensurePanelToken: async () => {}, withActiveQQBot: value => value});');
+evaluate("let scheduledAttachmentUploadPending = false;");
+load("function scheduledImageDataSize(", "async function uploadScheduledMessageAttachment(");
+evaluate(fs.readFileSync(path.join(__dirname, "../panel/web/scheduled-editor.js"), "utf8"));
+evaluate(`var {openScheduledMessageEditor, closeScheduledMessageEditor, saveScheduledMessageRows, confirmScheduledMessageEditor} = createScheduledEditor({
+  getEditorTarget: () => scheduledMessageEditorTarget, setEditorTarget: value => { scheduledMessageEditorTarget = value; },
+  setDraft: value => { scheduledMessageDraft = value; }, getSavePending: () => scheduledMessageSavePending,
+  setSavePending: value => { scheduledMessageSavePending = value; }, getUploadPending: () => scheduledAttachmentUploadPending,
+  getWorkspaceEpoch: () => workspaceEpoch, getSettings: () => settings, resolveScheduledMessageTarget, newScheduledMessage,
+  renderScheduledMessageEditor, readScheduledMessageEditor, closeScheduledImagePreview, saveScheduledMessageGroups,
+  renderScheduledMessageWorkspace, showAlert, scheduledMessageAttachment, scheduledAttachmentBytesExcept, scheduledMessageAttachmentBytes,
+});`);
+evaluate(fs.readFileSync(path.join(__dirname, "../panel/web/scheduled-list.js"), "utf8"));
+evaluate(`createScheduledList({
+  getWorkspaceEpoch: () => workspaceEpoch, getSavePending: () => scheduledMessageSavePending,
+  activeScheduledMessageGroup, resolveScheduledMessageTarget, renderScheduledMessageWorkspace, saveScheduledMessageGroups,
+  showScheduledMessageCardPreview: () => {}, closeScheduledMessageCardPreview, showAlert,
+  openScheduledMessageEditor, scheduledMessageAttachment, showConfirmDlg, saveScheduledMessageRows,
+}).initScheduledList();`);
+evaluate(fs.readFileSync(path.join(__dirname, "../panel/web/scheduled-attachment-editor.js"), "utf8"));
+evaluate(`var {handleScheduledEntryChange} = createScheduledAttachmentEditor({
+  getUploadPending: () => scheduledAttachmentUploadPending, setUploadPending: value => { scheduledAttachmentUploadPending = value; },
+  getDraft: () => scheduledMessageDraft, setDraft: value => { scheduledMessageDraft = value; }, getEditorTarget: () => scheduledMessageEditorTarget,
+  readScheduledMessageEditor, resolveScheduledMessageTarget, scheduledAttachmentBytesExcept, uploadScheduledMessageAttachment,
+  renderScheduledMessageEditor, showAlert, updateScheduledWeekdayPickerDisplay: () => {}, updateScheduledMessageEntryVisibility: () => {},
+});`);
+handlers["scheduledMessageEntries:change"] = context.handleScheduledEntryChange;
 
 function draft() { return evaluate("scheduledMessageDraft"); }
 function groups() { return evaluate("scheduledMessageGroupsDraft"); }
@@ -189,13 +230,15 @@ async function run() {
     {id: "m2", content: "video removed"}];
   const previous = {message_groups: [{id: "g1", messages: oldMessages}]};
   const status = {message_groups: [{id: "g1", messages: statusMessages}]};
-  const merged = context.preserveScheduledMessageAttachments(status, previous).message_groups[0].messages;
+  context.status = status; context.previous = previous;
+  const merged = evaluate("preserveScheduledMessageAttachments(status, previous)").message_groups[0].messages;
   assert.equal(merged[0].image_data, undefined, "A newly inserted row must not inherit the old first row's image");
   assert.equal(merged[1].image_data, oldMessages[0].image_data);
   assert.equal(merged[2].attachment_id, undefined, "A removed attachment must not reappear after refresh");
   const legacyPrevious = {messages: oldMessages, message_groups: []};
   const legacyStatus = {messages: statusMessages, message_groups: []};
-  const legacyMerged = context.preserveScheduledMessageAttachments(legacyStatus, legacyPrevious).messages;
+  context.legacyStatus = legacyStatus; context.legacyPrevious = legacyPrevious;
+  const legacyMerged = evaluate("preserveScheduledMessageAttachments(legacyStatus, legacyPrevious)").messages;
   assert.equal(legacyMerged[1].image_data, oldMessages[0].image_data, "Empty groups must preserve legacy image data by message ID");
   assert.equal(legacyMerged[1].image_name, "legacy.png");
   assert.equal(legacyMerged[0].image_data, "", "New legacy rows must not inherit another row's image");

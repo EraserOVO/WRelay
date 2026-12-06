@@ -140,6 +140,51 @@ async def _exercise_duplicate_targets(tmp):
     print("PASS - 重复目标在并发占用前归一化，真实失败仍正确保留重试")
 
 
+async def _exercise_stale_receipt_read(tmp):
+    _set_database(Path(tmp) / "stale-read.sqlite3")
+    original_lookup = retry.get_cross_source_delivered_groups
+    captured = asyncio.Event()
+    resume = asyncio.Event()
+    sender = mock.AsyncMock(side_effect=lambda _text, _media, groups, **_kw: {group: True for group in groups})
+    cursors = {}
+
+    async def delayed_lookup(key, groups):
+        result = await original_lookup(key, groups)
+        if asyncio.current_task().get_name() == "stale-reader" and not captured.is_set():
+            captured.set()
+            await resume.wait()
+        return result
+
+    with mock.patch.object(retry, "get_cross_source_delivered_groups", new=delayed_lookup), \
+            mock.patch.object(retry, "send_relay_message", new=sender), \
+            mock.patch.object(retry, "update_last_messages", new=_cursor_writer(cursors)), \
+            mock.patch.object(retry, "_purge_delivered_async", new=mock.AsyncMock()):
+        delayed = asyncio.create_task(retry.send_and_record(
+            "x_rss:source-b", "250", ["text"], [], ["G1", "G2"], idempotency_key="x:250"),
+            name="stale-reader")
+        await asyncio.wait_for(captured.wait(), 2)
+        first = await retry.send_and_record(
+            "x_rss:source-a", "250", ["text"], [], ["G1"], idempotency_key="x:250")
+        resume.set()
+        second = await asyncio.wait_for(delayed, 2)
+    assert first.sent_groups == {"G1"}
+    assert second.deduplicated_groups == {"G1"} and second.sent_groups == {"G2"}
+    assert [call.args[2] for call in sender.await_args_list] == [["G1"], ["G2"]]
+    assert cursors["x_rss:source-b"] == {"G1": "250", "G2": "250"}
+    sender = mock.AsyncMock()
+    cursors = {}
+    with mock.patch.object(retry, "get_cross_source_delivered_groups", new=mock.AsyncMock(side_effect=[set(), {"G1"}])), \
+            mock.patch.object(retry, "send_relay_message", new=sender), \
+            mock.patch.object(retry, "update_last_messages", new=_cursor_writer(cursors)), \
+            mock.patch.object(retry, "_purge_delivered_async", new=mock.AsyncMock()):
+        all_delivered = await retry.send_and_record(
+            "x_rss:source-c", "251", ["text"], [], ["G1"], idempotency_key="x:251")
+    assert all_delivered.deduplicated_groups == {"G1"}
+    assert cursors["x_rss:source-c"]["G1"] == "251"
+    sender.assert_not_awaited()
+    print("PASS - 取得发送标记后复查回执，旧读取不会造成跨来源重复")
+
+
 async def _exercise_database_failure_fallback(tmp):
     _set_database(Path(tmp) / "database-failure.sqlite3")
     with mock.patch.object(
@@ -374,6 +419,7 @@ async def _run():
     with tempfile.TemporaryDirectory(prefix="wrelay_cross_source_dedup_") as tmp:
         await _exercise_shared_send_gate(tmp)
         await _exercise_concurrent_sources(tmp)
+        await _exercise_stale_receipt_read(tmp)
         await _exercise_duplicate_targets(tmp)
         await _exercise_database_failure_fallback(tmp)
         await _exercise_volatile_cache_bounds(tmp)

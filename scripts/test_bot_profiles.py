@@ -4,6 +4,7 @@ import io
 import json
 import sys
 import tempfile
+import threading
 import zipfile
 import importlib.util
 from importlib.machinery import SourceFileLoader
@@ -18,7 +19,7 @@ from nonebot import logger
 from plugins import bot_profiles as store, config
 from plugins.json_io import ConcurrentWriteError, json_file_lock, _atomic_write_json_unlocked
 from plugins.settings_model import SettingsModel, validate_settings
-from plugins.profile_runtime import RSSProfiles
+from plugins.profile_runtime import RSSProfiles, runtime_file, runtime_value
 from panel.profile_api import portable, prepare
 from panel.backup_restore import BackupRestoreService
 import httpx
@@ -124,6 +125,70 @@ async def main():
             assert config.get_x_forwarding_groups() == []
             assert config.get_bilibili_forwarding_groups() == []
             assert config.get_youtube_forwarding_groups() == []
+        with mock.patch.object(config, "SETTINGS_FILE", path), store.scope("111"), \
+                mock.patch.object(store, "read", wraps=store.read) as read_profile:
+            first = config._load_settings()
+            first["x_rss_sources"][0]["name"] = "mutated locally"
+            second = config._load_settings()
+            assert second["x_rss_sources"][0]["name"] != "mutated locally"
+            assert read_profile.call_count == 1
+            profile_file = Path(store.profile_path(path, "111"))
+            original_profile = profile_file.read_bytes()
+            profile_file.write_bytes(b"{invalid")
+            try:
+                config._load_settings()
+                raise AssertionError("corrupt account reused cached permissions")
+            except ValueError:
+                pass
+            profile_file.write_bytes(original_profile)
+            config._load_settings()
+            assert read_profile.call_count == 3
+        print("PASS - scoped settings cache returns copies and invalidates on corruption and repair")
+        with mock.patch.object(config, "SETTINGS_FILE", path), store.scope("111"):
+            old_snapshot = config._load_settings()
+            updated = store.read(path, "111")
+            updated["qq_group_openids"][0]["enabled"] = False
+            store.save(path, updated)
+            assert config._load_settings()["qq_group_openids"][0]["enabled"] is False
+            updated["qq_group_openids"][0]["enabled"] = old_snapshot["qq_group_openids"][0]["enabled"]
+            store.save(path, updated)
+        started, release = threading.Event(), threading.Event()
+        results = []
+        original_read = store.read
+        first_read = True
+        def delayed_read(*args, **kwargs):
+            nonlocal first_read
+            value = original_read(*args, **kwargs)
+            if first_read:
+                first_read = False
+                started.set()
+                if not release.wait(5):
+                    raise AssertionError("timed out waiting for concurrent settings update")
+            return value
+        def reader():
+            with store.scope("111"):
+                results.append(config._load_settings())
+        with mock.patch.object(config, "SETTINGS_FILE", path), mock.patch.object(store, "read", side_effect=delayed_read):
+            with config._settings_cache_lock:
+                config._profile_settings_cache.clear()
+            worker = threading.Thread(target=reader)
+            worker.start()
+            try:
+                assert started.wait(5)
+                latest = original_read(path, "111")
+                latest["x_rss_sources"][0]["name"] = "concurrent update"
+                store.save(path, latest)
+                with store.scope("111"):
+                    assert config._load_settings()["x_rss_sources"][0]["name"] == "concurrent update"
+            finally:
+                release.set()
+                worker.join(5)
+            assert not worker.is_alive() and results
+            with store.scope("111"):
+                assert config._load_settings()["x_rss_sources"][0]["name"] == "concurrent update"
+            latest["x_rss_sources"][0]["name"] = old_snapshot["x_rss_sources"][0]["name"]
+            store.save(path, latest)
+        print("PASS - global permissions invalidate cache and concurrent older reads cannot overwrite newer snapshots")
         broken = Path(store.profile_path(path, "111"))
         valid = broken.read_bytes()
         broken.write_text("bad", encoding="utf-8")
@@ -149,11 +214,11 @@ async def main():
         seen = []
         async def operation():
             owner = store.CURRENT.get()
-            ns["_posts_cache"]["alice"] = owner
-            ns["_runtime_status"]["owner"] = owner
-            seen.append((owner, ns["X_STATE_FILE"]))
+            runtime_value("_posts_cache", ns["_posts_cache"])["alice"] = owner
+            runtime_value("_runtime_status", ns["_runtime_status"])["owner"] = owner
+            seen.append((owner, runtime_file("X_STATE_FILE", ns["X_STATE_FILE"])))
             await asyncio.sleep(0)
-            assert ns["_posts_cache"]["alice"] == owner
+            assert runtime_value("_posts_cache", ns["_posts_cache"])["alice"] == owner
         with mock.patch.object(config, "SETTINGS_FILE", path):
             await asyncio.gather(runtime.call("111", operation), runtime.call("222", operation))
         assert seen[0][1] != seen[1][1]
@@ -167,10 +232,12 @@ async def main():
         with mock.patch.object(config, "SETTINGS_FILE", path), mock.patch("plugins.sender.get_qq_bots", return_value={"111": object(), "222": object()}), mock.patch("plugins.personal_qq.connected_bots", return_value={}):
             seen.clear()
             await runtime.poll(operation)
-            assert [owner for owner, _ in seen] == ["111", "222"]
+            await asyncio.gather(*runtime.poll_jobs.values())
+            assert {owner for owner, _ in seen} == {"111", "222"}
             assert runtime.next["111"] > runtime.next["222"]
             seen.clear()
             await runtime.poll(operation)
+            await asyncio.gather(*runtime.poll_jobs.values())
             assert not seen
             runtime.states["111"]["_runtime_status"]["source_health"] = [{"id": "alice", "name": "Alice", "consecutive_failures": 3}]
             status = await runtime.status_all()
@@ -180,7 +247,7 @@ async def main():
         async def long_operation():
             started.set()
             await finish.wait()
-            assert store.CURRENT.get() == "111" and "official_111" in ns["X_STATE_FILE"]
+            assert store.CURRENT.get() == "111" and "official_111" in runtime_file("X_STATE_FILE", ns["X_STATE_FILE"])
         with mock.patch.object(config, "SETTINGS_FILE", path):
             task = asyncio.create_task(runtime.call("111", long_operation))
             await started.wait()
@@ -188,8 +255,8 @@ async def main():
             await asyncio.sleep(0)
             task.cancel()
             waiting = asyncio.create_task(runtime.call("222", operation))
-            await asyncio.sleep(0)
-            assert not waiting.done()
+            await asyncio.wait_for(waiting, timeout=2)
+            assert not task.done()
             finish.set()
             await asyncio.gather(task, waiting, return_exceptions=True)
             assert task.cancelled() and waiting.exception() is None
@@ -240,6 +307,7 @@ async def main():
             spec.loader.exec_module(panel)
         finally:
             sys.stdout, sys.stderr = old_stdout, old_stderr
+        panel._ensure_bot_code_compatible = lambda: None
         with mock.patch.object(panel, "SETTINGS_FILE", path), mock.patch.object(panel, "_ensure_bot_profiles", return_value=None):
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=panel.app), base_url="http://127.0.0.1") as client:
                 endpoint = "/api/bot-profile/import?bot_id=222"

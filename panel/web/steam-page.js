@@ -1,4 +1,5 @@
-(function () {
+function createSteamPage({qqWorkspaceShared, currentQQBotId, groupInActiveQQBotWorkspace, editGroupDetails, showAlert, showConfirmSelect, showConfirmDlg, setConfirmButtons, setConfirmAction, renderIdCell, saveAndReload, openRegistrationReview, mcIcon}) {
+  const getSettings = () => qqWorkspaceShared.getSettings();
   const $ = id => document.getElementById(id);
   let draft = null, draftRevision = "", draftOwner = "", draftBase = "", draftDirty = false, draftConflict = false, activeGroupId = "";
   let draftSaveTimer = 0, draftSavePromise = null, draftEditVersion = 0, draftSaveError = "", draftSaveInFlight = false;
@@ -26,13 +27,13 @@
   }
   function draftActionOwner() {
     const owner = draftOwner, activeBotId = currentQQBotId();
-    return () => draft && draftOwner === owner && (settings._profile_bot || "") === owner && currentQQBotId() === activeBotId;
+    return () => draft && draftOwner === owner && (getSettings()._profile_bot || "") === owner && currentQQBotId() === activeBotId;
   }
   async function editRegisteredGroup(target) {
     const isCurrentOwner = draftActionOwner();
     const targetId = String(target.openid);
     if (!await flushDraftSave() || !isCurrentOwner()) return;
-    const current = (settings.qq_group_openids || []).find(item =>
+    const current = (getSettings().qq_group_openids || []).find(item =>
       String(item.openid) === targetId && groupInActiveQQBotWorkspace(item));
     if (current) editGroupDetails(current);
   }
@@ -69,7 +70,7 @@
     }, {
       defaultChecked: false,
       cardRows: true,
-      rowDeleteIcon: globalThis.mcIcon("delete-2", 14),
+      rowDeleteIcon: mcIcon("delete-2", 14),
       onRowDelete: source => showConfirmDlg(window.wrelayT("删除 Steam 来源"), window.wrelayT("确定从 Steam 配置和所有转发组中删除「") + (source.name || source.value || window.wrelayT("未命名来源")) + "」？", () => {
         draft.sources = draft.sources.filter(item => String(item.id) !== String(source.id));
         draft.groups.forEach(item => { item.sources = item.sources.filter(value => String(value) !== String(source.id)); });
@@ -106,7 +107,7 @@
     body.append(form);
     $("confirmTitle").textContent = window.wrelayT("注册 Steam 来源");
     setConfirmButtons("添加来源", true);
-    confirmAction = () => {
+    setConfirmAction(() => {
       const value = valueInput.value.trim();
       if (!value) { valueInput.focus(); return showAlert(window.wrelayT("无法添加"), window.wrelayT("请填写 AppID 或 Steam 来源地址。")); }
       const isGame = kind.value === "game";
@@ -118,7 +119,7 @@
       };
       draft.sources.push(source);
       markDraftDirty(0); renderSources(); renderGroups();
-    };
+    });
     $("confirmModal").style.display = "flex";
     valueInput.focus();
   }
@@ -138,7 +139,7 @@
     body.append(form);
     $("confirmTitle").textContent = window.wrelayT("编辑来源内容");
     setConfirmButtons("保存", true);
-    confirmAction = () => {
+    setConfirmAction(() => {
       const value = valueInput.value.trim();
       if (!value) { valueInput.focus(); return showAlert(window.wrelayT("无法保存"), window.wrelayT("请填写 AppID 或 Steam 来源地址。")); }
       const current = isCurrentOwner() && draft.sources.find(item => String(item.id) === sourceId);
@@ -146,7 +147,7 @@
       current.name = nameInput.value.trim();
       current.value = value;
       markDraftDirty(0); renderSources(); renderGroups();
-    };
+    });
     $("confirmModal").style.display = "flex";
     nameInput.focus();
   }
@@ -218,7 +219,7 @@
       const parent = node("input"); parent.type = "checkbox";
       parentLabel.append(parent, document.createTextNode(window.wrelayT(category.title)));
       const toggle = node("button", null, "sec steam-filter-group-toggle");
-      toggle.type = "button"; toggle.innerHTML = globalThis.mcIcon("down", 14);
+      toggle.type = "button"; toggle.innerHTML = mcIcon("down", 14);
       toggle.setAttribute("aria-expanded", "false");
       toggle.setAttribute("aria-label", window.wrelayT("展开分类"));
       toggle.title = window.wrelayT("展开分类");
@@ -285,7 +286,7 @@
     }
     $("confirmTitle").textContent = window.wrelayT("内容筛选");
     setConfirmButtons("保存", true);
-    confirmAction = async () => {
+    setConfirmAction(async () => {
       if (draftSavePromise && !await draftSavePromise) return;
       const current = isCurrentOwner() && draft.sources.find(item => String(item.id) === sourceId);
       if (!current) return showAlert(window.wrelayT("无法保存"), window.wrelayT("该 Steam 来源已变化，请刷新后重试。"));
@@ -294,7 +295,7 @@
       Object.assign(current, optionChanges);
       markDraftDirty(null); renderSources(); renderGroups();
       await saveDraftNow();
-    };
+    });
     $("confirmModal").style.display = "flex";
   }
   function addRegisteredGroups() {
@@ -302,7 +303,7 @@
     const group = activeGroup();
     if (!group) return showAlert(window.wrelayT("请稍候"), window.wrelayT("账号配置尚未加载。"));
     const memberIds = new Set((group.groups || []).map(String));
-    const candidates = (settings.qq_group_openids || []).filter(target =>
+    const candidates = (getSettings().qq_group_openids || []).filter(target =>
       groupInActiveQQBotWorkspace(target) && !memberIds.has(String(target.openid))
     );
     if (!candidates.length) return showAlert(window.wrelayT("从已登记项新增"), window.wrelayT("暂无可添加的群"), {emptyState: true});
@@ -336,19 +337,19 @@
 
       const toggle = node("button", null, "fg-toggle rowicon" + (enabled ? "" : " paused"));
       toggle.type = "button"; toggle.title = enabled ? window.wrelayT("暂停该转发组") : window.wrelayT("恢复该转发组"); toggle.setAttribute("aria-label", toggle.title);
-      toggle.innerHTML = globalThis.mcIcon(enabled ? "pause" : "play", 16);
+      toggle.innerHTML = mcIcon(enabled ? "pause" : "play", 16);
       toggle.addEventListener("click", () => { group.enabled = !enabled; markDraftDirty(0); renderGroups(); });
       actions.append(toggle);
 
       const rename = node("button", null, "fgctrl rowicon");
       rename.type = "button"; rename.title = window.wrelayT("重命名转发组"); rename.setAttribute("aria-label", rename.title);
-      rename.innerHTML = globalThis.mcIcon("edit-2", 16);
+      rename.innerHTML = mcIcon("edit-2", 16);
       rename.addEventListener("click", () => {
         const isCurrentOwner = draftActionOwner();
         const groupId = String(group.id);
-        const input = node("input", null, "fg-rename"); input.type = "text"; input.value = group.name || "";
+        const input = createGroupRenameInput(tab, group.name, "重命名转发组");
         input.addEventListener("click", event => event.stopPropagation());
-        name.replaceWith(input); input.focus(); input.select();
+        tab.replaceWith(input); input.focus(); input.select();
         let finished = false;
         const finish = commit => {
           if (finished) return; finished = true;
@@ -372,7 +373,7 @@
       if (draft.groups.length > 1) {
         const remove = node("button", null, "fgctrl rowicon fg-delete");
         remove.type = "button"; remove.title = window.wrelayT("删除转发组"); remove.setAttribute("aria-label", remove.title);
-        remove.innerHTML = globalThis.mcIcon("delete-2", 16);
+        remove.innerHTML = mcIcon("delete-2", 16);
         remove.addEventListener("click", () => {
           if (draft.groups.length <= 1) return;
           const isCurrentOwner = draftActionOwner();
@@ -395,7 +396,7 @@
     if (draft.groups.length < 30) {
       const add = node("button", null, "fgtab-add"); add.id = "steamAddGroup"; add.type = "button";
       add.title = window.wrelayT("添加转发组"); add.setAttribute("aria-label", add.title);
-      add.innerHTML = globalThis.mcIcon("add", 16); add.addEventListener("click", addGroup); list.append(add);
+      add.innerHTML = mcIcon("add", 16); add.addEventListener("click", addGroup); list.append(add);
     }
     list.scrollLeft = priorScroll;
     if (actions.childElementCount) tabs.append(actions);
@@ -413,7 +414,7 @@
     sources.forEach(source => {
       const row = node("tr"); row.dataset.id = source.id;
       const orderCell = node("td", null, "steam-order-cell drag-handle");
-      orderCell.innerHTML = globalThis.mcIcon("menu", 14);
+      orderCell.innerHTML = mcIcon("menu", 14);
       orderCell.title = window.wrelayT("拖拽排序");
       orderCell.setAttribute("aria-label", orderCell.title);
       row.append(orderCell);
@@ -449,11 +450,11 @@
       const actions = node("div", null, "table-actions");
       const filter = node("button", null, "sec rowicon" + (sourceFilterActive(source) ? " filter-active" : ""));
       filter.type = "button"; filter.title = window.wrelayT("筛选"); filter.setAttribute("aria-label", filter.title);
-      filter.innerHTML = globalThis.mcIcon("filter-2", 16); filter.addEventListener("click", () => editSourceFilter(source));
+      filter.innerHTML = mcIcon("filter-2", 16); filter.addEventListener("click", () => editSourceFilter(source));
       const edit = node("button", null, "sec rowicon"); edit.type = "button"; edit.title = window.wrelayT("编辑"); edit.setAttribute("aria-label", edit.title);
-      edit.innerHTML = globalThis.mcIcon("edit-2", 16); edit.addEventListener("click", () => editSource(source));
+      edit.innerHTML = mcIcon("edit-2", 16); edit.addEventListener("click", () => editSource(source));
       const remove = node("button", null, "danger rowicon"); remove.type = "button"; remove.title = window.wrelayT("删除"); remove.setAttribute("aria-label", remove.title);
-      remove.innerHTML = globalThis.mcIcon("delete-2", 16); remove.addEventListener("click", () => {
+      remove.innerHTML = mcIcon("delete-2", 16); remove.addEventListener("click", () => {
         if (!group) return;
         group.sources = group.sources.filter(value => String(value) !== String(source.id));
         markDraftDirty(0); renderSources(); renderGroups();
@@ -473,7 +474,7 @@
     renderGroupTabs();
     const body = $("steamGroups"); body.replaceChildren();
     const group = activeGroup();
-    const availableTargets = new Map((settings.qq_group_openids || [])
+    const availableTargets = new Map((getSettings().qq_group_openids || [])
       .filter(groupInActiveQQBotWorkspace)
       .map(target => [String(target.openid), target]));
     const targets = (group?.groups || []).map(id => availableTargets.get(String(id))).filter(Boolean);
@@ -485,7 +486,7 @@
     targets.forEach(target => {
       const row = node("tr"), orderCell = node("td", null, "steam-order-cell drag-handle");
       row.dataset.id = String(target.openid);
-      orderCell.innerHTML = globalThis.mcIcon("menu", 14);
+      orderCell.innerHTML = mcIcon("menu", 14);
       orderCell.title = window.wrelayT("拖拽排序");
       orderCell.setAttribute("aria-label", orderCell.title);
       row.append(orderCell);
@@ -511,9 +512,9 @@
       const actions = node("td");
       const actionWrap = node("div", null, "table-actions");
       const edit = node("button", null, "sec rowicon"); edit.type = "button"; edit.title = window.wrelayT("编辑"); edit.setAttribute("aria-label", edit.title);
-      edit.innerHTML = globalThis.mcIcon("edit-2", 16); edit.addEventListener("click", () => editRegisteredGroup(target));
+      edit.innerHTML = mcIcon("edit-2", 16); edit.addEventListener("click", () => editRegisteredGroup(target));
       const remove = node("button", null, "danger rowicon"); remove.type = "button"; remove.title = window.wrelayT("删除"); remove.setAttribute("aria-label", remove.title);
-      remove.innerHTML = globalThis.mcIcon("delete-2", 16); remove.addEventListener("click", () => {
+      remove.innerHTML = mcIcon("delete-2", 16); remove.addEventListener("click", () => {
         if (!group) return;
         group.groups = group.groups.filter(value => String(value) !== String(target.openid));
         group.disabled_groups = (group.disabled_groups || []).map(String).filter(value => value !== String(target.openid));
@@ -592,12 +593,12 @@
     return (group.sources || []).map(String).filter(id => sourceIds.has(id));
   }, renderSources);
   bindMemberDrag("#steamGroups", "groups", group => {
-    const targetIds = new Set((settings.qq_group_openids || []).filter(groupInActiveQQBotWorkspace).map(target => String(target.openid)));
+    const targetIds = new Set((getSettings().qq_group_openids || []).filter(groupInActiveQQBotWorkspace).map(target => String(target.openid)));
     return (group.groups || []).map(String).filter(id => targetIds.has(id));
   }, renderGroups);
   function redraw() { renderSources(); renderGroups(); }
   function savedValues() {
-    return {sources: clone(settings.steam_sources || []), groups: clone(settings.steam_forwarding_groups || [])};
+    return {sources: clone(getSettings().steam_sources || []), groups: clone(getSettings().steam_forwarding_groups || [])};
   }
   function prepareDraft(values) {
     values.sources.forEach(source => {
@@ -617,7 +618,7 @@
   function renderPollingSettings() {
     const region = $("steamRegion"), interval = $("steamPollInterval");
     if (region && document.activeElement !== region) {
-      const currentRegion = String(settings.steam_region || "CN").trim().toUpperCase();
+      const currentRegion = String(getSettings().steam_region || "CN").trim().toUpperCase();
       if (currentRegion && !Array.from(region.options).some(option => option.value === currentRegion)) {
         const option = document.createElement("option");
         option.value = currentRegion;
@@ -627,7 +628,7 @@
       region.value = currentRegion || "CN";
     }
     if (interval && document.activeElement !== interval) {
-      const value = Number(settings.steam_poll_interval);
+      const value = Number(getSettings().steam_poll_interval);
       interval.value = value >= 300 ? String(Math.min(value, 86400)) : "900";
     }
   }
@@ -635,24 +636,24 @@
     const regionInput = $("steamRegion"), intervalInput = $("steamPollInterval");
     const region = String(regionInput.value || "").trim().toUpperCase();
     if (!/^[A-Z]{2}$/.test(region) || !Array.from(regionInput.options).some(option => option.value === region)) {
-      regionInput.value = String(settings.steam_region || "CN");
+      regionInput.value = String(getSettings().steam_region || "CN");
       return showAlert(window.wrelayT("无法保存"), window.wrelayT("请选择有效的 Steam 商店地区。"));
     }
     let interval = Number.parseInt(intervalInput.value, 10);
     if (!Number.isInteger(interval) || interval < 300) interval = 300;
     if (interval > 86400) interval = 86400;
     regionInput.value = region; intervalInput.value = String(interval);
-    const previousRegion = settings.steam_region || "CN";
-    const previousInterval = settings.steam_poll_interval || 900;
+    const previousRegion = getSettings().steam_region || "CN";
+    const previousInterval = getSettings().steam_poll_interval || 900;
     if (region === previousRegion && interval === previousInterval) return;
     if (!await flushDraftSave()) return showAlert(window.wrelayT("无法保存"), window.wrelayT("请先处理 Steam 来源或转发组的未完成保存。"));
-    const originalSettings = settings;
-    settings.steam_region = region; settings.steam_poll_interval = interval;
+    const originalSettings = getSettings();
+    getSettings().steam_region = region; getSettings().steam_poll_interval = interval;
     let saved = false;
     try { saved = await saveAndReload(); }
     catch (error) { showAlert(window.wrelayT("保存失败"), window.wrelayT("无法连接管理服务，请稍后重试。")); }
-    if (!saved && settings === originalSettings) {
-      settings.steam_region = previousRegion; settings.steam_poll_interval = previousInterval;
+    if (!saved && getSettings() === originalSettings) {
+      getSettings().steam_region = previousRegion; getSettings().steam_poll_interval = previousInterval;
       renderPollingSettings();
     }
   }
@@ -675,7 +676,7 @@
     if (!draft || !draftDirty) return true;
     if (forceConflict) { draftConflict = false; draftBase = JSON.stringify(savedValues()); }
     if (draftConflict) { draftWarning(); return false; }
-    if (draftOwner !== (settings._profile_bot || "")) {
+    if (draftOwner !== (getSettings()._profile_bot || "")) {
       draftSaveError = "账号配置已变化，请重新加载 Steam 页面后再修改。"; draftWarning(); return false;
     }
     const current = JSON.stringify(savedValues());
@@ -688,26 +689,36 @@
     const owner = draftOwner, version = draftEditVersion;
     const prior = savedValues();
     const next = {sources: clone(draft.sources), groups: clone(draft.groups)};
-    const expected = JSON.stringify(next), originalSettings = settings;
-    settings.steam_sources = next.sources; settings.steam_forwarding_groups = next.groups;
+    const expected = JSON.stringify(next), originalSettings = getSettings();
+    getSettings().steam_sources = next.sources; getSettings().steam_forwarding_groups = next.groups;
     draftSaveError = ""; draftSaveInFlight = true;
     draftSavePromise = (async () => {
       let saved = false;
       try {
         saved = await saveAndReload();
       }
-      catch (error) { draftSaveError = "保存失败，草稿已保留。"; showAlert(window.wrelayT("保存失败"), window.wrelayT("无法连接管理服务，请稍后重试。")); }
-      if (owner !== draftOwner || owner !== (settings._profile_bot || "")) return false;
+      catch (error) {
+        if (owner === draftOwner && owner === (getSettings()._profile_bot || "") && owner === currentQQBotId()) {
+          draftSaveError = "保存失败，草稿已保留。";
+          showAlert(window.wrelayT("保存失败"), window.wrelayT("无法连接管理服务，请稍后重试。"));
+        }
+      }
+      if (owner !== draftOwner || owner !== (getSettings()._profile_bot || "") || owner !== currentQQBotId()) {
+        if (getSettings() === originalSettings) {
+          getSettings().steam_sources = prior.sources; getSettings().steam_forwarding_groups = prior.groups;
+        }
+        return false;
+      }
       if (saved) {
-        draftBase = JSON.stringify(savedValues()); draftRevision = settings._revision || "";
+        draftBase = JSON.stringify(savedValues()); draftRevision = getSettings()._revision || "";
         draftConflict = false; draftSaveError = ""; drafts.delete(owner);
         if (draftEditVersion === version) { draft = prepareDraft(savedValues()); draftDirty = false; }
         else draftDirty = true;
         redraw(); draftWarning();
         return true;
       }
-      if (settings === originalSettings) {
-        settings.steam_sources = prior.sources; settings.steam_forwarding_groups = prior.groups;
+      if (getSettings() === originalSettings) {
+        getSettings().steam_sources = prior.sources; getSettings().steam_forwarding_groups = prior.groups;
       }
       draftBase = JSON.stringify(savedValues());
       draftConflict = draftBase !== expected;
@@ -722,6 +733,12 @@
       if (result && draftDirty && !draftConflict) {
         clearTimeout(draftSaveTimer); draftSaveTimer = setTimeout(() => saveDraftNow(), 0);
       }
+      if (owner !== draftOwner) {
+        renderSteamPage();
+        if (draftDirty && !draftConflict) {
+          clearTimeout(draftSaveTimer); draftSaveTimer = setTimeout(() => saveDraftNow(), 0);
+        }
+      }
     }
     return result;
   }
@@ -735,13 +752,19 @@
     if (draftDirty) return saveDraftNow();
     return true;
   }
+  window.pauseSteamDraftSave = function () { clearTimeout(draftSaveTimer); };
+  window.resumeSteamDraftSave = function () {
+    if (draft && draftOwner === (getSettings()?._profile_bot || "") && draftDirty && !draftConflict && !draftSaveInFlight) {
+      clearTimeout(draftSaveTimer); draftSaveTimer = setTimeout(() => saveDraftNow(), 0);
+    }
+  };
   function openProtectionModal() {
     renderSteamPage();
     if (!draft) return showAlert(window.wrelayT("请稍候"), window.wrelayT("账号配置尚未加载。"));
     const body = $("confirmBody"); body.replaceChildren();
     const form = node("div", null, "bilibili-protection-modal-form");
     const row = node("div", null, "bilibili-protection-modal-row");
-    const protectionSettings = Object.assign({}, defaults, settings.steam_protection || {});
+    const protectionSettings = Object.assign({}, defaults, getSettings().steam_protection || {});
     function numberField(key, label, unit, min, max) {
       const wrapper = node("label", null, "bilibili-protection-modal-field");
       wrapper.append(node("span", window.wrelayT(label)));
@@ -759,8 +782,8 @@
     $("confirmTitle").textContent = window.wrelayT("Steam 投递保护");
     setConfirmButtons("保存", true);
     const owner = draftOwner;
-    confirmAction = async function () {
-      if (!draft || owner !== draftOwner || owner !== (settings._profile_bot || "")) return showAlert(window.wrelayT("保存失败"), window.wrelayT("账号配置已变化，请重新打开设置。"));
+    setConfirmAction(async function () {
+      if (!draft || owner !== draftOwner || owner !== (getSettings()._profile_bot || "")) return showAlert(window.wrelayT("保存失败"), window.wrelayT("账号配置已变化，请重新打开设置。"));
       if (!await flushDraftSave()) return showAlert(window.wrelayT("保存失败"), window.wrelayT("请先处理 Steam 来源或转发组的未完成保存。"));
       const protection = {};
       for (const input of form.querySelectorAll("input[data-key]")) {
@@ -771,33 +794,34 @@
         }
         protection[input.dataset.key] = value;
       }
-      const originalSettings = settings;
-      const previous = clone(settings.steam_protection || defaults);
-      settings.steam_protection = protection;
+      const originalSettings = getSettings();
+      const previous = clone(getSettings().steam_protection || defaults);
+      getSettings().steam_protection = protection;
       let saved = false;
       try { saved = await saveAndReload(); }
       catch (error) { showAlert(window.wrelayT("保存失败"), window.wrelayT("无法连接管理服务，请稍后重试。")); }
-      if (saved && draft && owner === draftOwner && owner === (settings._profile_bot || "")) {
+      if (saved && draft && owner === draftOwner && owner === (getSettings()._profile_bot || "")) {
         draftBase = JSON.stringify(savedValues());
-        draftRevision = settings._revision || "";
+        draftRevision = getSettings()._revision || "";
         draftConflict = false;
         draftWarning();
-      } else if (!saved && settings === originalSettings) {
-        settings.steam_protection = previous;
+      } else if (!saved && getSettings() === originalSettings) {
+        getSettings().steam_protection = previous;
       }
-    };
+    });
     $("confirmModal").style.display = "flex";
   }
-  window.renderSteamPage = function () {
-    if (typeof settings === "undefined" || !settings || !$("steamSourceBody")) return;
+  function renderSteamPage() {
+    if (!getSettings() || !$("steamSourceBody")) return;
     renderPollingSettings();
-    const owner = settings._profile_bot || "", revision = settings._revision || "";
-    if (draftSaveInFlight) { draftRevision = revision; return; }
+    const owner = getSettings()._profile_bot || "", revision = getSettings()._revision || "";
+    if (draftSaveInFlight && draftOwner === owner) { draftRevision = revision; return; }
     const values = savedValues(), current = JSON.stringify(values);
     if (draft && draftOwner !== owner) {
       clearTimeout(draftSaveTimer);
       drafts.set(draftOwner, {draft, base: draftBase, dirty: draftDirty});
       draft = null;
+      draftSaveError = "";
     }
     if (!draft) {
       const saved = drafts.get(owner);
@@ -807,6 +831,7 @@
       draftBase = saved ? saved.base : current;
       draftDirty = saved ? saved.dirty || needsDefaultGroup : needsDefaultGroup;
       draftOwner = owner; draftRevision = revision;
+      if (saved && JSON.stringify(draft) === current) { draftBase = current; draftDirty = false; }
       draftConflict = draftDirty && draftBase !== current;
       if (!draftDirty && draftBase !== current) { draft = prepareDraft(values); draftDirty = !values.groups.length; draftBase = current; }
       redraw(); draftWarning();
@@ -818,7 +843,7 @@
       draftWarning();
       if (draftDirty && !draftConflict) { clearTimeout(draftSaveTimer); draftSaveTimer = setTimeout(() => saveDraftNow(), 0); }
     }
-  };
+  }
   $("steamRegisterSource").addEventListener("click", openSourceRegistration);
   $("steamAddRegisteredSource").addEventListener("click", addRegisteredSources);
   $("steamSourceAllEnabled").addEventListener("change", event => {
@@ -835,7 +860,7 @@
     const group = activeGroup(); if (!group) return;
     const memberIds = new Set((group.groups || []).map(String));
     const disabled = new Set((group.disabled_groups || []).map(String));
-    (settings.qq_group_openids || []).filter(target => memberIds.has(String(target.openid)) && groupInActiveQQBotWorkspace(target)).forEach(target => {
+    (getSettings().qq_group_openids || []).filter(target => memberIds.has(String(target.openid)) && groupInActiveQQBotWorkspace(target)).forEach(target => {
       if (event.target.checked) disabled.delete(String(target.openid)); else disabled.add(String(target.openid));
     });
     group.disabled_groups = Array.from(disabled);
@@ -849,4 +874,6 @@
     clearTimeout(draftSaveTimer); drafts.delete(draftOwner); draft = null; draftDirty = false; draftConflict = false; draftSaveError = ""; renderSteamPage();
   }, "重新加载"));
   renderSteamPage();
-})();
+  return {renderSteamPage};
+}
+window.renderSteamPage = createSteamPage({qqWorkspaceShared, currentQQBotId, groupInActiveQQBotWorkspace, editGroupDetails, showAlert, showConfirmSelect, showConfirmDlg, setConfirmButtons, setConfirmAction, renderIdCell, saveAndReload, openRegistrationReview, mcIcon}).renderSteamPage;

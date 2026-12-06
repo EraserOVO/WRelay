@@ -306,19 +306,20 @@ def _opus_media_urls(src):
 
 
 def _opus_cover(item, major):
-    """取封面：专栏用 major.article.covers，动态用 major.draw 首图。"""
+    """取专栏封面或动态图片，按原顺序去重。"""
+    urls = []
     article = (major or {}).get("article") or {}
     covers = article.get("covers") or []
     for cover in covers:
         url = _opus_media_urls(cover)
-        if url:
-            return url
+        if url and url not in urls:
+            urls.append(url)
     draw = (major or {}).get("draw") or {}
     for entry in draw.get("items") or []:
         url = _opus_media_urls(entry.get("src"))
-        if url:
-            return url
-    return ""
+        if url and url not in urls:
+            urls.append(url)
+    return urls
 
 
 def _opus_archive_title(major):
@@ -419,5 +420,5 @@ def _opus_post(item, opus_id, title, body, link, author, cover, is_article):
         "tags": [],
         "bvid": "",
         "avid": "",
-        "media": ([{"kind": "图片", "url": cover}] if cover else []),
+        "media": [{"kind": "图片", "url": url} for url in cover],
     }

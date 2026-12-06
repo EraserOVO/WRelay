@@ -5,6 +5,7 @@ import re
 import time
 from dataclasses import dataclass
 from weakref import WeakValueDictionary
+from urllib.parse import urlsplit, parse_qs
 
 from nonebot import logger
 from nonebot import on_message
@@ -13,6 +14,7 @@ from nonebot.adapters import Bot, Event
 
 from nonebot.adapters.qq import Bot as QQBot
 from nonebot.adapters.qq import MessageSegment as QQMessageSegment
+from nonebot.adapters.qq import Message as QQMessage
 from nonebot.adapters.qq.event import (
     C2CMessageCreateEvent,
     GroupAddRobotEvent,
@@ -26,15 +28,12 @@ from plugins.config import (
     get_all_channels,
     get_active_user_openids,
     get_qq_group_entries,
-    get_qq_c2c_relay_filter,
-    get_bilibili_c2c_relay_filter,
     get_channel_translation_config,
-    get_x_c2c_relay_filter,
-    get_steam_c2c_relay_filter,
     get_steam_polling_snapshot,
     get_x_source_translation_config,
     get_image_card_options,
     get_translation_config,
+    get_manual_link_resolution_enabled,
     is_user_authorized,
     USER_NOT_AUTHORIZED_TEXT,
 )
@@ -52,7 +51,6 @@ from plugins.filter import (
     X_MESSAGE_TYPES,
     BILIBILI_MESSAGE_TYPES,
     STEAM_MESSAGE_TYPES,
-    get_enabled_message_types,
 )
 from plugins.x_rss import (
     is_x_status_url,
@@ -68,7 +66,7 @@ from plugins.json_io import (
 from plugins.paths import data_path
 from plugins.c2c_consumed import mark_consumed
 from plugins.qq_keyboard import send_titled_reply
-from plugins.media import fetch_bytes, make_media_link, make_text
+from plugins.media import AUDIO_EXTS, IMAGE_EXTS, VIDEO_EXTS, fetch_bytes, make_media_link, make_text
 
 
 relay_command = on_message(
@@ -76,7 +74,7 @@ relay_command = on_message(
     block=False
 )
 
-_PRIVATE_LINK_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+_PRIVATE_LINK_RE = re.compile(r'https?://(?:(?!https?://)[^\s<>"“”])+', re.IGNORECASE)
 
 
 # =====================================================
@@ -315,9 +313,8 @@ async def log_group_add_openid(
 #   /转发 1 3               把引用消息转发到指定群（可多个）
 #   /转发 全部              转发到全部可用群
 #
-# 优先使用 QQ 自带「回复」引用的消息；未引用时回退到最近一条普通私聊
-# （600 秒内）。私聊专属：链接仍分别走 Discord / X / Bilibili 的
-# 单条消息抓取与渲染机制；命令入口统一使用已授权 QQ 用户白名单。
+# 裸 /转发 仅解析引用的单个链接并回到当前会话。带序号命令的普通内容可回退
+# 到最近一条普通私聊（600 秒内）；链接必须引用。命令入口使用用户白名单。
 #
 # 与 manage.py（priority=20）的关系：本 matcher priority=14 先执行；relay
 # 指令会 mark_consumed / stop_propagation，避免 manage.py 再把同一消息当
@@ -498,6 +495,69 @@ async def _send_c2c_list(bot, event):
     )
 
 
+def _enabled_current_group(group, bot_id):
+    return any(str(item.get("openid") or "") == str(group)
+               and item.get("enabled") is True
+               and (not item.get("bot_id") or str(item.get("bot_id")) == str(bot_id))
+               for item in get_qq_group_entries())
+
+
+async def prepare_quoted_link(message, user):
+    text = str((message or {}).get("content") or "")
+    extract_single_link(text)
+    content = await _prepare_manual_relay_content(message, user=user)
+    return await format_manual_relay_content(content, header_parts=1)
+
+
+async def send_link_reply(bot, event, user, group=None):
+    """Reply to an explicitly quoted link after checking current grants."""
+    quote = qq_fwd.extract_quoted_message(event)
+    if quote is None:
+        await send_titled_reply(bot, event, "转发结果", "请引用包含一个链接的消息后发送 /转发。")
+        return
+    error = qq_fwd.quoted_message_error(quote, bot)
+    if error:
+        await send_titled_reply(bot, event, "转发结果", error)
+        return
+    if not await asyncio.to_thread(is_user_authorized, user):
+        await send_titled_reply(bot, event, "准入提示", USER_NOT_AUTHORIZED_TEXT)
+        return
+    if group and not await asyncio.to_thread(_enabled_current_group, group, _qq_bot_id(bot)):
+        await send_titled_reply(bot, event, "转发结果", "当前群未启用或不属于此机器人。")
+        return
+    try:
+        parts, media = await prepare_quoted_link(quote, user)
+    except _ManualRelayContentError as exc:
+        await send_titled_reply(bot, event, "转发结果", str(exc))
+        return
+    except Exception as exc:
+        logger.exception("链接解析失败: {}", exc)
+        await send_titled_reply(bot, event, "转发结果", "链接解析失败，请稍后重试。")
+        return
+    if not await asyncio.to_thread(is_user_authorized, user):
+        await send_titled_reply(bot, event, "转发结果", "授权已撤销，转发已取消。")
+        return
+    if not await asyncio.to_thread(get_manual_link_resolution_enabled):
+        await send_titled_reply(bot, event, "转发结果", "手动链接解析已关闭。")
+        return
+    if group and not await asyncio.to_thread(_enabled_current_group, group, _qq_bot_id(bot)):
+        await send_titled_reply(bot, event, "转发结果", "当前群已不可用，转发已取消。")
+        return
+    from plugins.sender import split_long_text
+    try:
+        for part in parts:
+            if getattr(part, "type", "") == "text":
+                for chunk in split_long_text(str(part.data.get("text") or "")):
+                    await bot.send(event, QQMessage([QQMessageSegment.text(chunk)]))
+            else:
+                await bot.send(event, QQMessage([part]))
+        for item in media:
+            await bot.send(event, QQMessage([item["segment"]]))
+    except Exception as exc:
+        logger.warning("链接内容发送失败: {}", exc)
+        await send_titled_reply(bot, event, "转发结果", "部分内容发送失败，请检查机器人权限和媒体限制。")
+
+
 async def _handle_relay_cmd(bot, event, stripped, user):
 
     # 白名单校验：私聊转发仅允许管理面板中勾选放行的用户使用
@@ -519,9 +579,13 @@ async def _handle_relay_cmd(bot, event, stripped, user):
         _stop_propagation()
         return
 
-    # /转发 列表、裸 /转发 与「私聊转发」入口显示同一份纯文本名单。
+    if stripped == "/转发":
+        await send_link_reply(bot, event, user)
+        _stop_propagation()
+        return
+
     if (
-        stripped in ("/转发", "/转发 列表", "/私聊转发", "/转发 私聊")
+        stripped in ("/转发 列表", "/私聊转发", "/转发 私聊")
         or stripped.startswith("/转发 列表 ")
         or stripped.startswith("/私聊转发 ")
     ):
@@ -599,6 +663,9 @@ async def _forward_quoted_or_recent(bot, event, targets, user):
             )
             return
         message = qq_fwd.normalize_event_message(record["event"])
+        if _PRIVATE_LINK_RE.search(message.get("content") or ""):
+            await send_titled_reply(bot, event, "转发结果", "请引用链接消息后再使用转发命令。")
+            return
         if not message["content"].strip() and not message["attachments"]:
             await send_titled_reply(
                 bot, event, "转发结果", qq_fwd.NO_CONTENT_TEXT
@@ -635,6 +702,10 @@ class _ManualRelaySilentSkip(Exception):
     """内容为空但不应回复提示（如仅启用视频且视频本体拿不到）。"""
 
 
+def _has_media_fallback(media):
+    return any(getattr(item.get("segment"), "type", "") == "text" for item in media)
+
+
 async def _prepare_discord_relay_content(message, user=None):
     logger.info("检测到Discord消息链接")
     msg, fetch_err = await fetch_message(message)
@@ -647,11 +718,10 @@ async def _prepare_discord_relay_content(message, user=None):
     # 频道名：面板配置名优先，未配置时由 build_parts 兜底查真实名。
     all_channels = await asyncio.to_thread(get_all_channels)
     msg["channel_name"] = all_channels.get(msg["channel_id"])
-    relay_filter = await asyncio.to_thread(get_qq_c2c_relay_filter, user)
     translation_config = await asyncio.to_thread(
         get_channel_translation_config, msg["channel_id"], manual=True
     )
-    enabled_types = get_enabled_message_types(relay_filter, DISCORD_MESSAGE_TYPES)
+    enabled_types = set(DISCORD_MESSAGE_TYPES)
     text_parts, media_items, has_content = await build_parts(
         msg,
         source_label="手动转发来自",
@@ -659,7 +729,13 @@ async def _prepare_discord_relay_content(message, user=None):
         show_datetime=translation_config.get("show_datetime") is True,
     )
     if not has_content:
-        raise _ManualRelayContentError("消息被筛选，未转发")
+        raise _ManualRelayContentError("未能获取可转发的消息内容。")
+
+    media_urls = {item.get("url") for item in media_items}
+    expected = [item for item in msg.get("attachments", []) if isinstance(item, dict)
+                and str(item.get("filename") or "").lower().endswith(tuple(IMAGE_EXTS | AUDIO_EXTS | VIDEO_EXTS))]
+    if any(item.get("url") and item["url"] not in media_urls for item in expected):
+        text_parts.append(make_text("\n部分媒体获取失败或超过大小限制。"))
 
     translation_key = (
         "discord",
@@ -682,26 +758,30 @@ async def _prepare_x_relay_content(message, user=None):
             + (f"（{localize_user_error(fetch_err)}）" if fetch_err else "")
         )
 
-    x_filter = await asyncio.to_thread(get_x_c2c_relay_filter, user)
     x_match = is_x_status_url(message)
     translation_config = await asyncio.to_thread(
         get_x_source_translation_config,
         x_match.group(1) if x_match else source_name,
         manual=True,
     )
-    card_options = await asyncio.to_thread(get_image_card_options)
     rendered = await render_x_post(
         post,
         source_name,
-        enabled_types=get_enabled_message_types(x_filter, X_MESSAGE_TYPES),
+        enabled_types=set(X_MESSAGE_TYPES),
         show_datetime=translation_config.get("show_datetime") is True,
-        include_quote_media=(card_options.get("image_card_enabled", True)
-                             or x_filter.get("include_quote_media") is True),
+        include_quote_media=True,
     )
     if rendered is None:
-        raise _ManualRelayContentError("消息被筛选，未转发")
+        raise _ManualRelayContentError("未能获取可转发的消息内容或媒体。")
 
     text_parts, media_items = rendered
+    expected_media = list(post.get("media") or [])
+    if isinstance(post.get("quote"), dict):
+        expected_media += list(post["quote"].get("media") or [])
+    delivered_urls = {item.get("url") for item in media_items}
+    if (_has_media_fallback(media_items) or
+            any(item.get("url") not in delivered_urls for item in expected_media if isinstance(item, dict))):
+        text_parts.append(make_text("\n部分媒体获取失败或超过大小限制。"))
     translation_key = ("x_manual", str(post.get("id") or ""))
     attribution = f"转发 {post['rt_author']}" if post.get("is_retweet") and post.get("rt_author") else ""
     detail = " · ".join(value for value in (card_time(text_parts), attribution) if value)
@@ -719,21 +799,22 @@ async def _prepare_bilibili_relay_content(message, user=None):
             + (f"（{localize_user_error(fetch_err)}）" if fetch_err else "")
         )
 
-    bilibili_filter = await asyncio.to_thread(get_bilibili_c2c_relay_filter, user)
-    enabled_types = get_enabled_message_types(
-        bilibili_filter, BILIBILI_MESSAGE_TYPES
-    )
+    enabled_types = set(BILIBILI_MESSAGE_TYPES)
     rendered = await render_bilibili_post(
         post,
         source_name,
         enabled_types=enabled_types,
     )
     if rendered is None:
-        if str(post.get("post_type") or "视频") == "视频" and "视频" in enabled_types:
-            raise _ManualRelaySilentSkip()
-        raise _ManualRelayContentError("消息被筛选，未转发")
+        raise _ManualRelayContentError("未能获取可转发的投稿内容或媒体。")
 
     text_parts, media_items = rendered
+    if _has_media_fallback(media_items):
+        text_parts.append(make_text("\n部分图片获取失败或超过大小限制。"))
+    if str(post.get("post_type") or "视频") == "视频" and not any(
+        item.get("kind") == "视频" for item in media_items
+    ):
+        text_parts.append(make_text("\n视频获取失败或超过大小限制。"))
     translation_key = ("bilibili_manual", str(post.get("id") or ""))
     source = CardSource("Bilibili", post.get("author") or source_name, post.get("post_type") or "投稿",
                         post.get("link", "") if enabled_types is None or "链接" in enabled_types else "",
@@ -742,14 +823,42 @@ async def _prepare_bilibili_relay_content(message, user=None):
 
 
 _STEAM_STORE_URL = re.compile(r"^https://store\.steampowered\.com/app/([1-9]\d*)(?:/[^?#\s]*)?(?:\?[^#\s]*)?(?:#[^\s]*)?$", re.I)
+_STEAM_NEWS_URL = re.compile(
+    r"^https://(?:store\.steampowered\.com/news/app/([1-9]\d*)/view/([1-9]\d*)|"
+    r"steamcommunity\.com/(?:app|games)/([1-9]\d*)/announcements/detail/([1-9]\d*))/?(?:[?#][^\s]*)?$", re.I
+)
+
+
+async def _prepare_steam_news_content(match, url):
+    from plugins.steam import _get
+    appid = match.group(1) or match.group(3)
+    item_id = match.group(2) or match.group(4)
+    try:
+        response = await _get("https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/",
+                              {"appid": appid, "count": 100, "maxlength": 0})
+        payload = response.json().get("appnews", {})
+        if str(payload.get("appid")) != appid:
+            raise ValueError("游戏编号不匹配")
+        item = next((row for row in payload.get("newsitems", [])
+                     if isinstance(row, dict) and str(row.get("gid")) == item_id), None)
+        if not item or not item.get("title"):
+            raise ValueError("未找到该公告或新闻")
+        body = re.sub(r"\[/?[^\]]+\]", "", str(item.get("contents") or "")).strip()
+        text = "【Steam · 新闻】\n" + str(item["title"]).strip()
+        if body:
+            text += "\n" + body
+        text += "\n" + url
+    except Exception as exc:
+        logger.warning("获取 Steam 新闻失败: {}", exc)
+        raise _ManualRelayContentError("获取 Steam 公告或新闻失败，内容可能不可用或超出可查询范围。") from exc
+    return _ManualRelayContent([make_text(text)], [], ("steam_news_manual", appid, item_id),
+                               card_source=CardSource("Steam", "Steam", "新闻", url))
 
 
 async def _prepare_steam_relay_content(match, user=None):
     from plugins.steam import _details
     appid = match.group(1)
-    enabled = get_enabled_message_types(
-        await asyncio.to_thread(get_steam_c2c_relay_filter, user), STEAM_MESSAGE_TYPES
-    )
+    enabled = set(STEAM_MESSAGE_TYPES)
     if not enabled:
         raise _ManualRelayContentError("消息被筛选，未转发")
     try:
@@ -788,22 +897,91 @@ async def _prepare_steam_relay_content(match, user=None):
                                ("steam_manual", appid), card_source=source)
 
 
+def extract_single_link(text, *, required=True):
+    """Validate the number of URL occurrences before any network request."""
+    links = _PRIVATE_LINK_RE.findall(str(text or ""))
+    if len(links) > 1:
+        raise _ManualRelayContentError("消息中包含多个链接，请只引用包含一个链接的消息。")
+    if not links:
+        if required:
+            raise _ManualRelayContentError("请引用包含一个链接的消息。")
+        return None
+    return links[0].rstrip(".,，。！!；;）)】]〉>、\"'")
+
+
+def _youtube_video_id(url):
+    try:
+        parsed = urlsplit(url)
+        host = (parsed.hostname or "").lower()
+        parts = [part for part in parsed.path.split("/") if part]
+        if host in ("youtu.be", "www.youtu.be") and len(parts) == 1:
+            candidate = parts[0]
+        elif host in ("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"):
+            if parsed.path == "/watch":
+                ids = parse_qs(parsed.query).get("v", [])
+                candidate = ids[0] if len(ids) == 1 else ""
+            elif len(parts) == 2 and parts[0] in ("shorts", "live", "embed"):
+                candidate = parts[1]
+            else:
+                candidate = ""
+        else:
+            candidate = ""
+        return candidate if re.fullmatch(r"[A-Za-z0-9_-]{11}", candidate) else None
+    except ValueError:
+        return None
+
+
+async def _prepare_youtube_relay_content(video_id):
+    from plugins.youtube import _youtube_get, _render_post
+    url = "https://www.youtube.com/watch?v=" + video_id
+    try:
+        response = await _youtube_get("https://www.youtube.com/oembed", params={"url": url, "format": "json"}, timeout=20)
+        response.raise_for_status()
+        info = response.json()
+        title = str(info.get("title") or "").strip()
+        if not title:
+            raise ValueError("视频标题不可用")
+        post = {"id": video_id, "title": title, "author": str(info.get("author_name") or ""),
+                "link": url, "thumbnail": "https://i.ytimg.com/vi/" + video_id + "/hqdefault.jpg"}
+        parts, media = await _render_post(post, {})
+        if _has_media_fallback(media):
+            parts.append(make_text("\n封面获取失败或超过大小限制。"))
+    except Exception as exc:
+        logger.warning("获取 YouTube 视频失败: {}", exc)
+        raise _ManualRelayContentError("获取 YouTube 视频失败，请检查链接及网络。") from exc
+    return _ManualRelayContent(parts, media, ("youtube_manual", video_id),
+                               card_source=CardSource("YouTube", post["author"] or "YouTube", "视频", url,
+                                                      avatar_url=post["thumbnail"]))
+
+
 async def _prepare_manual_relay_content(
     message,
     qq_message=None,
     content_event=None,
     user=None,
 ):
-    text = str((message or {}).get("content") or "").strip()
+    original_text = str((message or {}).get("content") or "").strip()
+    text = extract_single_link(original_text, required=False)
+    if text is not None and not await asyncio.to_thread(get_manual_link_resolution_enabled):
+        raise _ManualRelayContentError("手动链接解析已关闭。")
+    if text is None:
+        text = original_text
+    elif _youtube_video_id(text):
+        return await _prepare_youtube_relay_content(_youtube_video_id(text))
     if is_discord_url(text):
         return await _prepare_discord_relay_content(text, user)
     if is_x_status_url(text):
         return await _prepare_x_relay_content(text, user)
     if parse_manual_post_url(text):
         return await _prepare_bilibili_relay_content(text, user)
+    steam_news = _STEAM_NEWS_URL.fullmatch(text)
+    if steam_news:
+        return await _prepare_steam_news_content(steam_news, text)
     steam_match = _STEAM_STORE_URL.fullmatch(text)
     if steam_match:
         return await _prepare_steam_relay_content(steam_match, user)
+    if _PRIVATE_LINK_RE.search(original_text):
+        raise _ManualRelayContentError("不支持此链接，或链接格式无效。")
 
     text_parts, media_items = await qq_fwd.build_forward_content(qq_fwd.relay_message_payload(message or {}))
 
@@ -899,16 +1077,32 @@ async def _consume_next(
         ) else 0,
     )
 
+    if not await asyncio.to_thread(is_user_authorized, user):
+        await send_titled_reply(bot, event, "转发结果", "授权已撤销，转发已取消。")
+        return
+    if _PRIVATE_LINK_RE.search(text) and not await asyncio.to_thread(get_manual_link_resolution_enabled):
+        await send_titled_reply(bot, event, "转发结果", "手动链接解析已关闭。")
+        return
+    current_groups = {str(group.get("openid")) for group in await asyncio.to_thread(_c2c_enabled_groups)}
+    originally_selected = set(groups)
+    groups = [group for group in groups if group in current_groups]
+    if not groups:
+        await send_titled_reply(bot, event, "转发结果", "目标群已不可用，转发已取消。")
+        return
+
     ok_map = await send_relay_message(
         text_parts,
         media_items,
         groups=groups,
+        channel_id="qq_manual:" + _qq_bot_id(bot) + ":" + str(user),
+        message_id=str(getattr(event, "id", "") or ""),
+        strict_media=bool(_PRIVATE_LINK_RE.search(text)),
     )
 
-    if ok_map and all(ok_map.values()):
+    if ok_map and set(ok_map) == set(groups) and all(ok_map.values()) and set(groups) == originally_selected:
         result = "转发成功"
     else:
-        result = "转发失败"
+        result = "部分内容或目标群未成功转发，请检查媒体和目标群状态。"
 
     await send_titled_reply(
         bot,

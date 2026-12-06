@@ -1,0 +1,24 @@
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+const nodes = {filterXQuoteMedia: {checked: true}, filterTranslationEnabled: {checked: true}, filterTranslationAppendOriginal: {checked: false}, filterTranslationShowDatetime: {checked: true}};
+const create = vm.runInNewContext(fs.readFileSync('panel/web/filter-save.js', 'utf8') + '\ncreateFilterSave', {document: {getElementById: id => nodes[id]}, window: {wrelayT: x => x}});
+(async () => {
+  let epoch = 1, ok = true, alerts = 0, saves = 0, closed = 0;
+  const user = {openid: 'u', x_c2c_relay_filter: {old: true}};
+  const source = {source: 'alice'};
+  let state = {settings: {qq_user_openids: [user]}, filterEditScope: 'xrelay', filterManualTarget: {id: 'u', epoch: 1}, filterSourceTarget: null, filterMessageTypes: ['文本', '无效'], filterKeywords: ['foo'], filterUsernames: ['u'], filterXPostTypes: ['原创'], filterBilibiliPostTypes: ['视频']};
+  const service = create({getState: () => state, getWorkspaceEpoch: () => epoch, MANUAL_RELAY_SCOPE_META: {xrelay: {key: 'x_c2c_relay_filter'}}, FILTER_MESSAGE_TYPES: ['文本', '图片'], FILTER_X_POST_TYPES: ['原创', '转发'], supportedFilterTypes: () => ['文本', '图片'], filterSupportedTypes: () => ['文本', '图片'], findSourceById: () => source, showAlert: () => alerts++, closeFilterModal: () => closed++, saveAndReload: async () => { saves++; return ok; }});
+  ok = false; const old = user.x_c2c_relay_filter; await service.saveFilter(); assert.strictEqual(user.x_c2c_relay_filter, old);
+  ok = true; await service.saveFilter(); assert.deepStrictEqual(Array.from(user.x_c2c_relay_filter.filter_message_types), ['文本']); assert.strictEqual(user.x_c2c_relay_filter.include_quote_media, true);
+  epoch = 2; await service.saveFilter(); assert.strictEqual(alerts, 1); assert.strictEqual(saves, 2);
+  epoch = 1; state = {...state, filterEditScope: 'xsource', filterSourceTarget: {id: 'alice', epoch: 1}};
+  source.filter_keywords = ['original']; source.filter_tags = ['legacy']; ok = false;
+  await service.saveFilter(); assert.deepStrictEqual(source.filter_keywords, ['original']); assert.strictEqual('translation_enabled' in source, false);
+  ok = true; await service.saveFilter();
+  assert.deepStrictEqual(Array.from(source.filter_keywords), ['foo']); assert.deepStrictEqual(Array.from(source.filter_post_types), ['原创']); assert.strictEqual(source.translation_enabled, true); assert.strictEqual(source.translation_append_original, false);
+  state.filterMessageTypes = ['文本', '图片']; state.filterXPostTypes = ['原创', '转发']; await service.saveFilter(); assert.strictEqual('filter_message_types' in source, false); assert.strictEqual('filter_post_types' in source, false); assert.strictEqual(closed, 5);
+  state = {...state, filterEditScope: 'bsource', filterSourceTarget: {id: 'alice', epoch: 1}};
+  source.filter_tags = ['legacy']; source.filter_authors = ['author']; ok = false;
+  await service.saveFilter(); assert.deepStrictEqual(source.filter_tags, ['legacy']); assert.deepStrictEqual(source.filter_authors, ['author']);
+})().catch(error => { console.error(error); process.exitCode = 1; });

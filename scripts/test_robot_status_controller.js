@@ -1,0 +1,50 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const badge={}, ctx=vm.createContext({document:{getElementById:()=>badge},window:{wrelayT:x=>x}});
+vm.runInContext(fs.readFileSync('panel/web/robot-status-controller.js','utf8'),ctx);
+const formatters=ctx.createChainStatusFormatters();
+assert.match(formatters.conciseChainStatusError(null,'X'),/状态读取失败/);
+assert.match(formatters.conciseChainStatusError({config_error:true,last_error:'429'},'X'),/账号配置异常/);
+assert.match(formatters.conciseChainStatusError({last_error:'HTTP 429'},'X'),/请求受限/);
+assert.match(formatters.conciseChainStatusError({last_error:'404',data_api_enabled:false},'YouTube'),/配置 API Key/);
+assert.match(formatters.conciseChainStatusError({last_error:'timeout'},'Bilibili'),/网络失败/);
+assert.match(formatters.conciseChainStatusError({last_result:'fetch_failed'},'X'),/RSSHub/);
+assert.match(formatters.conciseChainStatusError({last_result:'fetch_failed'},'Steam'),/Steam 请求失败/);
+assert.equal(typeof formatters.xrssFmtTime(1),'string');formatters.xrssSet('badge','updated');assert.equal(badge.textContent,'updated');delete badge.textContent;
+const cache=ctx.createStatusCache(), separate=ctx.createStatusCache();
+cache.latestStatus={health:{discord:true,qq:true}};cache.latestYoutubeStatus={data_api_healthy:true};cache.latestXStatus={running:true};
+cache.markDiscordDisconnected();assert.equal(cache.latestStatus.health.discord,false);assert.equal(cache.latestStatus.health.qq,true);
+cache.markYoutubeApiUnhealthy();assert.equal(cache.latestYoutubeStatus.data_api_healthy,false);
+cache.clearChains();assert.equal(cache.latestYoutubeStatus,null);assert.equal(cache.latestXStatus,null);assert.equal(cache.latestStatus.health.qq,true);assert.equal(separate.latestStatus,null);
+let workspace={owner:'a',epoch:1,profile:'a'},latest={running:false,pid:1}, render=0,chains=0,scheduled=0,focused=false,interacting=false,resolve,reject;
+const guard=ctx.createStatusRequestGuard();
+const controller=ctx.createRobotStatusController({statusRequestGuard:guard,getWorkspace:()=>workspace,getLatestStatus:()=>latest,setLatestStatus:x=>{latest=x},jget:()=>new Promise((yes,no)=>{resolve=yes;reject=no}),renderStatus:()=>render++,refreshWatchedChainStatuses:()=>{chains++},scheduledMessageEditorFocused:()=>focused,isScheduledInteractionActive:()=>interacting,renderScheduledMessageExecutionStatuses:()=>scheduled++,setStatusCardAmbient:()=>{}});
+(async()=>{
+ let p=controller.refreshStatus();resolve({running:true,pid:2,scheduled_message_status:{}});await p;assert.equal(render,1);assert.equal(chains,1);assert.equal(scheduled,1);
+ focused=true;p=controller.refreshStatus();resolve({running:true,pid:2,scheduled_message_status:{}});await p;assert.equal(scheduled,1);assert.equal(chains,1);
+ focused=false;interacting=true;p=controller.refreshStatus();resolve({running:true,pid:2,scheduled_message_status:{}});await p;assert.equal(scheduled,1);
+ p=controller.refreshStatus();workspace={owner:'b',epoch:2,profile:'b'};resolve({running:false,pid:3});await p;assert.equal(latest.pid,2);assert.equal(render,3);
+ p=controller.refreshStatus();workspace={owner:'c',epoch:3,profile:'c'};reject(Error('stale'));await p;assert.equal(badge.textContent,undefined);
+ p=controller.refreshStatus();reject(Error('offline'));await p;assert.equal(badge.className,'badge warn');assert.match(badge.title,/offline/);
+ workspace={owner:'c',epoch:3,profile:'old'};p=controller.refreshStatus();resolve({running:false,pid:3});await p;assert.equal(latest.pid,2);
+ workspace={owner:'c',epoch:3,profile:'c'};
+ const requests=[]; const original=latest;
+ const staleController=ctx.createRobotStatusController({statusRequestGuard:guard,getWorkspace:()=>workspace,getLatestStatus:()=>latest,setLatestStatus:x=>{latest=x},
+   jget:()=>new Promise((yes,no)=>requests.push({yes,no})),renderStatus:()=>render++,refreshWatchedChainStatuses:()=>{},scheduledMessageEditorFocused:()=>false,
+   isScheduledInteractionActive:()=>false,renderScheduledMessageExecutionStatuses:()=>{},setStatusCardAmbient:()=>{}});
+ let first=staleController.refreshStatus(), second=staleController.refreshStatus();
+ requests[1].yes({pid:20,running:true});await second;requests[0].yes({pid:10,running:false});await first;assert.equal(latest.pid,20);
+ first=staleController.refreshStatus();second=staleController.refreshStatus();requests[3].yes({pid:30,running:true});await second;
+ badge.textContent='healthy';requests[2].no(Error('old failure'));await first;assert.equal(badge.textContent,'healthy');
+ vm.runInContext(fs.readFileSync('panel/web/diagnostic.js','utf8'),ctx);
+ ctx.document.getElementById=id=>id==='diagnosticBody'?null:badge;
+ const diagnostic=ctx.createDiagnostic({statusRequestGuard:guard,getWorkspace:()=>workspace,getLatestStatus:()=>latest,setLatestStatus:x=>{latest=x},
+   jget:()=>new Promise((yes,no)=>requests.push({yes,no})),renderStatus:()=>{},showAlert:()=>{}});
+ first=staleController.refreshStatus();second=diagnostic.refreshDiagnostic();
+ requests[5].yes({pid:50,running:true});await second;requests[4].yes({pid:40,running:false});await first;assert.equal(latest.pid,50);
+ first=diagnostic.refreshDiagnostic();second=staleController.refreshStatus();
+ requests[7].yes({pid:70,running:true});await second;requests[6].yes({pid:60,running:false});await first;assert.equal(latest.pid,70);
+ first=staleController.refreshStatus();second=staleController.refreshStatus();
+ requests[8].yes({pid:80,running:true});await first;assert.equal(latest.pid,80,'a completed request remains usable while a newer request is pending');
+ requests[9].yes({pid:90,running:true});await second;assert.equal(latest.pid,90);
+ console.log('PASS - robot status refresh and workspace guard');
+})().catch(e=>{console.error(e);process.exitCode=1});

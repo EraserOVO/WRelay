@@ -95,7 +95,7 @@ const settings = {
   steam_forwarding_groups: [{id: 'g1', name: 'Test group', enabled: true, sources: [], groups: []}],
   qq_group_openids: [{openid: 'G1', name: 'Test group', enabled: true, bot_id: '111'}],
 };
-let saved = null, failSave = false, alerts = [], confirmation = null, selectPrompt = null;
+let saved = null, failSave = false, alerts = [], confirmation = null, selectPrompt = null, saveOverride = null;
 let timerSequence = 0;
 const timers = new Map();
 const ctx = {
@@ -106,10 +106,13 @@ const ctx = {
     addEventListener() {},
     activeElement: null,
   },
-  settings, activePage: 'steam', currentQQBotId: () => '111',
+  settings, qqWorkspaceShared: {getSettings: () => ctx.settings}, activePage: 'steam', currentQQBotId: () => ctx.settings._profile_bot,
   groupInActiveQQBotWorkspace: () => true,
+  editGroupDetails: () => {}, openRegistrationReview: () => {},
   renderIdCell: value => String(value), mcIcon: () => '', URL,
+  wrelayT: text => text, wrelayMarkup: text => text,
   confirmAction: null,
+  setConfirmAction: action => { ctx.confirmAction = action; },
   setConfirmButtons: () => {},
   mountImageCardOptions: () => () => ({}),
   setInterval: () => 0,
@@ -121,6 +124,7 @@ const ctx = {
   jget: async () => ({ok: true, bot_running: true, queue_pending: 0, queue_paused: 0}),
   jpost: async () => ({ok: true, removed: 1}),
   saveAndReload: async () => {
+    if (saveOverride) return saveOverride();
     if (failSave) return false;
     saved = JSON.parse(JSON.stringify(ctx.settings));
     ctx.settings._revision = String(Number(ctx.settings._revision) + 1);
@@ -130,7 +134,11 @@ const ctx = {
 };
 ctx.window = ctx;
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'panel', 'web', 'steam-page.js'), 'utf8'), ctx);
+const source = fs.readFileSync(path.join(__dirname, '..', 'panel', 'web', 'steam-page.js'), 'utf8');
+vm.runInContext(source.slice(0, source.lastIndexOf('\nwindow.renderSteamPage = createSteamPage(')), ctx);
+const {qqWorkspaceShared, currentQQBotId, groupInActiveQQBotWorkspace, editGroupDetails, showAlert, showConfirmSelect, showConfirmDlg, setConfirmButtons, setConfirmAction, renderIdCell, saveAndReload, openRegistrationReview, mcIcon} = ctx;
+ctx.renderSteamPage = ctx.createSteamPage({qqWorkspaceShared, currentQQBotId, groupInActiveQQBotWorkspace, editGroupDetails, showAlert, showConfirmSelect, showConfirmDlg, setConfirmButtons, setConfirmAction, renderIdCell, saveAndReload, openRegistrationReview, mcIcon}).renderSteamPage;
+for (const key of ['qqWorkspaceShared', 'currentQQBotId', 'groupInActiveQQBotWorkspace', 'editGroupDetails', 'showAlert', 'showConfirmSelect', 'showConfirmDlg', 'setConfirmButtons', 'setConfirmAction', 'renderIdCell', 'saveAndReload', 'openRegistrationReview', 'mcIcon']) delete ctx[key];
 
 function all(root) { return [root, ...root.children.flatMap(all)]; }
 function labeled(root, label) {
@@ -180,7 +188,7 @@ function selectAll() {
   assert.deepEqual(saved.steam_forwarding_groups[0].sources, [saved.steam_sources[0].id]);
   assert.deepEqual(saved.steam_forwarding_groups[0].groups, ['G1']);
 
-  await titled(ids.steamSourceBody, '内容筛选').fire('click');
+  await titled(ids.steamSourceBody, '筛选').fire('click');
   const dlc = checked(ids.confirmBody, '折扣包含 DLC');
   dlc.checked = true;
   await dlc.fire('change');
@@ -192,10 +200,10 @@ function selectAll() {
   assert.equal(saved.steam_sources[0].include_dlc, true);
   assert.equal(saved.steam_sources[0].include_bundles, true);
 
-  await titled(ids.steamSourceBody, '编辑名称与来源地址').fire('click');
+  await titled(ids.steamSourceBody, '编辑').fire('click');
   labeled(ids.confirmBody, '名称（可留空）').value = 'Unfinished';
   await ctx.confirmAction();
-  await titled(ids.steamSourceBody, '编辑名称与来源地址').fire('click');
+  await titled(ids.steamSourceBody, '编辑').fire('click');
   assert.equal(labeled(ids.confirmBody, '名称（可留空）').value, 'Unfinished');
 
   settings.steam_sources[0].name = 'Other edit';
@@ -203,13 +211,13 @@ function selectAll() {
   ctx.renderSteamPage();
   assert.equal(ids.steamDraftActions.hidden, false);
   assert(ids.steamDraftWarning.textContent.includes('已在其他位置更改'));
-  await titled(ids.steamSourceBody, '编辑名称与来源地址').fire('click');
+  await titled(ids.steamSourceBody, '编辑').fire('click');
   assert.equal(labeled(ids.confirmBody, '名称（可留空）').value, 'Unfinished');
 
   await ids.steamResetDraft.fire('click');
   assert(confirmation);
   await confirmation();
-  await titled(ids.steamSourceBody, '编辑名称与来源地址').fire('click');
+  await titled(ids.steamSourceBody, '编辑').fire('click');
   assert.equal(labeled(ids.confirmBody, '名称（可留空）').value, 'Other edit');
 
   labeled(ids.confirmBody, '名称（可留空）').value = 'Not saved';
@@ -218,7 +226,27 @@ function selectAll() {
   await flushTimers();
   assert.equal(settings.steam_sources[0].name, 'Other edit');
   assert.equal(ids.steamDraftActions.hidden, false);
-  await titled(ids.steamSourceBody, '编辑名称与来源地址').fire('click');
+  await titled(ids.steamSourceBody, '编辑').fire('click');
   assert.equal(labeled(ids.confirmBody, '名称（可留空）').value, 'Not saved');
-  console.log('Steam source registration, draft save and conflict checks passed');
+
+  const accountA = JSON.parse(JSON.stringify(settings));
+  let finishSave;
+  saveOverride = () => new Promise(resolve => { finishSave = resolve; });
+  const pending = ids.steamRetryDraft.handlers.click[0]();
+  assert(finishSave, 'expected a save in progress');
+  ctx.settings = {
+    _profile_bot: '222', _revision: '6', steam_region: 'CN', steam_poll_interval: 900,
+    steam_sources: [], steam_forwarding_groups: [{id: 'g2', name: 'Account B group', enabled: true, sources: [], groups: []}],
+    qq_group_openids: [],
+  };
+  ctx.renderSteamPage();
+  assert(ids.steamFgTabs.textContent.includes('Account B group'), 'account B must render while account A saves');
+  finishSave(false);
+  await pending;
+  assert(ids.steamFgTabs.textContent.includes('Account B group'), 'old save must not redraw account A');
+  ctx.settings = accountA;
+  ctx.renderSteamPage();
+  await titled(ids.steamSourceBody, '编辑').fire('click');
+  assert.equal(labeled(ids.confirmBody, '名称（可留空）').value, 'Not saved', 'account A draft must be retained');
+  console.log('Steam source registration, draft save, conflict and account-switch checks passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

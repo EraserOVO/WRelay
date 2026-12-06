@@ -1,0 +1,21 @@
+const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
+const writes = [], ctx = vm.createContext({localStorage: {setItem: (...x) => writes.push(x)}, window: {wrelayT: x => x}});
+vm.runInContext(fs.readFileSync(path.join(__dirname, "../panel/web/forward-groups.js"), "utf8"), ctx);
+let settings = {}, epoch = 1, action, saved = 0, rendered = 0;
+const api = ctx.createForwardGroups({getSettings: () => settings, getWorkspaceEpoch: () => epoch, renderSettings: () => { rendered++; },
+  showConfirmDlg: (_title, _body, fn) => { action = fn; }, saveAndReload: async () => { saved++; }});
+const config = {field: "groups", activeId: "missing", storageKey: "active", emptyMembers: ["groups", "sources"]};
+(async () => { const list = api.getFgList(config); assert.equal(settings.groups, list); assert.equal(api.getActiveFg(config), null);
+  const first = {id: "one", name: "One", groups: ["1"], sources: [], disabled_groups: ["1"]}, second = {id: "two", groups: [], sources: []};
+  list.push(first, second); assert.equal(api.getActiveFg(config), first); assert.equal(writes.at(-1)[1], "one");
+  assert.equal(api.forwardingGroupIsEmpty(config, second), true); assert.equal(api.fgTargetEnabled(first, 1), false);
+  api.setFgTargetEnabled(first, 1, true); assert.equal(api.fgTargetEnabled(first, 1), true);
+  api.setFgTargetEnabled(first, 1, false); api.toggleFgMember(first, 1, "groups", false);
+  assert.equal(first.groups.length, 0); assert.equal(first.disabled_groups.length, 0);
+  api.toggleFgMember(first, 2, "groups", true); assert.equal(first.groups[0], "2");
+  api.removeFgMember(config, 2, "groups"); epoch++; await action(); assert.equal(first.groups.length, 1); assert.equal(saved, 0);
+  api.removeFgMember(config, 2, "groups"); await action(); assert.equal(first.groups.length, 0); assert.equal(saved, 1);
+  first.sources = ["source-a"]; const sources = [{id: "source-a", enabled: false}, {id: "source-b", enabled: false}];
+  api.setSourceMembersEnabled(config, sources, source => source.id, true); assert.equal(sources[0].enabled, true); assert.equal(sources[1].enabled, false);
+  api.setActiveFg(config, "two"); assert.equal(api.getActiveFg(config), second); assert.equal(rendered, 1);
+  console.log("PASS - forwarding group selection and membership"); })().catch(e => { console.error(e); process.exitCode = 1; });

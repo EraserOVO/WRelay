@@ -176,7 +176,7 @@
     right: -19px;
     border-radius: 0;
   }
-  :is(.card.status-warning-active, .overview-route[data-state="warn"], .fgtab.paused, #pageSettings .settings-row.status-warning-active)::before {
+  :is(.card.status-warning-active, .overview-route[data-state="warn"], #pageSettings .settings-row.status-warning-active)::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -216,12 +216,12 @@
     0% { background-position: 100% 0; }
     65%, 100% { background-position: 0% 0; }
   }
-  body.status-sheen-disabled :is(.overview-status-card.status-ambient-active, #xrssCard.status-ambient-active, #bilibiliCard.status-ambient-active, #youtubeCard.status-ambient-active, .overview-route[data-state="on"], .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active, .card.status-warning-active, .overview-route[data-state="warn"], .fgtab.paused, #pageSettings .settings-row.status-warning-active, .card.status-failure-active, .overview-route[data-state="off"], #pageSettings .settings-row.status-failure-active)::before {
+  body.status-sheen-disabled :is(.overview-status-card.status-ambient-active, #xrssCard.status-ambient-active, #bilibiliCard.status-ambient-active, #youtubeCard.status-ambient-active, .overview-route[data-state="on"], .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active, .card.status-warning-active, .overview-route[data-state="warn"], #pageSettings .settings-row.status-warning-active, .card.status-failure-active, .overview-route[data-state="off"], #pageSettings .settings-row.status-failure-active)::before {
     content: none;
     animation: none;
   }
   @media (prefers-reduced-motion: reduce) {
-    :is(.overview-status-card.status-ambient-active, #xrssCard.status-ambient-active, #bilibiliCard.status-ambient-active, #youtubeCard.status-ambient-active, .overview-route[data-state="on"], .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active, .card.status-warning-active, .overview-route[data-state="warn"], .fgtab.paused, #pageSettings .settings-row.status-warning-active, .card.status-failure-active, .overview-route[data-state="off"], #pageSettings .settings-row.status-failure-active)::before { content: none; animation: none; }
+    :is(.overview-status-card.status-ambient-active, #xrssCard.status-ambient-active, #bilibiliCard.status-ambient-active, #youtubeCard.status-ambient-active, .overview-route[data-state="on"], .fgtab.active:not(.paused), #pageSettings .settings-row.status-sheen-row-active, .card.status-warning-active, .overview-route[data-state="warn"], #pageSettings .settings-row.status-warning-active, .card.status-failure-active, .overview-route[data-state="off"], #pageSettings .settings-row.status-failure-active)::before { content: none; animation: none; }
   }
   .card h2 { font-size: 15px; margin: 0 0 12px; color: #818DF9; }
   body.theme-light .card h2 { color: #5E6CD8; }
@@ -1404,8 +1404,16 @@
   }
   .fgtab-add svg { display: block; width: 16px; height: 16px; }
   .fgtab-add:hover { color: var(--hover-fg); border-color: var(--muted); }
-  /* 预留：转发组行内重命名输入框（app.js 阶段使用） */
-  .fgtab input.fg-rename { width: 92px; padding: 3px 6px; font-size: 12px; }
+  /* 转发组和消息组重命名输入框替换整个标签。 */
+  .fgtab-list > input.fg-rename {
+    flex: 0 1 140px; width: 140px; min-width: 0; max-width: 100%;
+    box-sizing: border-box; padding: 6px 10px; border-radius: 6px;
+    font-size: 13px; line-height: 20px;
+  }
+  body .fgtab-list > input.fg-rename:focus {
+    outline: 2px solid var(--primary-border);
+    outline-offset: -2px;
+  }
   /* 预留：转发组行内 重命名/删除 图标按钮（app.js 阶段使用） */
   /* 当前组的暂停/编辑/删除操作按钮：比转发组 tab 小一档，并与 tab 底边对齐。 */
   .fgtabs > button.fg-toggle,
@@ -2804,7 +2812,6 @@ button.hintbtn { display: inline-grid; place-items: center; width: 24px; height:
 #steamFgTabs .fgtab-actions .fg-delete { background: transparent; border-color: transparent; color: var(--danger-icon); }
 #steamFgTabs .fgtab-actions .fg-delete:hover,
 #steamFgTabs .fgtab-actions .fg-delete:focus-visible { background: var(--badge-off-bg); color: var(--badge-off-fg); }
-#steamFgTabs input.fg-rename { width: 110px; min-width: 80px; min-height: 32px; box-sizing: border-box; padding: 4px 8px; }
 #steamWorkspace > .steam-pane { display: flex; min-width: 0; min-height: 180px; flex-direction: column; }
 .steam-field { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
 .steam-field-label { color: var(--muted); font-size: 13px; line-height: 1.4; }
@@ -4002,11 +4009,20 @@ body.desktop-host:not([data-active-page="overview"]) .robot-core-actions
   background: var(--badge-on-bg);
   color: var(--badge-on-fg);
 }
-:is(#failureNotificationShortcut, #btnBilibiliAutoResolveToggle, #btnDiscordForwardReaction)[data-state="on"] {
+:is(#failureNotificationShortcut, #manualLinkResolutionShortcut, #btnBilibiliAutoResolveToggle, #btnDiscordForwardReaction)[data-state="on"] {
   border-color: var(--filter-active-border);
   background: var(--filter-active-bg);
   color: var(--btn-fg);
 }
+
+#btnDiscordForwardReaction[data-reaction-level] {
+  border-color: var(--primary-border);
+  color: var(--btn-fg);
+}
+#btnDiscordForwardReaction[data-reaction-level="0"] { background: color-mix(in srgb, var(--primary) 20%, var(--sec-bg)); }
+#btnDiscordForwardReaction[data-reaction-level="1"] { background: color-mix(in srgb, var(--primary) 45%, var(--sec-bg)); }
+#btnDiscordForwardReaction[data-reaction-level="2"] { background: color-mix(in srgb, var(--primary) 70%, var(--sec-bg)); }
+#btnDiscordForwardReaction[data-reaction-level="3"] { background: var(--primary); }
 #chainStatusShortcut[data-state="warn"],
 #chainStatusShortcut[data-state="pending"] {
   border-color: color-mix(in srgb, var(--badge-warn-fg) 30%, var(--field-border));
@@ -4242,5 +4258,8 @@ body.desktop-host[data-active-page="qq"] #qqFgBody .qq-workspace-card > .fgsecti
 body.theme-light.desktop-host[data-active-page="qq"] #qqFgBody .qq-workspace-card > .fgsection { background: #f3f5fa; border: 1px solid #dfe4ef; }
 @media (max-width: 1280px) { body.desktop-host[data-active-page="qq"] #qqFgBody { grid-template-columns: 1fr; } }
 
-body.desktop-host[data-active-page="qq"] .qq-workspace-spacer { display: flex; align-items: center; justify-content: flex-end; }
-body.desktop-host[data-active-page="qq"] #failureNotificationShortcut:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; min-width: 36px; height: 36px; padding: 0; border-radius: 8px; }
+body.desktop-host[data-active-page="qq"] .qq-workspace-spacer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+body.desktop-host[data-active-page="qq"] :is(#failureNotificationShortcut, #manualLinkResolutionShortcut):not([hidden]) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; min-width: 36px; height: 36px; padding: 0; border-radius: 8px; }
+
+#btnUnifiedRelaySources { display: none; }
+body.desktop-host[data-active-page="overview"] #btnUnifiedRelaySources { display: inline-flex; }

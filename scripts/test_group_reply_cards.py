@@ -27,7 +27,7 @@ async def main():
         assert bot.send.await_args.args[1]["keyboard"]
         bot.send.reset_mock()
         await qq_keyboard.send_titled_reply(bot, object(), "私聊", "内容")
-        assert bot.send.await_args.args[1]["markdown"]
+        assert bot.send.await_args.args[1] == "私聊\n内容"
         bot.send.reset_mock()
         await personal_qq_inbound.reply(bot, SimpleNamespace(group_id=123), "转发成功")
         segment = bot.send.await_args.args[1]
@@ -40,10 +40,10 @@ async def main():
         assert bot.send.await_args.args[1][0].type == "file_image"
     with mock.patch.object(config, "get_image_card_options", return_value={"image_card_enabled": False}):
         await qq_keyboard.send_titled_reply(bot, group, "转发结果", "成功")
-        assert bot.send.await_args.args[1]["markdown"]
+        assert bot.send.await_args.args[1] == "转发结果\n成功"
     with mock.patch.object(qq_keyboard, "group_reply_card", return_value=[]):
         await qq_keyboard.send_titled_reply(bot, group, "错误", "失败")
-        assert bot.send.await_args.args[1]["markdown"]
+        assert bot.send.await_args.args[1] == "错误\n失败"
     print("PASS - buttonless group reply cards")
 
 

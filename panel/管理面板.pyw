@@ -21,6 +21,7 @@ PROJECT_ROOT = os.path.dirname(BASE_DIR)                    # 项目根目录
 sys.path.insert(0, PROJECT_ROOT)
 
 from plugins.paths import DATA_DIR as SHARED_DATA_DIR, data_path, COMPILED, EDITION, PROJECT_ROOT as SHARED_ROOT
+from plugins.runtime_identity import STARTUP_CODE_IDENTITY
 
 if COMPILED:
     PROJECT_ROOT = os.fspath(SHARED_ROOT)
@@ -650,6 +651,12 @@ def _normalize_qq_forwarding_groups(data):
 
 
 def save_settings(data, expected_revision=None):
+    with _BOT_CONTROL_LOCK:
+        _ensure_bot_code_compatible()
+        return _save_settings_unchecked(data, expected_revision)
+
+
+def _save_settings_unchecked(data, expected_revision=None):
     from plugins import bot_profiles
     if bot_profiles.ids(SETTINGS_FILE):
         return bot_profiles.save(SETTINGS_FILE, data, expected_revision)
@@ -1058,6 +1065,13 @@ def _ensure_bot_running():
     _log("自动启动机器人结果: %s" % result)
 
 
+def _check_existing_bot_code():
+    try:
+        _ensure_bot_code_compatible()
+    except BotCodeCompatibilityError as exc:
+        _log("机器人版本检查未完成: %s" % exc)
+
+
 def _watchdog_loop():
     """保持机器人进程与 QQ/Discord 网关连接；手动停止后不自动拉起。"""
     global _last_auto_start, _discord_unavailable_since, _qq_unavailable_since
@@ -1212,6 +1226,54 @@ def bot_api_get(path, timeout=10.0, bot_id=None):
         return None
 
 
+class BotCodeCompatibilityError(Exception):
+    """Saving while a running bot has unknown or stale code is unsafe."""
+
+
+def _read_bot_code_identity():
+    import urllib.error
+    import urllib.request
+    try:
+        request = urllib.request.Request(
+            BOT_API_BASE + "/api/runtime-identity", headers={"X-WRelay-Token": PANEL_TOKEN}
+        )
+        with urllib.request.urlopen(request, timeout=1.0) as response:
+            value = json.loads(response.read().decode("utf-8"))
+        identity = value.get("code_identity") if isinstance(value, dict) else None
+        return identity if isinstance(identity, str) and identity else None
+    except urllib.error.HTTPError as exc:
+        return "legacy" if exc.code == 404 else None
+    except (OSError, ValueError):
+        return None
+
+
+def _ensure_bot_code_compatible():
+    """Restart a verified stale bot before writing configuration; never guess on failure."""
+    with _BOT_CONTROL_LOCK:
+        status = bot_status()
+        if not status.get("running"):
+            return
+        if status.get("verified") is False or not STARTUP_CODE_IDENTITY:
+            raise BotCodeCompatibilityError("无法确认机器人版本或进程身份，请重启桌面端和机器人后重试")
+        identity = _read_bot_code_identity()
+        if identity == STARTUP_CODE_IDENTITY:
+            return
+        if identity is None:
+            raise BotCodeCompatibilityError("无法连接机器人确认版本，请等待启动完成或重启机器人后重试")
+        _log("机器人代码与面板不一致，保存配置前重启机器人")
+        result = restart_bot()
+        if not result.get("ok"):
+            raise BotCodeCompatibilityError("更新机器人失败，配置未保存：" + str(result.get("msg") or "请检查机器人状态"))
+        deadline = time.monotonic() + 20.0
+        while time.monotonic() < deadline:
+            if _read_bot_code_identity() == STARTUP_CODE_IDENTITY:
+                return
+            if not bot_status().get("running"):
+                break
+            time.sleep(0.25)
+        raise BotCodeCompatibilityError("机器人重启后未能确认版本，配置未保存；请检查机器人日志")
+
+
 def bot_api_post(path, timeout=30.0, bot_id=None):
     from plugins.bot_profiles import CURRENT
     owner = CURRENT.get() if bot_id is None else str(bot_id or "")
@@ -1261,12 +1323,25 @@ from fastapi.responses import JSONResponse, Response
 app = FastAPI()
 
 
+@app.exception_handler(BotCodeCompatibilityError)
+async def bot_code_compatibility_error(_request, exc):
+    return JSONResponse({"ok": False, "msg": str(exc)}, status_code=503)
+
+
 def _ensure_bot_profiles():
     from plugins import bot_profiles, personal_qq_config
     parsed = _read_qq_bots()
     official = [item["appid"] for item in _public_qq_bots(parsed[0])] if parsed else []
     owners = official + ["personal:" + item["uin"] for item in personal_qq_config.load_config()["connections"]]
-    return bot_profiles.migrate(SETTINGS_FILE, owners)
+    with _BOT_CONTROL_LOCK:
+        raw = bot_profiles.strict_read(SETTINGS_FILE)
+        indexed = raw.get(bot_profiles.INDEX) or []
+        needs_write = (not indexed or any(owner not in indexed for owner in owners)
+            or not all(raw.get(key) for key in (bot_profiles.USER_MIGRATION,
+                       bot_profiles.FILTER_MIGRATION, bot_profiles.CARD_MIGRATION)))
+        if needs_write:
+            _ensure_bot_code_compatible()
+        return bot_profiles.migrate(SETTINGS_FILE, owners)
 
 
 @app.middleware("http")
@@ -1312,112 +1387,9 @@ def _application_version():
         return "未知"
 
 
-def _version_key(value):
-    match = re.match(r"^[vV]?(\d+(?:\.\d+)*)(?:[-+][0-9A-Za-z.-]+)?$", str(value or "").strip())
-    if not match:
-        return None
-    try:
-        parts = [int(part) for part in match.group(1).split(".")]
-        while len(parts) > 1 and parts[-1] == 0:
-            parts.pop()
-        return tuple(parts)
-    except ValueError:
-        return None
-
-
-def _latest_release_from_page(current_version, include_assets=False):
-    """REST API 被限流时，从 GitHub 最新稳定发行页读取版本和安装包链接。"""
-    from html.parser import HTMLParser
-    from urllib.parse import quote, unquote, urlparse
-    import urllib.request
-
-    repository = "EraserOVO/WRelay"
-    request = urllib.request.Request(
-        "https://github.com/%s/releases/latest" % repository,
-        headers={
-            "Accept": "text/html,application/xhtml+xml",
-            "User-Agent": "WRelay-Desktop/" + str(current_version),
-        },
-    )
-    with urllib.request.urlopen(request, timeout=12) as response:
-        latest_url = urlparse(response.geturl())
-    match = re.fullmatch(r"/EraserOVO/WRelay/releases/tag/([^/]+)", latest_url.path)
-    if latest_url.scheme != "https" or latest_url.hostname != "github.com" or not match:
-        raise ValueError("GitHub 未返回有效的最新稳定发行版地址")
-
-    tag = unquote(match.group(1))
-    release = {
-        "tag_name": tag,
-        "html_url": "https://github.com/%s/releases/tag/%s" % (repository, quote(tag, safe="")),
-        "assets": [],
-    }
-    if not include_assets:
-        return release
-
-    class ReleaseAssetParser(HTMLParser):
-        def __init__(self):
-            super().__init__()
-            self.assets = []
-            self.seen = set()
-
-        def handle_starttag(self, tag_name, attrs):
-            if tag_name != "a":
-                return
-            href = dict(attrs).get("href", "")
-            asset_url = urlparse(href)
-            if asset_url.netloc and asset_url.netloc.lower() != "github.com":
-                return
-            path = unquote(asset_url.path)
-            prefix = "/%s/releases/download/%s/" % (repository, tag)
-            if not path.startswith(prefix):
-                return
-            name = path[len(prefix):]
-            if not name or "/" in name or not name.lower().endswith(".exe") or name in self.seen:
-                return
-            self.seen.add(name)
-            self.assets.append({
-                "name": name,
-                "browser_download_url": "https://github.com" + asset_url.path,
-                "size": 0,
-            })
-
-    assets_request = urllib.request.Request(
-        "https://github.com/%s/releases/expanded_assets/%s" % (repository, quote(tag, safe="")),
-        headers={
-            "Accept": "text/html,application/xhtml+xml",
-            "User-Agent": "WRelay-Desktop/" + str(current_version),
-        },
-    )
-    with urllib.request.urlopen(assets_request, timeout=12) as response:
-        asset_page = response.read().decode("utf-8", "replace")
-    parser = ReleaseAssetParser()
-    parser.feed(asset_page)
-    release["assets"] = parser.assets
-    return release
-
-
-def _fetch_latest_release(current_version, include_assets=False):
-    """优先使用 GitHub API；命中未授权请求限流时改读 Release 页面。"""
-    import urllib.error
-    import urllib.request
-
-    request = urllib.request.Request(
-        "https://api.github.com/repos/EraserOVO/WRelay/releases/latest",
-        headers={
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "WRelay-Desktop/" + str(current_version),
-        },
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=8) as response:
-            release = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        if exc.code not in (403, 429):
-            raise
-        return _latest_release_from_page(current_version, include_assets=include_assets)
-    if not isinstance(release, dict) or not str(release.get("tag_name") or "").strip():
-        raise ValueError("GitHub 返回的发布信息缺少版本号")
-    return release
+from panel.update_release import (
+    _version_key, _latest_release_from_page, _fetch_latest_release, _pick_installer_asset,
+)
 
 
 @app.get("/api/app/info")
@@ -1523,29 +1495,6 @@ def _cleanup_installed_update_cache(current_key):
                 os.remove(os.path.join(UPDATE_DOWNLOAD_DIR, filename))
             except OSError:
                 pass
-
-
-def _pick_installer_asset(release):
-    """从发行版资产中选出 Windows 安装包（优先 WRelay-Setup 正式包）。"""
-    assets = release.get("assets")
-    if not isinstance(assets, list):
-        return None
-    candidates = []
-    for asset in assets:
-        if not isinstance(asset, dict):
-            continue
-        name = str(asset.get("name") or "")
-        url = str(asset.get("browser_download_url") or "")
-        if not name.lower().endswith(".exe") or not url:
-            continue
-        if "setup" not in name.lower():
-            continue
-        candidates.append((name, url, int(asset.get("size") or 0)))
-    if not candidates:
-        return None
-    # 测试版包名含 Test，正式包优先
-    candidates.sort(key=lambda item: ("test" in item[0].lower(), item[0]))
-    return candidates[0]
 
 
 def _download_installer(url, destination):
@@ -4082,6 +4031,7 @@ def main():
     if bot_status()["running"]:
         _want_running = True
         _save_running_intent()
+        threading.Thread(target=_check_existing_bot_code, daemon=True).start()
     # 看门狗：面板期望机器人运行时，崩溃/被杀后自动拉起
     threading.Thread(target=_watchdog_loop, daemon=True).start()
 

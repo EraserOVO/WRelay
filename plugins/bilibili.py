@@ -69,6 +69,7 @@ from plugins.retry import send_and_record
 from plugins.rss_polling import (
     RSS_CONNECTION_RETRY_INTERVAL,
     read_rss_poll_interval,
+    run_rss_dispatch_loop,
     run_rss_poll_loop,
 )
 from plugins.stats import record
@@ -115,9 +116,12 @@ _last_feed_request_ts = 0.0
 _posts_cache = {}
 _protection_runtime_state = None
 _protection_load_error = ""
+_protection_runtime_error = ""
 _PROTECTION_STATE_MISSING = object()
 _STATE_MISSING = object()
 _state_load_error = ""
+_dispatch_sent_since_poll = 0
+_dispatch_failed_since_poll = 0
 _wbi_key_cache = ""
 _wbi_key_expires_at = 0.0
 
@@ -140,7 +144,7 @@ _runtime_status = {
 
 
 def runtime_status():
-    return dict(_runtime_status)
+    return dict(runtime_value("_runtime_status", _runtime_status))
 
 
 class BilibiliProtectionError(RuntimeError):
@@ -214,7 +218,7 @@ async def _bilibili_get(*args, **kwargs):
 
 @get_driver().on_shutdown
 async def _close_feed_client():
-    global _feed_client, _poll_task, _loop_started, _poll_stopping, _feed_stopping
+    global _feed_client, _poll_task, _dispatch_task, _loop_started, _poll_stopping, _feed_stopping
     _feed_stopping = True
     _poll_stopping = True
     current_task = asyncio.current_task()
@@ -222,6 +226,10 @@ async def _close_feed_client():
     poll_task = _poll_task
     if poll_task is not None and not poll_task.done():
         pending_tasks.add(poll_task)
+    if _dispatch_task is not None and not _dispatch_task.done():
+        pending_tasks.add(_dispatch_task)
+    pending_tasks.update(_profile_runtime.poll_jobs.values())
+    pending_tasks.update(_profile_runtime.dispatch_jobs.values())
     pending_tasks.update(
         task for task in _feed_request_tasks
         if task is not current_task and not task.done()
@@ -230,9 +238,11 @@ async def _close_feed_client():
         task.cancel()
     if pending_tasks:
         await asyncio.gather(*pending_tasks, return_exceptions=True)
+    await _profile_runtime.close()
     _feed_request_tasks.clear()
     if _poll_task is poll_task:
         _poll_task = None
+    _dispatch_task = None
     _loop_started = False
     _runtime_status["loop_started"] = False
     if _feed_client is not None:
@@ -557,7 +567,7 @@ async def _fetch_video_url(post):
 
 def _read_state():
     try:
-        with open(BILIBILI_STATE_FILE, "r", encoding="utf-8") as file:
+        with open(runtime_file("BILIBILI_STATE_FILE", BILIBILI_STATE_FILE), "r", encoding="utf-8") as file:
             return json.load(file)
     except FileNotFoundError:
         return _STATE_MISSING
@@ -569,27 +579,31 @@ def _load_state():
         data = _read_state()
     except (OSError, ValueError) as exc:
         error = "Bilibili 来源状态读取失败：{}".format(_short_error(exc))
-        if error != _state_load_error:
+        if error != runtime_value("_state_load_error", _state_load_error):
             logger.error("{}；已暂停来源轮询以保留原基线", error)
-        _state_load_error = error
+        if not runtime_set("_state_load_error", error):
+            _state_load_error = error
         raise RuntimeError(error) from exc
 
     if data is _STATE_MISSING:
         data = {"sources": {}}
     elif not isinstance(data, dict):
         error = "Bilibili 来源状态格式无效：顶层 JSON 必须是对象"
-        if error != _state_load_error:
+        if error != runtime_value("_state_load_error", _state_load_error):
             logger.error("{}；已暂停来源轮询以保留原基线", error)
-        _state_load_error = error
+        if not runtime_set("_state_load_error", error):
+            _state_load_error = error
         raise RuntimeError(error)
     elif not isinstance(data.get("sources"), dict):
         error = "Bilibili 来源状态格式无效：sources 必须是对象"
-        if error != _state_load_error:
+        if error != runtime_value("_state_load_error", _state_load_error):
             logger.error("{}；已暂停来源轮询以保留原基线", error)
-        _state_load_error = error
+        if not runtime_set("_state_load_error", error):
+            _state_load_error = error
         raise RuntimeError(error)
 
-    _state_load_error = ""
+    if not runtime_set("_state_load_error", ""):
+        _state_load_error = ""
     return data
 
 
@@ -599,7 +613,7 @@ async def _load_state_async():
 
 
 def _save_state(data):
-    atomic_write_json(BILIBILI_STATE_FILE, data, indent=2)
+    atomic_write_json(runtime_file("BILIBILI_STATE_FILE", BILIBILI_STATE_FILE), data, indent=2)
 
 
 def _valid_cursor_id(value):
@@ -609,7 +623,7 @@ def _valid_cursor_id(value):
 
 def _read_protection_state():
     try:
-        with open(BILIBILI_PROTECTION_FILE, "r", encoding="utf-8") as file:
+        with open(runtime_file("BILIBILI_PROTECTION_FILE", BILIBILI_PROTECTION_FILE), "r", encoding="utf-8") as file:
             return json.load(file)
     except FileNotFoundError:
         return _PROTECTION_STATE_MISSING
@@ -627,7 +641,7 @@ def _load_protection_state_locked():
 
     global _protection_runtime_state, _protection_load_error
     with _protection_state_lock:
-        cached_state = _protection_runtime_state
+        cached_state = runtime_value("_protection_runtime_state", _protection_runtime_state)
     if cached_state is not None:
         return cached_state
     state = {"version": 1, "queues": {}, "sent_at": []}
@@ -636,10 +650,11 @@ def _load_protection_state_locked():
     except (OSError, ValueError) as exc:
         error = "Bilibili 积压队列读取失败：{}".format(_short_error(exc))
         with _protection_state_lock:
-            if _protection_runtime_state is not None:
-                return _protection_runtime_state
-            should_log = error != _protection_load_error
-            _protection_load_error = error
+            cached_state = runtime_value("_protection_runtime_state", _protection_runtime_state)
+            if cached_state is not None:
+                return cached_state
+            should_log = error != runtime_value("_protection_load_error", _protection_load_error)
+            runtime_set_or_global("_protection_load_error", error, globals())
         if should_log:
             logger.error("{}；已暂停 Bilibili 自动投递并保留原文件", error)
         return state
@@ -649,10 +664,11 @@ def _load_protection_state_locked():
     elif not isinstance(raw, dict):
         error = "Bilibili 积压队列格式无效：顶层 JSON 必须是对象"
         with _protection_state_lock:
-            if _protection_runtime_state is not None:
-                return _protection_runtime_state
-            should_log = error != _protection_load_error
-            _protection_load_error = error
+            cached_state = runtime_value("_protection_runtime_state", _protection_runtime_state)
+            if cached_state is not None:
+                return cached_state
+            should_log = error != runtime_value("_protection_load_error", _protection_load_error)
+            runtime_set_or_global("_protection_load_error", error, globals())
         if should_log:
             logger.error("{}；已暂停 Bilibili 自动投递并保留原文件", error)
         return state
@@ -703,10 +719,11 @@ def _load_protection_state_locked():
                         "deferred_skips": sorted(deferred, key=lambda x: int(x["cursor_id"])),
                     }
     with _protection_state_lock:
-        if _protection_runtime_state is not None:
-            return _protection_runtime_state
-        _protection_load_error = ""
-        _protection_runtime_state = state
+        cached_state = runtime_value("_protection_runtime_state", _protection_runtime_state)
+        if cached_state is not None:
+            return cached_state
+        runtime_set_or_global("_protection_load_error", "", globals())
+        runtime_set_or_global("_protection_runtime_state", state, globals())
         return state
 
 
@@ -715,18 +732,18 @@ async def _load_protection_state_async():
     def load_snapshot():
         with _protection_state_lock:
             state = _load_protection_state()
-            return state, _protection_load_error
+            return state, runtime_value("_protection_load_error", _protection_load_error)
 
     return await asyncio.to_thread(load_snapshot)
 
 
 def _save_protection_state(state):
-    if _protection_load_error:
+    if runtime_value("_protection_load_error", _protection_load_error):
         logger.warning("Bilibili 积压队列未能安全读取，跳过保存以保留原文件")
         return False
     try:
         with _protection_file_lock:
-            atomic_write_json(BILIBILI_PROTECTION_FILE, state, indent=2)
+            atomic_write_json(runtime_file("BILIBILI_PROTECTION_FILE", BILIBILI_PROTECTION_FILE), state, indent=2)
         return True
     except Exception as exc:
         logger.warning("Bilibili 限速队列保存失败: {}", exc)
@@ -735,8 +752,24 @@ def _save_protection_state(state):
 
 async def _save_protection_state_async(state):
     """Persist an isolated snapshot and retain caller locks through cancellation."""
+    global _protection_runtime_error
     snapshot = copy.deepcopy(state)
-    return await run_in_thread_to_completion(_save_protection_state, snapshot)
+    try:
+        saved = await run_in_thread_to_completion(_save_protection_state, snapshot)
+    except asyncio.CancelledError:
+        runtime_set_or_global("_protection_runtime_error", "Bilibili 积压队列保存结果待确认，将重新保存", globals())
+        raise
+    if not saved:
+        error = "Bilibili 积压队列保存失败，请检查磁盘与文件权限"
+        runtime_set_or_global("_protection_runtime_error", error, globals())
+        raise BilibiliProtectionError(error)
+    runtime_set_or_global("_protection_runtime_error", "", globals())
+    return True
+
+
+async def _retry_protection_save(state):
+    if runtime_value("_protection_runtime_error", _protection_runtime_error):
+        await _save_protection_state_async(state)
 
 
 def _protection_bucket(state, source_id):
@@ -776,7 +809,8 @@ async def _skip_queue_items(channel_key, active_groups, items):
 async def _flush_deferred_skips(source_id, active_groups):
     state, load_error = await _load_protection_state_async()
     if load_error:
-        raise RuntimeError(load_error)
+        raise BilibiliProtectionError(load_error)
+    await _retry_protection_save(state)
     bucket = _protection_bucket(state, source_id)
     if bucket["items"] or not bucket["deferred_skips"]:
         return
@@ -815,7 +849,8 @@ async def _dispatch_one_locked():
     config = normalize_protection_config(await _load_protection_config())
     state, load_error = await _load_protection_state_async()
     if load_error:
-        raise RuntimeError(load_error)
+        raise BilibiliProtectionError(load_error)
+    await _retry_protection_save(state)
     now = time.time()
     pruned = prune_sent_timestamps(state.get("sent_at"), now)
     state["sent_at"] = pruned
@@ -1093,6 +1128,7 @@ async def _render_post(
     source_label="自动转发来自",
     enabled_types=None,
     include_body=True,
+    manual_images=False,
 ):
     text_parts = []
     media_items = []
@@ -1125,7 +1161,9 @@ async def _render_post(
         if item.get("kind") == "图片"
         and item.get("url")
         and (enabled_types is None or "图片" in enabled_types)
-    ][:1]
+    ]
+    if not manual_images:
+        image_urls = image_urls[:1]
     if image_urls:
         bytes_map = await fetch_bytes_many(image_urls)
         for index, url in enumerate(image_urls):
@@ -1189,6 +1227,7 @@ async def render_bilibili_post(
         source,
         source_label="手动转发来自",
         enabled_types=enabled_types,
+        manual_images=True,
     )
 
 
@@ -1203,10 +1242,11 @@ async def _send_posts(source, posts):
         return 0, 0, 0
 
     latest_id = max(posts, key=lambda item: int(item["cursor_id"]))["cursor_id"]
-    async with _protection_lock:
-        _, load_error = await _load_protection_state_async()
+    async with runtime_value("_protection_lock", _protection_lock):
+        state, load_error = await _load_protection_state_async()
         if load_error:
             raise BilibiliProtectionError(load_error)
+        await _retry_protection_save(state)
         await _ensure_baseline(channel_key, active_groups, latest_id)
         await _flush_deferred_skips(source_id, active_groups)
 
@@ -1222,6 +1262,7 @@ async def _send_posts(source, posts):
         )
         new_count = 0
         additions = []
+        filtered = []
 
         for post in posts:
             post_id = str(post.get("id") or "")
@@ -1236,7 +1277,8 @@ async def _send_posts(source, posts):
             if not targets:
                 continue
             if not check_bilibili_video_filter(filter_config, post):
-                await _skip_queue_items(channel_key, active_groups, [{"id": post_id, "cursor_id": cursor_id}])
+                filtered.append({"id": post_id, "cursor_id": cursor_id})
+                deferred_ids.add(post_id)
                 continue
             additions.append(_queue_item(post))
             queued_ids.add(post_id)
@@ -1253,10 +1295,11 @@ async def _send_posts(source, posts):
             protection["overflow_policy"],
         )
         bucket["items"] = kept
+        if filtered:
+            bucket["deferred_skips"].extend(filtered)
+            bucket["deferred_skips"].sort(key=lambda item: int(item["cursor_id"]))
         if dropped:
-            if protection["overflow_policy"] == "latest":
-                await _skip_queue_items(channel_key, active_groups, dropped)
-            else:
+            if protection["overflow_policy"] != "latest":
                 seen = {item["id"] for item in bucket["deferred_skips"]}
                 bucket["deferred_skips"].extend(
                     {
@@ -1267,8 +1310,12 @@ async def _send_posts(source, posts):
                     if item["id"] not in seen
                 )
                 bucket["deferred_skips"].sort(key=lambda item: int(item["cursor_id"]))
-        if additions or dropped:
+        if additions or dropped or filtered:
             await _save_protection_state_async(state)
+        if dropped and protection["overflow_policy"] == "latest":
+            await _skip_queue_items(channel_key, active_groups, dropped)
+        if not bucket["items"]:
+            await _flush_deferred_skips(source_id, active_groups)
 
         sent_count, failed_count = await _dispatch_one_locked()
         return new_count, sent_count, failed_count
@@ -1281,14 +1328,14 @@ async def _poll_feed_posts(source, source_id, feed, feed_type, state_key):
         feed_state = {}
     feed_url = feed["url"]
     etag = feed_state.get("etag")
-    cached_posts = _posts_cache.get(state_key)
+    cached_posts = runtime_value("_posts_cache", _posts_cache).get(state_key)
 
     # ETags and parsed posts belong to one feed URL. A changed or
     # unrecorded URL must get a full fetch before reusing per-key state.
     if feed_state.get("url") != feed_url:
         etag = None
         cached_posts = None
-        _posts_cache.pop(state_key, None)
+        runtime_value("_posts_cache", _posts_cache).pop(state_key, None)
         await _update_source_state_async(
             state_key,
             clear_etag=True,
@@ -1343,7 +1390,7 @@ async def _poll_feed_posts(source, source_id, feed, feed_type, state_key):
             clear_etag=not bool(new_etag),
             source_url=feed_url,
         )
-        _posts_cache[state_key] = feed_posts
+        runtime_value("_posts_cache", _posts_cache)[state_key] = feed_posts
 
     return feed_posts, None
 
@@ -1437,6 +1484,7 @@ async def _poll_source(source):
 
 
 async def _poll_all_profile():
+    global _dispatch_sent_since_poll, _dispatch_failed_since_poll
     configured_sources, groups_by_source = await _load_polling_snapshot()
     configured_cache_keys = set()
     for source in configured_sources:
@@ -1445,9 +1493,9 @@ async def _poll_all_profile():
             str(feed.get("state_key") or source["id"])
             for feed in feeds
         )
-    for cached_key in list(_posts_cache):
+    for cached_key in list(runtime_value("_posts_cache", _posts_cache)):
         if cached_key not in configured_cache_keys:
-            _posts_cache.pop(cached_key, None)
+            runtime_value("_posts_cache", _posts_cache).pop(cached_key, None)
 
     eligible_sources = [
         source
@@ -1464,7 +1512,7 @@ async def _poll_all_profile():
         seen_source_ids.add(source_id)
         sources.append(source)
     if not sources:
-        _runtime_status["source_health"] = []
+        runtime_value("_runtime_status", _runtime_status)["source_health"] = []
         return False
     sem = asyncio.Semaphore(BILIBILI_POLL_CONCURRENCY)
 
@@ -1479,7 +1527,7 @@ async def _poll_all_profile():
                 return {"result": "fetch_failed", "error": _short_error(exc), "new": 0, "sent": 0, "failed": 0}
 
     results = await asyncio.gather(*(poll_one(source) for source in sources))
-    previous = {item["id"]: item for item in _runtime_status.get("source_health", [])}
+    previous = {item["id"]: item for item in runtime_value("_runtime_status", _runtime_status).get("source_health", [])}
     health = []
     for source, result in zip(sources, results):
         identity = str(source["id"])
@@ -1493,7 +1541,7 @@ async def _poll_all_profile():
         else:
             count = previous.get(identity, {}).get("consecutive_failures", 0) + 1
         health.append({"id": identity, "name": source["name"], "consecutive_failures": count})
-    _runtime_status["source_health"] = health
+    runtime_value("_runtime_status", _runtime_status)["source_health"] = health
     new_total = sent_total = failed_total = 0
     bad_result = ""
     bad_error = ""
@@ -1514,7 +1562,13 @@ async def _poll_all_profile():
         last_result, last_error = "pending", "RSSHub 可能仍在启动，等待其就绪"
     else:
         last_result, last_error = "ok", ""
-    _runtime_status.update({
+    sent_total += runtime_value("_dispatch_sent_since_poll", _dispatch_sent_since_poll)
+    failed_total += runtime_value("_dispatch_failed_since_poll", _dispatch_failed_since_poll)
+    if not runtime_set("_dispatch_sent_since_poll", 0):
+        _dispatch_sent_since_poll = 0
+    if not runtime_set("_dispatch_failed_since_poll", 0):
+        _dispatch_failed_since_poll = 0
+    runtime_value("_runtime_status", _runtime_status).update({
         "last_poll_ts": int(time.time()),
         "last_new_count": new_total,
         "last_sent_count": sent_total,
@@ -1555,7 +1609,7 @@ async def _read_poll_interval():
     )
 
 
-from plugins.profile_runtime import RSSProfiles
+from plugins.profile_runtime import RSSProfiles, runtime_file, runtime_value, runtime_set, runtime_set_or_global
 _profile_runtime = RSSProfiles(globals(), 'bilibili')
 
 
@@ -1568,7 +1622,33 @@ async def _poll_all():
 
 _loop_started = False
 _poll_task = None
+_dispatch_task = None
 _poll_stopping = False
+
+
+async def _dispatch_queued():
+    global _dispatch_sent_since_poll, _dispatch_failed_since_poll
+    if await asyncio.to_thread(_profile_runtime.owners):
+        return await _profile_runtime.dispatch_counts(_dispatch_one_locked)
+    if not any(isinstance(bot, QQBot) for bot in get_bots().values()) and not personal_qq.any_connected():
+        return False
+    async with _protection_lock:
+        sent, failed = await _dispatch_one_locked()
+        _dispatch_sent_since_poll += sent
+        _dispatch_failed_since_poll += failed
+        return bool(failed)
+
+
+async def _dispatch_loop():
+    await run_rss_dispatch_loop(source_name="Bilibili RSS", dispatch=_dispatch_queued, logger=logger)
+
+
+def _on_dispatch_task_done(task):
+    global _dispatch_task
+    if _dispatch_task is task:
+        _dispatch_task = None
+    if not task.cancelled() and task.exception() is not None:
+        logger.error("Bilibili RSS 队列任务异常退出: {}", task.exception())
 
 
 def _on_poll_task_done(task):
@@ -1585,16 +1665,18 @@ def _on_poll_task_done(task):
 
 
 def _ensure_poll_loop_started():
-    global _loop_started, _poll_task
+    global _loop_started, _poll_task, _dispatch_task
     if _poll_stopping:
         return
-    if _poll_task is not None and not _poll_task.done():
-        return
-    _loop_started = True
-    _runtime_status["loop_started"] = True
-    logger.info("Bilibili RSS 轮询后台任务已启动；QQ 连接状态每 5 秒检查一次")
-    _poll_task = asyncio.create_task(_poll_loop())
-    _poll_task.add_done_callback(_on_poll_task_done)
+    if _poll_task is None or _poll_task.done():
+        _loop_started = True
+        _runtime_status["loop_started"] = True
+        logger.info("Bilibili RSS 轮询后台任务已启动；QQ 连接状态每 5 秒检查一次")
+        _poll_task = asyncio.create_task(_poll_loop())
+        _poll_task.add_done_callback(_on_poll_task_done)
+    if _dispatch_task is None or _dispatch_task.done():
+        _dispatch_task = asyncio.create_task(_dispatch_loop())
+        _dispatch_task.add_done_callback(_on_dispatch_task_done)
 
 
 @get_driver().on_startup
@@ -1633,6 +1715,7 @@ async def api_bilibili_status(bot_id: str = ""):
             if isinstance(bucket, dict)
         ),
     })
+    protection_load_error = protection_load_error or _protection_runtime_error
     data["protection_error"] = protection_load_error
     if protection_load_error:
         data["last_result"] = "protection_failed"

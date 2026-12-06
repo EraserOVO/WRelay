@@ -14,6 +14,7 @@ TEST_TIMEOUT_SECONDS = 120
 TESTS = (
     "test_discord_gaps.py",
     "test_discord_gap_delivery.py",
+    "test_discord_reaction_delivery.py",
     "test_discord_gap_backup.py",
     "test_fetch_reference.py",
     "test_fetch_text_emoji.py",
@@ -35,12 +36,16 @@ TESTS = (
     "test_personal_qq.py",
     "test_personal_qq_inbound.py",
     "test_bot_profiles.py",
+    "test_runtime_identity.py",
     "test_account_cards.py",
+    "test_card_animation.py",
+    "test_group_reply_cards.py",
     "test_message_trace.py",
     "test_x_rss_send_results.py",
     "test_x_forwarding_groups.py",
     "test_x_poll_concurrency.py",
     "test_rss_poll_loop_lifecycle.py",
+    "test_rss_queue_safety.py",
     "test_rss_source_config_nonblocking.py",
     "test_rsshub_cold_start.py",
     "test_rss_poll_config_snapshot.py",
@@ -70,7 +75,6 @@ TESTS = (
     "test_relay_filter_supported_types.py",
     "test_bilibili_view_error_text.py",
     "test_bilibili_forwarding_groups.py",
-    "test_bilibili_auto_resolve.py",
     "test_bilibili_rate_limit.py",
     "test_bilibili_protection_recovery.py",
     "test_bilibili_protection_state_read_nonblocking.py",
@@ -101,6 +105,7 @@ TESTS = (
     "test_c2c_relay_indexes.py",
     "test_qq_quote_relay.py",
     "test_scheduled_message_targets.py",
+    "test_scheduled_message_card.py",
     "test_c2c_consumed_guard.py",
     "test_qq_crypto_compat.py",
     "test_desktop_controls.py",
@@ -112,6 +117,9 @@ TESTS = (
     "test_channel_metadata_concurrency.py",
     "test_panel_safety.py",
     "test_settings_update_preferences.py",
+    "test_update_release.py",
+    "test_web_assets.py",
+    "test_web_boot.py",
     "test_desktop_modal_grid.py",
     "test_onboarding.py",
     "test_credential_lists.py",
@@ -144,6 +152,9 @@ MANUAL_TESTS = {
     "test_desktop_controls_native.py": "requires pythonnet and a native WinForms UI thread",
     "test_desktop_titlebar.py": "requires a native WebView2 window",
 }
+RETIRED_TESTS = {
+    "test_bilibili_auto_resolve.py": "automatic Bilibili link resolution is not loaded",
+}
 
 
 def verify_test_inventory():
@@ -151,16 +162,17 @@ def verify_test_inventory():
     actual = {path.name for path in (ROOT / "scripts").glob("test_*.py")}
     automated = set(TESTS)
     manual = set(MANUAL_TESTS)
+    retired = set(RETIRED_TESTS)
     duplicates = sorted(name for name in automated if TESTS.count(name) > 1)
-    overlap = sorted(automated & manual)
-    unclassified = sorted(actual - automated - manual)
-    missing = sorted((automated | manual) - actual)
+    overlap = sorted((automated & manual) | (automated & retired) | (manual & retired))
+    unclassified = sorted(actual - automated - manual - retired)
+    missing = sorted((automated | manual | retired) - actual)
 
     issues = []
     if duplicates:
         issues.append("自动测试重复登记: " + ", ".join(duplicates))
     if overlap:
-        issues.append("自动与手工测试重复分类: " + ", ".join(overlap))
+        issues.append("测试重复分类: " + ", ".join(overlap))
     if unclassified:
         issues.append("未分类测试脚本: " + ", ".join(unclassified))
     if missing:
@@ -171,8 +183,8 @@ def verify_test_inventory():
             print("  " + issue)
         return False
 
-    print("PASS - 测试脚本清单完整：自动 {} 个，手工 {} 个".format(
-        len(automated), len(manual)
+    print("PASS - 测试脚本清单完整：自动 {} 个，手工 {} 个，停用 {} 个".format(
+        len(automated), len(manual), len(retired)
     ))
     return True
 

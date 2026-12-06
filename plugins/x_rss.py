@@ -215,6 +215,8 @@ async def _close_feed_client():
     dispatch_task = _dispatch_task
     if dispatch_task is not None and not dispatch_task.done():
         pending_tasks.add(dispatch_task)
+    pending_tasks.update(_profile_runtime.poll_jobs.values())
+    pending_tasks.update(_profile_runtime.dispatch_jobs.values())
     pending_tasks.update(
         task for task in _x_request_tasks
         if task is not current_task and not task.done()
@@ -223,6 +225,7 @@ async def _close_feed_client():
         task.cancel()
     if pending_tasks:
         await asyncio.gather(*pending_tasks, return_exceptions=True)
+    await _profile_runtime.close()
     _x_request_tasks.clear()
     if _poll_task is poll_task:
         _poll_task = None
@@ -267,7 +270,7 @@ _runtime_status = {
 
 def runtime_status():
     """返回 X RSS 运行时状态快照（面板状态接口使用）"""
-    return dict(_runtime_status)
+    return dict(runtime_value("_runtime_status", _runtime_status))
 
 
 def _record_dispatch_counters(sent=0, failed=0):
@@ -275,8 +278,12 @@ def _record_dispatch_counters(sent=0, failed=0):
 
     global _dispatch_sent_since_poll, _dispatch_failed_since_poll
     with _dispatch_counter_lock:
-        _dispatch_sent_since_poll += int(sent or 0)
-        _dispatch_failed_since_poll += int(failed or 0)
+        sent_total = runtime_value("_dispatch_sent_since_poll", _dispatch_sent_since_poll) + int(sent or 0)
+        failed_total = runtime_value("_dispatch_failed_since_poll", _dispatch_failed_since_poll) + int(failed or 0)
+        if not runtime_set("_dispatch_sent_since_poll", sent_total):
+            _dispatch_sent_since_poll = sent_total
+        if not runtime_set("_dispatch_failed_since_poll", failed_total):
+            _dispatch_failed_since_poll = failed_total
 
 
 def _short_error(err, limit=120):
@@ -285,7 +292,7 @@ def _short_error(err, limit=120):
 
 
 def _load_state():
-    data = load_json(X_STATE_FILE, default={})
+    data = load_json(runtime_file("X_STATE_FILE", X_STATE_FILE), default={})
     if not isinstance(data, dict):
         data = {}
     if not isinstance(data.get("sources"), dict):
@@ -304,7 +311,7 @@ class XProtectionError(RuntimeError):
 
 def _read_protection_state():
     try:
-        with open(X_PROTECTION_FILE, "r", encoding="utf-8") as file:
+        with open(runtime_file("X_PROTECTION_FILE", X_PROTECTION_FILE), "r", encoding="utf-8") as file:
             return json.load(file)
     except FileNotFoundError:
         return _PROTECTION_STATE_MISSING
@@ -320,8 +327,9 @@ def _load_protection_state_locked():
 
     global _protection_runtime_state, _protection_load_error, _protection_runtime_error
     with _protection_state_lock:
-        if _protection_runtime_state is not None:
-            return _protection_runtime_state, _protection_load_error
+        cached = runtime_value("_protection_runtime_state", _protection_runtime_state)
+        if cached is not None:
+            return cached, runtime_value("_protection_load_error", _protection_load_error)
 
     state = {"version": 1, "queues": {}, "sent_at": []}
     try:
@@ -329,8 +337,8 @@ def _load_protection_state_locked():
     except (OSError, ValueError) as exc:
         error = "X 积压队列读取失败：{}".format(_short_error(exc))
         with _protection_state_lock:
-            should_log = error != _protection_load_error
-            _protection_load_error = error
+            should_log = error != runtime_value("_protection_load_error", _protection_load_error)
+            runtime_set_or_global("_protection_load_error", error, globals())
         if should_log:
             logger.error("{}；已暂停 X 自动投递并保留原文件", error)
         return state, error
@@ -340,8 +348,8 @@ def _load_protection_state_locked():
     if not isinstance(raw, dict):
         error = "X 积压队列格式无效：顶层 JSON 必须是对象"
         with _protection_state_lock:
-            should_log = error != _protection_load_error
-            _protection_load_error = error
+            should_log = error != runtime_value("_protection_load_error", _protection_load_error)
+            runtime_set_or_global("_protection_load_error", error, globals())
         if should_log:
             logger.error("{}；已暂停 X 自动投递并保留原文件", error)
         return state, error
@@ -349,8 +357,8 @@ def _load_protection_state_locked():
     if type(version) is not int or version != 1:
         error = "X 积压队列版本不受支持"
         with _protection_state_lock:
-            should_log = error != _protection_load_error
-            _protection_load_error = error
+            should_log = error != runtime_value("_protection_load_error", _protection_load_error)
+            runtime_set_or_global("_protection_load_error", error, globals())
         if should_log:
             logger.error("{}；已暂停 X 自动投递并保留原文件", error)
         return state, error
@@ -358,8 +366,8 @@ def _load_protection_state_locked():
     if not isinstance(queues, dict):
         error = "X 积压队列格式无效：queues 必须是对象"
         with _protection_state_lock:
-            should_log = error != _protection_load_error
-            _protection_load_error = error
+            should_log = error != runtime_value("_protection_load_error", _protection_load_error)
+            runtime_set_or_global("_protection_load_error", error, globals())
         if should_log:
             logger.error("{}；已暂停 X 自动投递并保留原文件", error)
         return state, error
@@ -418,10 +426,10 @@ def _load_protection_state_locked():
             }
 
     with _protection_state_lock:
-        _protection_load_error = ""
-        _protection_runtime_error = ""
-        _protection_runtime_state = state
-        return _protection_runtime_state, ""
+        runtime_set_or_global("_protection_load_error", "", globals())
+        runtime_set_or_global("_protection_runtime_error", "", globals())
+        runtime_set_or_global("_protection_runtime_state", state, globals())
+        return state, ""
 
 
 async def _load_protection_state_async():
@@ -432,17 +440,18 @@ async def _load_protection_state_async():
 
 def _save_protection_state(state):
     global _protection_runtime_error
-    if _protection_load_error:
+    if runtime_value("_protection_load_error", _protection_load_error):
         logger.warning("X 积压队列状态不完整，跳过保存以保留原文件")
         return False
     try:
         with _protection_file_lock:
-            atomic_write_json(X_PROTECTION_FILE, state, indent=2)
-        _protection_runtime_error = ""
+            atomic_write_json(runtime_file("X_PROTECTION_FILE", X_PROTECTION_FILE), state, indent=2)
+        runtime_set_or_global("_protection_runtime_error", "", globals())
         return True
     except Exception as exc:
-        _protection_runtime_error = "X 投递保护状态保存失败：{}".format(_short_error(exc))
-        logger.warning("{}", _protection_runtime_error)
+        error = "X 投递保护状态保存失败：{}".format(_short_error(exc))
+        runtime_set_or_global("_protection_runtime_error", error, globals())
+        logger.warning("{}", error)
         return False
 
 
@@ -463,7 +472,7 @@ def _protection_bucket(state, source_key):
 def _save_state(mutate):
     """Apply one locked JSON update; malformed existing state stays untouched."""
     try:
-        update_json(X_STATE_FILE, mutate, default={}, indent=2, write_if=bool)
+        update_json(runtime_file("X_STATE_FILE", X_STATE_FILE), mutate, default={}, indent=2, write_if=bool)
     except Exception as exc:
         # 状态文件写失败只影响 ETag 命中率，不影响去重正确性
         # （去重游标在 discord_last.json，由 history.py 负责落盘）
@@ -916,7 +925,7 @@ async def _send_posts(source, posts):
     source_key = str(source["key"])
     channel_key = _source_channel_key(source_key)
 
-    async with _protection_lock:
+    async with runtime_value("_protection_lock", _protection_lock):
         state, load_error = await _load_protection_state_async()
         if load_error:
             raise XProtectionError(load_error)
@@ -1005,11 +1014,12 @@ async def _dispatch_one_locked():
     state, load_error = await _load_protection_state_async()
     if load_error:
         raise XProtectionError(load_error)
-    if _protection_runtime_error.startswith("X 投递保护状态保存失败"):
+    protection_error = runtime_value("_protection_runtime_error", _protection_runtime_error)
+    if protection_error.startswith("X 投递保护状态保存失败"):
         if not await _save_protection_state_async(state):
             return 30
-    elif _protection_runtime_error:
-        _protection_runtime_error = ""
+    elif protection_error:
+        runtime_set_or_global("_protection_runtime_error", "", globals())
     pending = [
         (source_key, bucket, item)
         for source_key, bucket in state["queues"].items()
@@ -1293,14 +1303,14 @@ async def _poll_source(source):
     if not isinstance(source_state, dict):
         source_state = {}
     etag = source_state.get("etag")
-    cached_posts = _posts_cache.get(key)
+    cached_posts = runtime_value("_posts_cache", _posts_cache).get(key)
 
     # ETags and parsed posts belong to one feed URL. A changed or previously
     # unrecorded URL must get a full fetch before the per-key cache is reused.
     if source_state.get("url") != url:
         etag = None
         cached_posts = None
-        _posts_cache.pop(key, None)
+        runtime_value("_posts_cache", _posts_cache).pop(key, None)
         await _update_source_state_async(key, clear_etag=True, source_url=url)
 
     body, new_etag, err = await _fetch_feed(url, etag)
@@ -1343,7 +1353,7 @@ async def _poll_source(source):
         clear_etag=not bool(new_etag),
         source_url=url,
     )
-    _posts_cache[key] = posts
+    runtime_value("_posts_cache", _posts_cache)[key] = posts
 
     new_n, sent_n, failed_n = await _send_posts(source, posts)
     return {"result": "ok", "error": "",
@@ -1362,9 +1372,9 @@ async def _poll_all_profile():
     global _dispatch_sent_since_poll, _dispatch_failed_since_poll
     configured_sources, groups_by_source = await _load_polling_snapshot()
     configured_keys = {source["key"] for source in configured_sources}
-    for cached_key in list(_posts_cache):
+    for cached_key in list(runtime_value("_posts_cache", _posts_cache)):
         if cached_key not in configured_keys:
-            _posts_cache.pop(cached_key, None)
+            runtime_value("_posts_cache", _posts_cache).pop(cached_key, None)
 
     # 没有启用目标群的源不需要拉取；否则关闭的路由仍会消耗 X 回退配额。
     eligible_sources = [
@@ -1382,7 +1392,7 @@ async def _poll_all_profile():
         seen_source_keys.add(normalized_key)
         sources.append(source)
     if not sources:
-        _runtime_status["source_health"] = []
+        runtime_value("_runtime_status", _runtime_status)["source_health"] = []
         return False
 
     sem = asyncio.Semaphore(X_POLL_CONCURRENCY)
@@ -1402,7 +1412,7 @@ async def _poll_all_profile():
                         "new": 0, "sent": 0, "failed": 0}
 
     results = await asyncio.gather(*(poll_one(source) for source in sources))
-    previous = {item["id"]: item for item in _runtime_status.get("source_health", [])}
+    previous = {item["id"]: item for item in runtime_value("_runtime_status", _runtime_status).get("source_health", [])}
     health = []
     for source, result in zip(sources, results):
         identity = str(source["key"])
@@ -1416,7 +1426,7 @@ async def _poll_all_profile():
         else:
             count = previous.get(identity, {}).get("consecutive_failures", 0) + 1
         health.append({"id": identity, "name": source["name"], "consecutive_failures": count})
-    _runtime_status["source_health"] = health
+    runtime_value("_runtime_status", _runtime_status)["source_health"] = health
     new_total = sent_total = failed_total = 0
     bad_result = ""
     bad_error = ""
@@ -1434,12 +1444,14 @@ async def _poll_all_profile():
             bad_error = res.get("error") or ""
 
     with _dispatch_counter_lock:
-        sent_total += _dispatch_sent_since_poll
-        failed_total += _dispatch_failed_since_poll
-        _dispatch_sent_since_poll = 0
-        _dispatch_failed_since_poll = 0
+        sent_total += runtime_value("_dispatch_sent_since_poll", _dispatch_sent_since_poll)
+        failed_total += runtime_value("_dispatch_failed_since_poll", _dispatch_failed_since_poll)
+        if not runtime_set("_dispatch_sent_since_poll", 0):
+            _dispatch_sent_since_poll = 0
+        if not runtime_set("_dispatch_failed_since_poll", 0):
+            _dispatch_failed_since_poll = 0
 
-    st = _runtime_status
+    st = runtime_value("_runtime_status", _runtime_status)
     st["last_poll_ts"] = int(time.time())
     st["last_new_count"] = new_total
     st["last_sent_count"] = sent_total
@@ -1489,7 +1501,7 @@ async def _read_poll_interval():
     )
 
 
-from plugins.profile_runtime import RSSProfiles
+from plugins.profile_runtime import RSSProfiles, runtime_file, runtime_value, runtime_set, runtime_set_or_global
 _profile_runtime = RSSProfiles(globals(), 'x')
 
 

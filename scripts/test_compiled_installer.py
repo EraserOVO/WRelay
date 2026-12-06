@@ -256,7 +256,8 @@ def main():
         if args.edition == "release":
             assert shortcut.is_file(), "release Start menu shortcut missing"
         for name in ("WRelay.exe", "WRelay.Bot.exe", "WRelay.Restart.exe", "build-info.json",
-                     "panel/web/onboarding.js", "panel/web/local-api.js", "panel/WRelay.WindowChrome.dll", ".env.prod"):
+                     "panel/web/onboarding.js", "panel/web/local-api.js", "panel/web/scheduled-pickers.js", "panel/web/message-trace.js", "panel/web/network-proxy.js", "panel/web/app-update.js", "panel/web/maintenance-banner.js",
+                     "panel/web/mingcute-icons.js", "panel/WRelay.WindowChrome.dll", ".env.prod"):
             assert (folder / name).is_file(), name
         audit(folder, installed=True)
         # Run from outside the installation; the launcher resolves its own root.

@@ -3,11 +3,10 @@ import asyncio
 import base64
 import time
 from collections import OrderedDict
-from types import SimpleNamespace
 from weakref import WeakValueDictionary
 
 from nonebot import on_message, logger
-from nonebot.adapters.onebot.v11 import Bot, MessageEvent
+from nonebot.adapters.onebot.v11 import Bot, MessageEvent, Message as OneBotMessage, MessageSegment as OneBotSegment
 from nonebot.adapters.qq import Message, MessageSegment as Segment
 
 from plugins import config, personal_qq
@@ -55,11 +54,13 @@ def clear_connection(uin):
     _prune()
 
 
-def content_event(bot, event):
+def content_event(bot, event, *, require_quote=False):
     _prune()
     replies = [str(s.data.get("id", "")) for s in event.message if s.type == "reply"]
     if not replies and getattr(event, "reply", None) is not None:
         replies = [str(event.reply.message_id)]
+    if require_quote and not replies:
+        return None
     key = ((*conversation(bot, event)[:2], replies[0]) if replies
            else _recent.get(conversation(bot, event)))
     record = _events.get(key)
@@ -140,12 +141,12 @@ async def reply(bot, event, text, *, title="消息", result_targets=()):
     await bot.send(event, str(text))
 
 
-async def prepare(event):
+async def prepare(event, *, resolve_links=True):
     from plugins import command
     from plugins.media import fetch_bytes
     from plugins.qq_fwd import clean_share_card_text
     text = event.get_plaintext().strip()
-    if command.is_discord_url(text) or command.is_x_status_url(text) or command.parse_manual_post_url(text):
+    if resolve_links and command._PRIVATE_LINK_RE.search(text):
         content = await command._prepare_manual_relay_content({"content": text}, user=user_id(event))
         return await command.format_manual_relay_content(content, header_parts=1)
     parts, media = [], []
@@ -178,9 +179,57 @@ async def prepare(event):
     })
 
 
+async def reply_link(bot, event):
+    from plugins import command
+    original = content_event(bot, event, require_quote=True)
+    if original is None:
+        await reply(bot, event, "请引用本次连接收到的包含一个链接的消息。")
+        return
+    if str(original.user_id) == str(bot.self_id) or getattr(original.sender, "role", None) == "bot":
+        await reply(bot, event, "请引用普通用户的消息。")
+        return
+    group_id = getattr(event, "group_id", None)
+    group = "personal:" + str(group_id) if group_id is not None else None
+    bot_id = "personal:" + str(bot.self_id)
+    if group and not await asyncio.to_thread(command._enabled_current_group, group, bot_id):
+        await reply(bot, event, "当前群未启用或不属于此机器人。")
+        return
+    try:
+        parts, media = await command.prepare_quoted_link({"content": original.get_plaintext()}, user_id(event))
+    except command._ManualRelayContentError as exc:
+        await reply(bot, event, str(exc))
+        return
+    except Exception as exc:
+        logger.exception("链接解析失败: {}", exc)
+        await reply(bot, event, "链接解析失败，请稍后重试。")
+        return
+    if not await asyncio.to_thread(config.is_user_authorized, user_id(event)):
+        await reply(bot, event, "授权已撤销，转发已取消。")
+        return
+    if not await asyncio.to_thread(config.get_manual_link_resolution_enabled):
+        await reply(bot, event, "手动链接解析已关闭。")
+        return
+    if group and not await asyncio.to_thread(command._enabled_current_group, group, bot_id):
+        await reply(bot, event, "当前群已不可用，转发已取消。")
+        return
+    try:
+        for part in parts:
+            converted = personal_qq.convert_message(Message([part]))
+            await bot.send(event, OneBotMessage([OneBotSegment(**item) for item in converted]))
+        for item in media:
+            converted = personal_qq.convert_message(Message([item["segment"]]))
+            await bot.send(event, OneBotMessage([OneBotSegment(**part) for part in converted]))
+    except Exception as exc:
+        logger.warning("链接内容发送失败: {}", exc)
+        await reply(bot, event, "部分内容发送失败，请检查机器人权限和媒体限制。")
+
+
 async def forward(bot, event, text):
     from plugins.qq_fwd import parse_relay, _selected_targets, build_relay_list
     from plugins.sender import send_relay_message
+    if text.strip() == "/转发":
+        await reply_link(bot, event)
+        return
     available = await asyncio.to_thread(targets, bot, event)
     kind, numbers = parse_relay(text)
     private = getattr(event, "group_id", None) is None
@@ -196,9 +245,12 @@ async def forward(bot, event, text):
     if original is None:
         await reply(bot, event, "没有可转发内容：请引用最近十分钟内本次连接收到的普通消息，或先发送内容。")
         return
-    from plugins.command import _ManualRelaySilentSkip, _ManualRelayContentError
+    from plugins.command import _ManualRelaySilentSkip, _ManualRelayContentError, _PRIVATE_LINK_RE
+    if private and _PRIVATE_LINK_RE.search(original.get_plaintext()) and content_event(bot, event, require_quote=True) is None:
+        await reply(bot, event, "请引用链接消息后再使用转发命令。")
+        return
     try:
-        parts, media = await prepare(original)
+        parts, media = await prepare(original) if private else await prepare(original, resolve_links=False)
     except _ManualRelaySilentSkip:
         return
     except _ManualRelayContentError as exc:
@@ -211,12 +263,16 @@ async def forward(bot, event, text):
     if not await asyncio.to_thread(config.is_user_authorized, user_id(event)):
         await reply(bot, event, "未授权，转发已取消")
         return
+    if private and _PRIVATE_LINK_RE.search(original.get_plaintext()) and not await asyncio.to_thread(config.get_manual_link_resolution_enabled):
+        await reply(bot, event, "手动链接解析已关闭。")
+        return
     valid = {e["openid"] for e in await asyncio.to_thread(targets, bot, event)}
     groups = [e["openid"] for e in selected if e["openid"] in valid]
     result = await send_relay_message(parts, media, groups=groups,
-        channel_id="qq_manual:" + ":".join(conversation(bot, event)), message_id=str(event.message_id)) if groups else {}
+        channel_id="qq_manual:" + ":".join(conversation(bot, event)), message_id=str(event.message_id),
+        strict_media=private and bool(_PRIVATE_LINK_RE.search(original.get_plaintext()))) if groups else {}
     if private:
-        await reply(bot, event, "转发成功" if result and all(result.values()) else "转发未全部成功，请查看消息追踪及待确认投递")
+        await reply(bot, event, "转发成功" if result and set(result) == set(groups) and all(result.values()) and len(groups) == len(selected) else "部分内容或目标群未成功转发，请查看消息追踪及待确认投递")
         return
     result_targets = [(str(item.get("name") or item.get("remark") or item["openid"]).strip(),
                        bool(result.get(item["openid"]))) for item in selected]
@@ -225,30 +281,6 @@ async def forward(bot, event, text):
     if any(not delivered for _, delivered in result_targets):
         lines.append("请查看消息追踪及待确认投递。")
     await reply(bot, event, "\n".join(lines), title="转发结果", result_targets=result_targets)
-
-
-class LinkReply:
-    """Bridge existing Bilibili parser to the guarded personal sender."""
-    def __init__(self, sender):
-        self.sender = sender
-
-    async def send(self, event, message):
-        await self.sender.send_to_group(event.group_openid, message,
-            "personal-link:" + event.group_openid, str(event.id))
-
-
-async def group_link(bot, event, sender):
-    from plugins import bilibili_auto_resolve as service
-    group = "personal:" + str(event.group_id)
-    if event.is_tome():
-        return
-    if any(s.type == "at" and str(s.data.get("qq")) in (str(bot.self_id), "all") for s in event.message):
-        return
-    if not await asyncio.to_thread(service._read_gate, group, sender.self_id):
-        return
-    url = service.extract_first_video_url(event.get_plaintext())
-    if url:
-        await service._resolve_and_send(LinkReply(sender), SimpleNamespace(group_openid=group, id=event.message_id), url)
 
 
 async def confirm_restart(bot):
@@ -328,7 +360,6 @@ async def dispatch(bot, event):
         if not await asyncio.to_thread(config.is_group_registered, "personal:" + str(event.group_id), sender.self_id):
             return
         remember(bot, event)
-        await group_link(bot, event, sender)
 
 
 personal_messages = on_message(priority=5, block=False)

@@ -94,7 +94,7 @@ def test_startup():
     node = next(item for item in tree.body if isinstance(item, ast.FunctionDef) and item.name == "_first_run_config_check")
     from types import SimpleNamespace
     namespace = {"os": os, "sys": sys, "json": json, "enabled_bots": enabled_bots, "ENV_PROD": __file__, "needs_discord": needs_discord,
-                 "data_path": lambda name: name, "load_json": lambda *args, **kwargs: {},
+                 "data_path": lambda name: name,
                  "_QQ_PLACEHOLDER_APPID": "你的AppID", "_QQ_PLACEHOLDER_APPSECRET": "你的AppSecret",
                  "_DC_PLACEHOLDER_TOKEN": "在这里粘贴你的DiscordBotToken"}
     qq = {"id": "1001", "token": "1001", "secret": "test-secret"}
@@ -102,11 +102,13 @@ def test_startup():
     namespace["_build_adapter_config"] = lambda model: configs
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(ROOT / "bot.py"), "exec"), namespace)
     with patch.dict(os.environ, {}, clear=False), patch("sys.stderr", io.StringIO()), \
+            patch("plugins.bot_profiles.strict_read", return_value={}) as read_settings, \
+            patch("plugins.bot_profiles.read") as read_profiles, \
             patch("plugins.personal_qq_config.enabled_connections", return_value={}) as personal_connections:
         namespace["_first_run_config_check"]()
         assert os.environ["DISCORD_BOTS"] == "[]"
         os.environ["DISCORD_BOTS"] = json.dumps([{"token": "在这里粘贴你的DiscordBotToken"}])
-        namespace["load_json"] = lambda *args, **kwargs: {"discord_channels": [{"enabled": True}]}
+        read_settings.return_value = {"discord_channels": [{"enabled": True}]}
         try:
             namespace["_first_run_config_check"]()
             raise AssertionError("使用 Discord 必须检查 Token")
@@ -123,6 +125,28 @@ def test_startup():
         personal_connections.return_value = {"123456789": {"enabled": True}}
         namespace["_first_run_config_check"]()
         assert os.environ["QQ_BOTS"] == "[]"
+        read_settings.side_effect = ValueError("invalid settings")
+        try:
+            namespace["_first_run_config_check"]()
+            raise AssertionError("损坏的主配置不得被视为空配置")
+        except RuntimeError as exc:
+            assert "无法读取启动配置" in str(exc)
+        read_settings.side_effect = None
+        from plugins.bot_profiles import INDEX
+        read_settings.return_value = {INDEX: ["1001"]}
+        read_profiles.return_value = {"_profile_errors": ["1001"]}
+        configs.discord_bots = [{"token": "在这里粘贴你的DiscordBotToken"}]
+        os.environ.pop("DISCORD_BOTS", None)
+        try:
+            namespace["_first_run_config_check"]()
+            raise AssertionError("损坏的账号配置不能被当作不需要 Discord")
+        except RuntimeError as exc:
+            assert "无法判断是否需要 Discord" in str(exc)
+        os.environ["DISCORD_BOTS"] = "[]"
+        namespace["_first_run_config_check"]()
+        os.environ.pop("DISCORD_BOTS", None)
+        configs.discord_bots = [{"token": "real-test-token"}]
+        namespace["_first_run_config_check"]()
     assert qq_ready(qq) and not discord_ready({"token": "在这里粘贴你的DiscordBotToken"})
     print("PASS - 非 Discord 独立启动、Discord 按需必填、官方或个人 QQ 必填")
 
@@ -167,6 +191,7 @@ async def test_api():
             spec = importlib.util.spec_from_file_location("onboarding_test_panel", panel_path, loader=importlib.machinery.SourceFileLoader("onboarding_test_panel", str(panel_path)))
             panel = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(panel)
+            panel._ensure_bot_code_compatible = lambda: None
             sys.stdout, sys.stderr = original_stdout, original_stderr
             panel._panel_log._file.close()
             panel._log = lambda *args: None

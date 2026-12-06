@@ -25,6 +25,8 @@ _TEST_STDOUT = sys.stdout
 spec = importlib.util.spec_from_file_location("wrelay_panel_safety", PANEL_PATH, loader=importlib.machinery.SourceFileLoader("wrelay_panel_safety", str(PANEL_PATH)))
 panel = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(panel)
+# 该测试使用临时配置，不应探测或重启真实机器人；版本保护由独立测试覆盖。
+panel._ensure_bot_code_compatible = lambda: None
 # 面板模块为记录日志会接管 sys.stdout；测试结束后恢复控制台输出。
 sys.stdout = _TEST_STDOUT
 
@@ -464,6 +466,7 @@ def check_scheduled_message_update_does_not_block_event_loop():
                 release_load.set()
                 assert await task == {
                     "ok": True,
+                    "_revision": None,
                     "scheduled_message": {
                         "enabled": True,
                         "command_paused": False,

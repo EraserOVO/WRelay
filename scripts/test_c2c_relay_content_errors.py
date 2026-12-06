@@ -1,145 +1,116 @@
-"""Verify failed or filtered manual link content replies once without delivery."""
-
+"""Focused checks for explicitly quoted single-link relay."""
 import asyncio
-from contextlib import ExitStack
 from types import SimpleNamespace
-from unittest import mock
+from unittest.mock import AsyncMock, patch
 
 import nonebot
-
-nonebot.init()
-
-from plugins import command
-
-
-class FakeBot:
-    def __init__(self):
-        self.replies = []
-
-    async def send(self, _event, message):
-        self.replies.append(message)
-
-
-async def check_content_error(source, fetch_failed):
-    user = "user-1"
-    message = {"content": "link", "attachments": []}
-    bot = FakeBot()
-    match = SimpleNamespace(group=lambda _index: "source")
-    fetch_error = "sample-error" if fetch_failed else None
-    post = None if fetch_failed else {"id": "123"}
-
-    with ExitStack() as patches:
-        sync_values = {
-            "is_discord_url": source == "discord",
-            "is_x_status_url": match if source == "x" else None,
-            "parse_manual_post_url": source == "bilibili",
-            "get_all_channels": {"channel-1": "频道"},
-            "get_qq_c2c_relay_filter": {},
-            "get_x_c2c_relay_filter": {},
-            "get_bilibili_c2c_relay_filter": {},
-            "get_channel_translation_config": {},
-            "get_x_source_translation_config": {},
-            "get_enabled_message_types": {"文字"},
-            "localize_user_error": "诊断信息",
-        }
-        for name, value in sync_values.items():
-            patches.enter_context(mock.patch.object(command, name, return_value=value))
-        patches.enter_context(mock.patch.object(command, "is_user_authorized", return_value=True))
-        async_values = {
-            "fetch_message": (
-                None if fetch_failed else {"channel_id": "channel-1", "message_id": "123"},
-                fetch_error,
-            ),
-            "fetch_x_post": (post, "source", fetch_error),
-            "fetch_bilibili_manual_post": (post, "source", fetch_error),
-            "build_parts": ([], [], False),
-            "render_x_post": None,
-            "render_bilibili_post": None,
-        }
-        for name, value in async_values.items():
-            patches.enter_context(mock.patch.object(command, name, new=mock.AsyncMock(return_value=value)))
-        translator = patches.enter_context(mock.patch.object(command, "translate_text_parts", new=mock.AsyncMock()))
-        sender = patches.enter_context(mock.patch.object(command, "send_relay_message", new=mock.AsyncMock()))
-        stop = patches.enter_context(mock.patch.object(command, "_stop_propagation"))
-        await command._consume_next(
-            bot, SimpleNamespace(id="event-1"), message, ["group-1"], user,
-        )
-
-    prefixes = {"discord": "获取Discord消息失败", "x": "获取X消息失败", "bilibili": "获取Bilibili投稿失败"}
-    expected = prefixes[source] + "（诊断信息）" if fetch_failed else "消息被筛选，未转发"
-    # 转发结果现以 Markdown 标题消息发送（「# 转发结果\n…」），只校验正文与条数。
-    assert len(bot.replies) == 1, (source, bot.replies)
-    text = "".join(
-        ((getattr(segment, "data", {}) or {}).get("markdown").content
-         if (getattr(segment, "data", {}) or {}).get("markdown") else str(segment))
-        for segment in bot.replies[0]
-    )
-    assert text.endswith(expected), (source, bot.replies)
-    assert translator.await_count == sender.await_count == 0
-    stop.assert_called_once()
-    print(f"PASS - {source} {'抓取失败' if fetch_failed else '筛选为空'}：回复一次、不投递")
-
-
-async def check_video_only_silent():
-    """仅启用视频且视频本体拿不到时，不回复「消息被筛选」提示。"""
-    user = "user-1"
-    message = {"content": "link", "attachments": []}
-    bot = FakeBot()
-    post = {
-        "id": "BV1test",
-        "bvid": "BV1test",
-        "cid": 123,
-        "link": "https://www.bilibili.com/video/BV1test",
-        "post_type": "视频",
-        "media": [],
-    }
-
-    with ExitStack() as patches:
-        sync_values = {
-            "is_discord_url": False,
-            "is_x_status_url": None,
-            "parse_manual_post_url": True,
-            "get_all_channels": {},
-            "get_qq_c2c_relay_filter": {},
-            "get_x_c2c_relay_filter": {},
-            "get_bilibili_c2c_relay_filter": {},
-            "get_channel_translation_config": {},
-            "get_x_source_translation_config": {},
-            "get_enabled_message_types": {"视频"},
-            "localize_user_error": "诊断信息",
-        }
-        for name, value in sync_values.items():
-            patches.enter_context(mock.patch.object(command, name, return_value=value))
-        patches.enter_context(mock.patch.object(command, "is_user_authorized", return_value=True))
-        async_values = {
-            "fetch_message": (None, None),
-            "fetch_x_post": (None, "source", None),
-            "fetch_bilibili_manual_post": (post, "source", None),
-            "build_parts": ([], [], False),
-            "render_x_post": None,
-            "render_bilibili_post": None,
-        }
-        for name, value in async_values.items():
-            patches.enter_context(mock.patch.object(command, name, new=mock.AsyncMock(return_value=value)))
-        translator = patches.enter_context(mock.patch.object(command, "translate_text_parts", new=mock.AsyncMock()))
-        sender = patches.enter_context(mock.patch.object(command, "send_relay_message", new=mock.AsyncMock()))
-        stop = patches.enter_context(mock.patch.object(command, "_stop_propagation"))
-        await command._consume_next(
-            bot, SimpleNamespace(id="event-1"), message, ["group-1"], user,
-        )
-
-    assert bot.replies == [], bot.replies
-    assert translator.await_count == sender.await_count == 0
-    stop.assert_called_once()
-    print("PASS - 仅启用视频且拿不到视频：静默跳过，不回复筛选提示")
+nonebot.init(_env_file=None)
+from plugins import command, qq_fwd, sender, steam, youtube
+from plugins.media import make_text
 
 
 async def main():
-    for source in ("discord", "x", "bilibili"):
-        await check_content_error(source, fetch_failed=True)
-        await check_content_error(source, fetch_failed=False)
-    await check_video_only_silent()
+    assert command.extract_single_link('see https://youtu.be/abcdefghijk') == 'https://youtu.be/abcdefghijk'
+    for text in ('https://example.org https://example.org', 'https://a.test，https://b.test', ''):
+        try:
+            command.extract_single_link(text)
+        except command._ManualRelayContentError:
+            pass
+        else:
+            raise AssertionError('zero or multiple URLs must be rejected')
+    assert command._youtube_video_id('https://youtu.be/abcdefghijk') == 'abcdefghijk'
+    assert command._youtube_video_id('https://www.youtube.com/watch?v=abcdefghijk') == 'abcdefghijk'
+    assert command._youtube_video_id('https://example.org/watch?v=abcdefghijk') is None
+    assert not command._STEAM_NEWS_URL.fullmatch('https://steamcommunity.com/app/123/discussions/1/456')
+
+    bot = SimpleNamespace(self_id='bot', send=AsyncMock())
+    author = SimpleNamespace(bot=False, id='member', username='member')
+    quote = SimpleNamespace(content='https://youtu.be/abcdefghijk', attachments=[], author=author)
+    event = SimpleNamespace(reply=quote)
+    prepared = AsyncMock(return_value=([make_text('content')], []))
+    notice = AsyncMock()
+    with patch.object(command, 'is_user_authorized', return_value=True), \
+         patch.object(command, '_enabled_current_group', return_value=True), \
+         patch.object(command, 'prepare_quoted_link', prepared), \
+         patch.object(command, 'send_titled_reply', notice):
+        await command.send_link_reply(bot, event, 'user', group='group')
+        assert bot.send.await_count == 1 and prepared.await_count == 1
+    bot.send.reset_mock()
+    with patch.object(command, 'is_user_authorized', side_effect=[True, False]), \
+         patch.object(command, 'prepare_quoted_link', prepared), \
+         patch.object(command, 'send_titled_reply', notice):
+        await command.send_link_reply(bot, event, 'user')
+        assert bot.send.await_count == 0
+
+    post = {'id':'x', 'media':[], 'is_retweet':False, 'rt_author':'', 'author':'x'}
+    with patch.object(command, 'fetch_x_post', new=AsyncMock(return_value=(post, 'user', None))), \
+         patch.object(command, 'get_x_source_translation_config', return_value={}), \
+         patch.object(command, 'render_x_post', new=AsyncMock(return_value=([make_text('post')], []))) as render:
+        await command._prepare_x_relay_content('https://x.com/user/status/123', 'user')
+        assert render.await_args.kwargs['enabled_types'] == set(command.X_MESSAGE_TYPES)
+        assert render.await_args.kwargs['include_quote_media'] is True
+
+    response = SimpleNamespace(raise_for_status=lambda: None, json=lambda: {'title':'video', 'author_name':'channel'})
+    with patch.object(youtube, '_youtube_get', new=AsyncMock(return_value=response)), \
+         patch.object(youtube, '_render_post', new=AsyncMock(return_value=([make_text('video')], []))):
+        result = await command._prepare_youtube_relay_content('abcdefghijk')
+        assert result.card_source.platform == 'YouTube'
+
+    url = 'https://store.steampowered.com/news/app/123/view/456'
+    response = SimpleNamespace(json=lambda: {'appnews': {'appid':123, 'newsitems':[{'gid':'456','title':'news','contents':'body'}]}})
+    with patch.object(steam, '_get', new=AsyncMock(return_value=response)):
+        result = await command._prepare_steam_news_content(command._STEAM_NEWS_URL.fullmatch(url), url)
+        assert 'news' in result.text_parts[0].data['text']
+
+    for name, function, args in (
+        ('fetch_message', command._prepare_discord_relay_content, ('https://discord.com/channels/1/2/3',)),
+        ('fetch_x_post', command._prepare_x_relay_content, ('https://x.com/user/status/123',)),
+        ('fetch_bilibili_manual_post', command._prepare_bilibili_relay_content, ('https://www.bilibili.com/video/BV1234567890',)),
+    ):
+        value = (None, 'failed') if name == 'fetch_message' else (None, '', 'failed')
+        with patch.object(command, name, new=AsyncMock(return_value=value)):
+            try:
+                await function(*args)
+            except command._ManualRelayContentError:
+                pass
+            else:
+                raise AssertionError(name + ' did not report failed fetch')
+
+    items = [{'kind': '视频', 'segment': make_text('video'), 'no_link_fallback': True},
+             {'kind': '图片', 'segment': make_text('image')}]
+    with patch.object(sender, '_send_to_groups', new=AsyncMock(side_effect=[{'g': False}, {'g': True}])) as send:
+        result = await sender.send_media_items(None, ['g'], items, strict_media=True)
+        assert result == {'g': False} and send.await_count == 2
+
+    content = command._ManualRelayContent([make_text('video')], [], None)
+    with patch.object(command, 'is_user_authorized', return_value=True), \
+         patch.object(command, '_c2c_enabled_groups', return_value=[{'openid': 'g'}]), \
+         patch.object(command, '_prepare_manual_relay_content', new=AsyncMock(return_value=content)), \
+         patch.object(command, 'format_manual_relay_content', new=AsyncMock(return_value=([make_text('video')], []))), \
+         patch.object(command, 'send_relay_message', new=AsyncMock(return_value={'g': True})) as send, \
+         patch.object(command, 'send_titled_reply', new=AsyncMock()), \
+         patch.object(command, '_stop_propagation'):
+        await command._consume_next(bot, SimpleNamespace(id='event'),
+            {'content':'https://youtu.be/abcdefghijk'}, ['g'], 'user')
+        assert send.await_args.kwargs['channel_id'].startswith('qq_manual:')
+        assert send.await_args.kwargs['message_id'] == 'event'
+        assert send.await_args.kwargs['strict_media'] is True
+
+    class GroupEvent:
+        group_openid = 'g'
+        author = SimpleNamespace(member_openid='user')
+        def get_plaintext(self):
+            return '/转发'
+    class QQBot:
+        self_id = 'bot'
+    with patch.object(qq_fwd, 'QQBot', QQBot), \
+         patch.object(qq_fwd, 'GroupMessageCreateEvent', GroupEvent), \
+         patch.object(qq_fwd, '_group_not_registered', new=AsyncMock(return_value=False)), \
+         patch.object(command, 'send_link_reply', new=AsyncMock()) as reply:
+        await qq_fwd._handle_fwd_profile(QQBot(), GroupEvent())
+        assert reply.await_args.kwargs['group'] == 'g'
+    print('PASS - quoted link count, authorization, filter-free rendering and YouTube/Steam dispatch')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     asyncio.run(main())

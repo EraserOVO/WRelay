@@ -10,7 +10,7 @@ Bilibili RSS → QQ、YouTube RSS → QQ、Steam → QQ 自动投递，以及经
 - 手动工具：授权 QQ 用户发起 QQ → QQ 转发
 - 不做 QQ → Discord
 - 不做 Discord/QQ 双向自动同步
-- YouTube 不提供关键词/搜索来源，也不提供 YouTube 手动转发
+- YouTube 不提供关键词/搜索来源；授权用户可手动解析视频链接，发送标题、封面和链接
 - Steam 不转发社区讨论帖子
 - QQ → QQ 仅限明确授权的手动转发，不扩展为自动同步
 

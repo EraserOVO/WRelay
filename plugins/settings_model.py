@@ -206,6 +206,8 @@ class SettingsModel(dict):
             }],
             "discord_channels": channels,
             "discord_forward_reaction": True,
+            "discord_reaction_delay_seconds": 120,
+            "manual_link_resolution_enabled": True,
             "image_card_enabled": True,
             "image_card_theme": "dark",
             "image_card_show_link_qr": True,
@@ -639,6 +641,12 @@ def _validate_bilibili_sources_and_protection(data):
 
     if not isinstance(data.get("discord_forward_reaction", True), bool):
         return "discord_forward_reaction 必须是布尔值"
+    delay = data.get("discord_reaction_delay_seconds", 120)
+    if isinstance(delay, bool) or not isinstance(delay, int) or not 0 <= delay <= 86400:
+        return "discord_reaction_delay_seconds 范围必须是 0-86400 的整数"
+
+    if not isinstance(data.get("manual_link_resolution_enabled", True), bool):
+        return "manual_link_resolution_enabled 必须是布尔值"
 
     auto_resolve = data.get("bilibili_auto_resolve")
     if auto_resolve is not None:

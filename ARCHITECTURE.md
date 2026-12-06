@@ -16,9 +16,10 @@
 账号配置由 `plugins/bot_profiles.py` 拆分保存在 `data/bot_profiles/official_<AppID>.json` / `personal_<QQ号>.json`，
 `settings.json` 保留索引、接收群注册和绑定、授权、定时计划与全局服务。`config._load_settings` 在账号上下文中组合视图；
 面板请求、私聊管理、Discord 实时/补发/重试及 RSS 轮询传递同一账号上下文。空路由保持为空，损坏文件按账号暂停。
-RSS 缓存、队列和时间窗放在 `data/bot_profile_runtime/<配置名>/`，由 `profile_runtime.RSSProfiles` 串行切换状态，
+RSS 缓存、队列和时间窗放在 `data/bot_profile_runtime/<配置名>/`，文件路径、解析缓存、轮询状态、投递计数、YouTube 来源冷却及队列状态通过任务上下文传递，`profile_runtime.RSSProfiles` 为各账号独立调度任务并按账号锁住队列操作，
 不改写现有频道 × 群游标或投递幂等身份。下文旧版 `settings.json` 的来源/路由字段现归属账号配置视图，
 旧版 `data/<RSS状态>.json` 路径仅供迁移；具体存储、导入 API 和恢复规则见 [Bot 独立配置](docs/BOT_PROFILES.md)。
+单账号配置视图按主配置和该账号文件的内容版本缓存，读取返回深拷贝；两次版本检查之间发生更改时不发布缓存，文件损坏或不可读仍按账号失败。跨账号汇总视图继续直接读取。
 面板总览与各链路页按当前工作区 Bot ID 查询数据。Discord 频道与 RSS 来源的启用数及总数，只统计连到启用转发组和启用接收群的项目；RSS 状态、统计、消息追踪和待重试计数也按当前账号查询。RSS 状态 API 未指定 Bot ID 时才返回跨账号汇总。机器人进程、PID 和启停控制仍是共享进程级状态，QQ 连接清单由面板再按当前 Bot 筛选显示。
 
 个人 QQ 出站层由 `plugins/personal_qq.py` 与 `personal_qq_config.py` 提供，
@@ -58,7 +59,6 @@ WRelay/
 │   ├── x_rss.py              X/Twitter RSS → QQ 轮询与投递
 │   ├── x_rate_limit.py       X RSS 限速、队列裁剪与时间窗纯逻辑
 │   ├── bilibili.py           Bilibili RSS → QQ 轮询与投递
-│   ├── bilibili_auto_resolve.py  QQ 群内 Bilibili 视频链接自动解析与被动回复
 │   ├── youtube.py            YouTube 频道 RSS → QQ 轮询与投递
 │   ├── youtube_parser.py     YouTube 频道地址归一化、Feed 解析与游标
 │   ├── scheduled_message.py  QQ 定时消息投递
@@ -88,6 +88,7 @@ WRelay/
 ├── panel/
 │   ├── desktop_app.pyw       桌面入口（WebView2 窗口 + 托盘 + 单实例）
 │   ├── desktop_controls.py  关闭偏好、动态托盘菜单与操作互斥
+│   ├── update_release.py    发行版查询、版本解析与安装包选择
 │   ├── windows_titlebar.py   自定义标题栏的 .NET 装载入口
 │   ├── windows_titlebar.cs   原生命中测试、标题栏绘制与系统窗口命令
 │   ├── 管理面板.pyw           桌面进程内管理路由与机器人进程管理
@@ -102,6 +103,89 @@ WRelay/
 │   └── web/                  面板前端（纯静态 HTML/JS/CSS）
 │       ├── index.html
 │       ├── app.js
+│       ├── scheduled-pickers.js 定时消息日期与星期选择器
+│       ├── message-trace.js 消息追踪与最近消息卡片
+│       ├── network-proxy.js 网络代理窗口与连通性检测
+│       ├── app-update.js 应用更新检查、进度与预览
+│       ├── maintenance-banner.js 维护提醒的位置与拖动
+│       ├── diagnostic.js 连接诊断窗口
+│       ├── scheduled-preview.js 定时消息附件与卡片预览
+│       ├── scheduled-model.js 定时消息数据与旧配置兼容
+│       ├── scheduled-save.js 定时消息组保存与冲突处理
+│       ├── ai-diagnostics.js AI 检测结果与诊断展示
+│       ├── robot-status-view.js 机器人总览状态展示
+│       ├── robot-status-controller.js 机器人状态刷新协调
+│       ├── chain-detail.js 链路详情窗口与卡片还原
+│       ├── overview-counts.js 总览来源与接收群计数
+│       ├── registration-review.js 群与用户注册审核
+│       ├── forward-protection.js RSS 转发保护窗口
+│       ├── bot-controls.js 机器人生命周期与管理操作
+│       ├── table-row-actions.js 来源与 QQ 资料行操作
+│       ├── configuration-actions.js 配置窗口事件分发
+│       ├── keyboard-controls.js 弹窗及表格键盘操作
+│       ├── forwarding-change.js 来源与转发组变更事件
+│       ├── forward-groups.js 转发组选择与成员操作
+│       ├── forward-tabs.js 转发组标签和重命名
+│       ├── forward-pane-fold.js 转发与定时分栏折叠
+│       ├── page-history.js 桌面页面历史导航
+│       ├── page-view.js 页面可见性与导航展示
+│       ├── application-controls.js 应用信息窗口与入口
+│       ├── panel-navigation.js 页面目标与外部链接分发
+│       ├── panel-event-router.js 页面点击与变更事件顺序分发
+│       ├── panel-startup.js 面板初始化与轮询协调
+│       ├── preview-shortcuts.js 预览快捷键识别
+│       ├── backup.js 备份列表、导出与恢复操作
+│       ├── credential-controls.js 凭据列表与密钥显示控件
+│       ├── youtube-credentials.js YouTube API Key 窗口
+│       ├── discord-credentials.js Discord Bot 凭据窗口
+│       ├── qq-credentials.js QQ Bot 凭据窗口
+│       ├── filter-model.js 转发筛选类型与生效规则
+│       ├── clipboard-controls.js ID 单元格与复制交互
+│       ├── forward-order.js 表格成员排序规则
+│       ├── drag-sort.js 表格及转发组拖拽事件
+│       ├── chain-status-poller.js YouTube 和 Steam 状态请求
+│       ├── watched-status-view.js YouTube 和 Steam 状态展示
+│       ├── rss-status-view.js X 和 Bilibili 状态展示与刷新
+│       ├── user-errors.js 用户可见错误转换
+│       ├── source-addresses.js 来源标识与地址转换
+│       ├── source-registration.js X、Bilibili 和 YouTube 来源注册
+│       ├── x-page.js X 转发页面表格渲染
+│       ├── source-pages.js Bilibili 和 YouTube 转发页面渲染
+│       ├── qq-page.js QQ 手动转发接收群渲染
+│       ├── qq-workspace-view.js QQ 账号选择与群归属展示
+│       ├── qq-workspace-switch.js QQ 账号切换事务
+│       ├── qq-workspace-presentation.js QQ 账号切换界面与刷新
+│       ├── identity-data.js 身份及 Discord 频道名称辅助数据
+│       ├── qq-details.js QQ 用户与群资料编辑弹窗
+│       ├── qq-shortcuts.js QQ 快捷开关展示与保存
+│       ├── image-card-settings.js 图片卡片选项窗口
+│       ├── runtime-log.js 运行日志窗口与自动跟随
+│       ├── panel-api.js 面板认证与账号范围请求
+│       ├── filter-editor.js 筛选条件编辑与选项渲染
+│       ├── filter-controller.js 筛选目标与链路切换
+│       ├── filter-save.js 筛选保存和失败回滚
+│       ├── ai-priority-view.js AI 模型优先级展示与排序
+│       ├── ai-testing.js AI 接口检测与记录保存
+│       ├── ai-profile-editor.js AI 配置草稿编辑
+│       ├── translation-config.js 翻译配置窗口与保存流程
+│       ├── translation-controls.js 翻译开关与兼容配置
+│       ├── scheduled-targets.js 定时消息目标选择与摘要
+│       ├── scheduled-groups.js 定时消息组管理与接收群选择
+│       ├── scheduled-list.js 定时消息列表事件
+│       ├── scheduled-attachment-editor.js 定时消息附件上传交互
+│       ├── scheduled-form.js 定时消息表单渲染与读取
+│       ├── scheduled-editor.js 定时消息编辑与保存事务
+│       ├── scheduled-interactions.js 定时编辑器事件协调
+│       ├── scheduled-workspace-state.js 定时工作区状态
+│       ├── scheduled-workspace-view.js 定时消息工作区渲染
+│       ├── source-content-editor.js 来源内容编辑与组引用更新
+│       ├── relay-sources-modal.js 已注册来源窗口
+│       ├── registered-item-picker.js 已注册成员选择与删除
+│       ├── discord-tables.js Discord 频道与接收群表格
+│       ├── discord-reaction.js Discord 表情反馈开关
+│       ├── confirm-dialog.js 通用提示、确认与多选窗口
+│       ├── settings-save.js 配置保存、冲突处理与回滚
+│       ├── appearance.js 主题与界面动画偏好
 │       ├── local-api.js     页面请求与桌面 Python 桥接
 │       ├── onboarding.js    按用途分流的首次配置与验证流程
 │       ├── onboarding.css   复用桌面端设计变量的向导样式
@@ -145,7 +229,7 @@ Steam 队列出队时按当前账号的共享翻译服务路由和来源级选�
 
 ## 3. Discord → QQ 实时转发流程
 
-Discord 的实时、补发和延迟重试共用 `forward_service.prepare_discord_message`。五条自动链路与授权 QQ 手动转发先执行既有的筛选与翻译，再由 `message_card.py` 在限并发的工作线程中把文本段、表情字节和图片排成 PNG。`data/settings.json` 顶层的 `image_card_enabled` 缺省为 `true`，`image_card_theme` 缺省为 `dark`，`image_card_show_link_qr` 缺省为 `true`，所有账号和链路共享。开启 `image_card_show_link_qr` 时扫描卡片正文及保留的原文中的 HTTP(S) 链接，去重后生成二维码并按需分页；来源元数据的地址不单独生成二维码。关闭后不生成二维码；旧配置缺少此字段时默认开启。此前保存在 Discord 或 X 来源条目中的同名字段不参与判断。媒体字节不写入待重试队列。独立视频、语音及文件沿用 `sender.py`，并在卡片后处理。
+Discord 的实时、补发和延迟重试共用 `forward_service.prepare_discord_message`。五条自动链路执行筛选，授权 QQ 手动转发不使用来源筛选，各链路再按配置翻译，再由 `message_card.py` 在限并发的工作线程中把文本段、表情字节和图片排成 PNG。`data/settings.json` 顶层的 `image_card_enabled` 缺省为 `true`，`image_card_theme` 缺省为 `dark`，`image_card_show_link_qr` 缺省为 `true`，所有账号和链路共享。开启 `image_card_show_link_qr` 时扫描卡片正文及保留的原文中的 HTTP(S) 链接，去重后生成二维码并按需分页；来源元数据的地址不单独生成二维码。关闭后不生成二维码；旧配置缺少此字段时默认开启。此前保存在 Discord 或 X 来源条目中的同名字段不参与判断。媒体字节不写入待重试队列。独立视频、语音及文件沿用 `sender.py`，并在卡片后处理。
 
 图片按内容高度分页并限制图片数量、像素和文件大小。渲染失败回退普通转发。卡片及随附媒体复用 SQLite 投递账本记录分片及各目标群的回执，重试时按内容签名跳过已确认的分片。图片模式下投递追踪仍保留文本摘要。
 共享卡片渲染器按图片字节识别多帧动画，逐帧合成单页 GIF 卡片，多个动画按共同周期合成；限制最多 4 个不同动画、输入及输出各 6 MiB、解码 800 万像素、周期 3 秒、合成 20 帧和 2000 万输出像素、处理 12 秒，并复用卡片并发槽。超限、分页或处理失败时发送静态卡片与原始动图附件；动画播放取决于 QQ 上传与客户端支持。时间检查在帧处理和编码前后进行，不能中断正在执行的单次解码或编码。
@@ -197,6 +281,7 @@ plugins/relay.py
 `sender.send_relay_message()` 在实际投递前也会对显式传入或重试队列恢复出的目标按 OpenID 保序去重，确保任何调用方对同一群一次只触发一份投递。
 
 共享发送入口 `retry.send_and_record()` 在申请群级在途标记前先对目标 OpenID 保序去重，避免重复目标把同一群的第二次占用误报为并发发送，并影响失败计数或重试判断。
+取得群级在途标记后再次读取已送达回执，防止首次查询与占位之间其他发送者完成投递而造成重复；已送达群补齐当前来源游标，其余群继续投递。
 
 Discord Embed 的链接仅在正文确有非空白文本时才因“正文已包含内容”而抑制；只有空白正文时仍保留 Embed URL，避免渲染后变成无内容消息。
 
@@ -286,7 +371,7 @@ X 公开时间线的 MP4 变体按有效非负 bitrate 取最低档；无效数�
 X 公开时间线单条视频的 `video_info` 或 `variants` 结构无效时只跳过该视频媒体，推文正文仍保留。
 公开时间线中结构无效的单条 tweet entry 会被跳过，后续有效推文仍继续解析。
 公开时间线的主推文、转推和引用推文作者字段若不是对象，按空作者处理并保留正文及引用内容。
-X 引用块保留作者和正文。图片化转发处理引用层媒体；文字转发默认不发送引用层媒体，可在 X 来源或用户的 X 手动转发筛选中启用 `include_quote_media`。引用媒体与主推媒体均遵循图片、视频类型筛选，重复媒体按类型和地址去重。
+X 引用块保留作者和正文。图片化转发处理引用层媒体；自动链路的文字转发默认不发送引用层媒体，可在 X 来源启用 `include_quote_media`；手动解析包含引用媒体。自动投递的引用媒体与主推媒体均遵循图片、视频类型筛选，重复媒体按类型和地址去重。
 X、Bilibili 与 YouTube 的后台轮询任务由各自模块在应用启动钩子中创建，不依赖 QQ Bot 连接钩子；这样即使连接钩子组中其他回调失败或被取消，RSS 轮询也会运行。`plugins/rss_polling.py` 共用三条链路的轮询循环和线程池间隔读取：QQ 未连接时不拉取上游，并每 5 秒检查连接状态；断线重连后立即恢复拉取，已连接时仍遵循来源配置的正常轮询间隔。间隔读取异常使用该来源的默认间隔。应用关闭时各模块先取消并等待轮询及尚在执行的 RSS 请求，再关闭 HTTP 客户端，避免遗留后台任务或关闭期间继续发起请求。
 每轮轮询按当前配置回收已删除 X/Bilibili/YouTube 来源的解析结果缓存；Bilibili 来源取消某投稿类型后，也会清除该类型的缓存。仍配置但停用的来源缓存保留，以供重新启用后复用。
 活跃源按 RSS 状态身份去重：X key 大小写不敏感，Bilibili source ID 精确匹配；重复配置仅轮询首项并记录警告，避免并发争用同一 ETag、文章缓存和游标。
@@ -355,6 +440,10 @@ Bilibili 另有一层独立的投递保护：`settings.json` 中的 `bilibili_pr
 避免游标提前越过仍需发送的投稿。关键词和投稿类型筛选在内容进入积压队列前执行。
 投递调度通过统一的队列移除函数处理已投递、已去重和被筛选条目；仅在来源队列清空后推进延后跳过记录，各分支仍在原位置保存状态。
 
+Bilibili 与 YouTube 各有后台队列任务，每 5 秒检查已连接账号的积压，投递失败的账号等待 30 秒，其他账号继续检查；来源轮询时仍可立即尝试投递。任务复用现有限速、去重和发送前路由快照，应用关闭时取消并等待任务结束。后台投递计数合并到下一次轮询统计。账号配置模式使用账号级队列锁；旧版无账号配置模式使用原有投递保护锁协调。上游请求间隔与平台限流仍按各链路共用。
+
+两条链路的队列保存失败时记录保护错误并停止当前操作，后续操作先重试保存内存中的队列再继续处理；写入取消时同样要求重新保存。按“保留最新”裁剪时先保存队列，再推进丢弃条目的游标。来源筛选跳过的条目先写入延后跳过列表，待保留队列清空后推进游标，避免较新的筛选结果越过较旧的待发条目。
+
 ## 4.3 YouTube → QQ 轮询流程
 
 YouTube 第一期只转发频道视频的标题、封面和链接，不解析或上传视频本体，也不提供关键词/搜索来源。来源配置保存在 `settings.json` 的 `youtube_sources`，转发组保存在 `youtube_forwarding_groups`，轮询间隔为 `youtube_poll_interval`（默认 300 秒，低于 30 秒按 300 秒处理），投递保护为 `youtube_protection`。本机 `.env.prod` 可选配置 `YOUTUBE_DATA_API_KEY`；配置后以官方 Data API 为主，RSS 作为备用。未配置 Key 时使用官方频道 RSS。Key 可从 YouTube 页面右上角钥匙按钮或「设置 → 机器人与服务」打开独立配置窗口保存，接口只返回是否已配置，不回传密钥；保存写入本机 `.env.prod` 并由面板触发机器人重启。状态窗口中的失败提示使用简短分类，详细错误保留在运行日志。`YOUTUBE_PROXY` 可选覆盖 YouTube 请求代理；留空时沿用 `DISCORD_PROXY` 或系统 TUN。
@@ -376,41 +465,22 @@ plugins/youtube.py
 
 来源 ID 形如 `channel:UC...` 或 `channel:@handle`。`data/youtube.json` 保存解析后的频道 ID、频道标题、Data API 上传列表 ID、Feed URL 与 ETag；频道 ID 变化时完整重取，避免 304 复用旧源内容。Data API 列表和 Atom Feed 统一转换为视频结构，缺少视频 ID、标题或有效发布时间的条目跳过；重复视频 ID 只保留首条。分页回补最多取 20 页，仍未到达当前群游标时本轮不入队、不推进游标。游标后缀让同一秒发布的多个视频仍有稳定顺序，读取层按游标升序处理。首次启用或新增目标群时，`dedup.apply_baseline` 把当前最新视频写为各群基线，行为与 Discord/X/Bilibili 一致。
 
+YouTube HTTP 客户端按代理地址复用。请求遇到连接池等待超时（`PoolTimeout`）时替换对应客户端并立即重试一次；仍失败则保持游标不变，跳过共用同一连接池的频道页后备，等待正常轮询。Data API 的连接池超时使用固定 30 秒冷却，不累计为上游服务错误的指数退避。HTTP 429、404/handle 重解析、其他 HTTP 错误及频道页后备仍按上面的规则处理。
+
+频道 RSS 的 404 冷却按账号和来源分别保存在内存中，删除来源后清理对应冷却；Data API 的共享请求限流与客户端仍由各账号共用。
+频道视频页后备解析的详情缓存按最近使用顺序最多保留 2048 条，超过上限时淘汰最久未使用的条目。
+
 每个来源的消息类型筛选（文字/图片/链接）与关键词筛选在入队前和投递时共同生效；关键词在标题、简介和频道名中不区分大小写匹配。渲染始终保留来源头；关闭“文字”不发送标题，关闭“链接”不发送视频地址，关闭“图片”不下载封面。翻译复用共享 `translation` 服务配置和来源级 `translation_enabled`/`translation_append_original`/`translation_show_datetime`，翻译时跳过来源头；`btnTranslationYoutube` 批量写入所有 YouTube 来源的开关。封面通过 `media.fetch_bytes_many` 下载，YouTube 主机优先使用 `YOUTUBE_PROXY`，否则使用 `DISCORD_PROXY`，下载失败时降级为图片链接。
 
 投递保护沿用 `plugins/bilibili_rate_limit.py` 的纯逻辑，但队列独立保存在 `data/youtube_protection.json`：默认最短发送间隔 60 秒、每小时 10 条、每来源积压 10 条，超限可选择保留最新或最旧。队列状态损坏时本轮记为 `protection_failed` 并暂停投递，不覆盖原文件。轮询结果取值只有 `ok`、`fetch_failed`、`parse_failed` 和 `protection_failed`；某来源失败只影响该来源，不会阻断其他来源。`source_health` 记录上一轮各来源的检查结果和实际使用的 provider。当前轮询通过 `poll_progress` 按账号发布来源总数和每个已完成频道的结果。每个频道完成后立即更新进度，整轮结束时才更新最近轮询时间及发现、投递和失败计数。`/api/youtube/status` 还返回来源/启用数量、转发组数量、保护配置、积压条数、Data API 是否配置及冷却时间。读取配置和探测 Windows 回环代理端口在线程池执行。
 
-YouTube 没有 QQ 手动转发。投递复用 `send_and_record` 的 `youtube:<video_id>` 幂等键，成功群写入与 X/Bilibili 共用的 `data/delivery_dedup.sqlite3`，重复调度或重启重投时不会再次发送；来源游标负责正常增量，幂等记录负责跨队列/重启兜底。Discord、X、Bilibili 和 QQ→QQ 的配置、游标与投递路径不受影响。
+YouTube 视频可经授权用户引用链接手动解析；该路径发送标题、封面和链接。自动投递复用 `send_and_record` 的 `youtube:<video_id>` 幂等键，成功群写入与 X/Bilibili 共用的 `data/delivery_dedup.sqlite3`，重复调度或重启重投时不会再次发送；来源游标负责正常增量，幂等记录负责跨队列/重启兜底。Discord、X、Bilibili 和 QQ→QQ 的配置、游标与投递路径不受影响。
 
-### Bilibili 自动解析（plugins/bilibili_auto_resolve.py）
+### 群聊与私聊引用链接解析
 
-`settings.json` 的 `bilibili_auto_resolve.enabled`（默认 `false`）控制，面板在「Bilibili」页状态栏的自动解析图标切换。该链路只做群内被动回复，不进入 RSS 队列、不参与限速与
-跨来源去重，也不改动 Discord、X、QQ→QQ 的行为。
+`manual_link_resolution_enabled` 按机器人账号保存，缺省为开启；QQ → QQ 白名单卡片的链接图标可立即切换。链接抓取前和发送前均检查该设置，关闭后提示用户；普通 QQ 内容手动转发不受影响。
 
-```
-群消息事件（on_message，priority=30，block=False）
-    │ ① 只接受 QQ 群 GroupMessageCreateEvent；私聊、机器人自身消息、以 / 开头的命令、
-    │    @ 机器人的消息直接跳过（群聊 @ 提示只回应单独 @机器人，@机器人附带的链接不解析）
-    │ ② 从消息纯文本取第一个 Bilibili 域名链接（bilibili.com 及子域、b23.tv、bili2233.cn）
-    │ ③ 配置与群门控在线程池读取：bilibili_auto_resolve.enabled 为真，且该群在
-    │    qq_group_openids 中已登记、enabled，且 bot_id 为空或等于当前 Bot
-    │ ④ 复用 plugins/bilibili.py：_resolve_manual_ref 解析/跟随短链 → kind 非「视频」
-    │    （直播、番剧、专栏、动态、跳转后不是视频）时静默返回，不发送任何提示
-    │ ⑤ 以 (group_openid, 投稿编号, 分 P) 抢占去重槽：10 分钟窗口内已发送或仍在途则跳过
-    │ ⑥ _fetch_video_manual_post 取投稿与 cid，_fetch_video_url 只请求 360P 单段下载
-    │    （受 media.fetch_bytes 的超时、大小上限与全局限流约束）
-    └── 有字节 → send_to_group(group_openid, Message([file_video(...)]))；
-        无字节/异常 → 记录日志后静默返回，不回复提示或原链接
-```
-
-视频文件直接发送到当前群，不附带原消息引用，也不会自动 @ 原发言人。
-视频分成多段、接口未返回 360P、超过媒体大小上限（默认 30 MiB）或下载失败都由 `_fetch_video_url` 返回空字节，
-本模块统一静默跳过，不引入 ffmpeg、yt-dlp、B 站 Cookie 与 DASH 合并。
-去重状态只在进程内存中（`_sent_at` + `_inflight`，由 `asyncio.Lock` 保护），重启后清空；
-它不影响 RSS 链路的 `data/delivery_dedup.sqlite3`。
-「接收所有消息」是 QQ 群侧的平台开关：未开启时官方网关不推送普通群消息，本功能收不到链接，
-程序不会尝试自动开启，只在面板卡片提示和文档中说明。QQ 小程序分享卡片需要适配器保留
-官方事件的 `ark_data`，当前本地适配器未保留，属于未支持范围。
+官方 QQ 由 `command.py` 与 `qq_fwd.py` 分发，个人 QQ 由 `personal_qq_inbound.py` 分发；共用 `command.py` 的单链接校验和平台抓取、渲染。裸 `/转发` 必须引用恰含一个 URL 的普通消息，重复 URL 也算多个；在群聊回到当前群，在私聊回到当前用户。发送前重新检查用户授权及群的启用和账号归属。私聊带序号命令仍发到选定群，链接不允许回退到最近消息。解析不读取来源及用户筛选；图片化由全局选项控制。YouTube 使用 oEmbed 获取视频信息，只发送标题、封面和链接；Steam 新闻查询限于 API 最近返回的最多 100 条。带目标群的手动链接投递使用严格媒体结果：上传失败会继续尝试其余媒体并报告未完整送达。原 Bilibili 群消息自动触发插件不再加载，旧设置保留但不生效。个人 QQ 引用受本次连接的消息缓存限制。
 
 ## 4.4 统一翻译路由与 AI 模型轮换
 
@@ -473,9 +543,9 @@ QQ 私聊消息
     ├── 以 "/转发" 或 "/私聊转发" 开头 ► plugins/command.py
     │                                      │ ① 白名单校验（config.get_active_user_openids）
     │                                      │ ② 未授权 → 回复拒绝
-    │                                      │ ③ 裸 /转发、/转发 列表、/私聊转发 → 纯文本目标名单
+    │                                      │ ③ 裸 /转发 → 引用单链接并回复当前会话；/转发 列表、/私聊转发 → 目标名单
     │                                      │    /转发 {序号...} 或 /转发 全部 → 取引用消息，
-    │                                      │    未引用时回退最近一条普通私聊（600 秒内）
+    │                                      │    普通内容未引用时回退最近一条普通私聊（600 秒内）；链接必须引用
     │                                      │ ④ Discord 链接 → fetch_message + build_parts
     │                                      │    X 状态 / Bilibili 投稿链接 → 对应抓取和媒体渲染器
     │                                      │    普通文字/附件 → qq_fwd.build_forward_content
@@ -502,14 +572,14 @@ QQ 私聊管理命令依赖桌面进程持续运行；窗口隐藏到托盘时�
 
 私聊手动转发采用**引用消息 + 序号直发**，不再维护选择卡或 pending 状态：
 
-- 入口：裸 `/转发`、`/转发 列表`、`/私聊转发`（也接受 `/转发 私聊`）返回同一份纯文本编号名单和转发方法；名单不再附带目标按钮。
+- 入口：`/转发 列表`、`/私聊转发`（也接受 `/转发 私聊`）返回纯文本编号名单和转发方法；裸 `/转发` 要求引用单个链接并回复当前会话；名单不再附带目标按钮。
 - 转发：`/转发 1 3` 把引用消息发往对应序号的群；`/转发 全部`（仅私聊）发往全部已启用群。序号只接受 ASCII 十进制，重复序号去重；越界回复「无法找到对应的转发群」，非数字参数回复用法提示。
-- 内容来源：优先读取 QQ 引用（`event.reply`，缺失时回退 `msg_elements`）；未引用时使用该用户最近一条普通私聊（`_c2c_last_content[user]`，600 秒内）。机器人消息、以 `/` 开头的命令消息和空引用会被拒绝。
+- 内容来源：优先读取 QQ 引用（`event.reply`，缺失时回退 `msg_elements`）；普通内容未引用时使用该用户最近一条普通私聊（`_c2c_last_content[user]`，600 秒内）；链接必须引用。机器人消息、以 `/` 开头的命令消息和空引用会被拒绝。
 - 新版 QQ 引用事件把引用内容放在 `parallel_message.msg_nodes`，`msg_elements` 只保留 `msg_idx`/`message_type`，缺少适配器必填的 `content`；`plugins/qq_event_compat.py` 会把节点内容回填到与 `ref_msg_idx` 对应的引用元素，否则整条 `/转发` 事件会在 pydantic 校验阶段被丢弃。
 - 普通文字消息：已授权用户的普通文字消息会写入最近内容缓存，但不消费事件，`plugins/manage.py` 仍会回复「未知命令」；其中包含 http(s) 链接的消息在缓存后还会 `mark_consumed`，低优先级 matcher 不再回复「未知命令」。未授权用户的内容不记录，由 `plugins/manage.py` 回复准入提示。relay 指令本身仍会 `mark_consumed` / `stop_propagation`，避免转发命令再被当作未知命令回复。
 
-引用或最近内容若是 Discord、X/Twitter 或 Bilibili 链接，会抓取单条原消息并按对应媒体规则发送；Bilibili 视频只尝试 360P 单段本体，复用媒体大小上限，超限、多段、非 360P 或下载失败时省略视频且不补链接，仅启用「视频」时整条静默跳过、不回复筛选提示。Discord 与 X 的视频同样只发送视频本体，拿不到时不补链接；X 公开时间线回退路径取最低码率档。Bilibili 手动转发支持投稿视频与 opus 内容（专栏、动态）：`bilibili_parser.parse_manual_post_url` 统一识别 `/video/`、`/opus/{id}`、`/dynamic/{id}` 和 b23.tv 短链（短链跟随重定向后重新判定类型），`fetch_bilibili_manual_post` 按类型分派——视频走 `x/web-interface/view` 取分 P 与封面，专栏与动态共用 `x/polymer/web-dynamic/v1/detail`，由响应中的 `item.type`（`DYNAMIC_TYPE_ARTICLE` 为专栏，其余为动态）区分，`bilibili_parser.parse_opus_detail` 把两种结构归一为同一 post 形状并补上 `post_type`。专栏渲染标题、简介摘要（`major.article.desc`）、封面（`covers[0]`）和 `jump_url`；动态渲染正文（`module_dynamic.desc.text`）与封面（`major.draw.items[0].src`）；接口返回的 `//` 与 `http://` 地址统一补全并升级为 https。该路径按链接直连接口且不携带 Cookie，仅 UP 主可见等需要登录态的内容仍无法抓取；正文只在手动转发（传入 `enabled_types`）时渲染，自动转发格式不变。三种私聊手动转发都由 `config.get_active_user_openids` 执行同一套 QQ 用户白名单校验；这是授权用户触发的 QQ → QQ 手动操作，不是 QQ → Discord 自动同步。
-普通文字与附件由 `qq_fwd.build_forward_content` 构造；QQ 表情不在 `get_plaintext()` 中，私聊会优先保留原始文本与表情段。私聊转发按用户串行处理（`_get_c2c_lock`），授权、目标群、来源筛选及翻译配置均在线程池读取，等待 settings 文件检查时事件循环仍可调度其他消息。
+引用内容若是 Discord、X/Twitter 或 Bilibili 链接，会抓取单条原消息并按对应媒体规则发送；Bilibili 视频只尝试 360P 单段本体，复用媒体大小上限，超限、多段、非 360P 或下载失败时省略视频且不补链接，媒体无法获取时报告内容不完整。Discord 与 X 的视频同样只发送视频本体，拿不到时不补链接；X 公开时间线回退路径取最低码率档。Bilibili 手动转发支持投稿视频与 opus 内容（专栏、动态）：`bilibili_parser.parse_manual_post_url` 统一识别 `/video/`、`/opus/{id}`、`/dynamic/{id}` 和 b23.tv 短链（短链跟随重定向后重新判定类型），`fetch_bilibili_manual_post` 按类型分派——视频走 `x/web-interface/view` 取分 P 与封面，专栏与动态共用 `x/polymer/web-dynamic/v1/detail`，由响应中的 `item.type`（`DYNAMIC_TYPE_ARTICLE` 为专栏，其余为动态）区分，`bilibili_parser.parse_opus_detail` 把两种结构归一为同一 post 形状并补上 `post_type`。专栏渲染标题、简介摘要（`major.article.desc`）、封面（`covers[0]`）和 `jump_url`；动态渲染正文（`module_dynamic.desc.text`）与封面（`major.draw.items[0].src`）；接口返回的 `//` 与 `http://` 地址统一补全并升级为 https。该路径按链接直连接口且不携带 Cookie，仅 UP 主可见等需要登录态的内容仍无法抓取；正文只在手动转发（传入 `enabled_types`）时渲染，自动转发格式不变。三种私聊手动转发都由 `config.get_active_user_openids` 执行同一套 QQ 用户白名单校验；这是授权用户触发的 QQ → QQ 手动操作，不是 QQ → Discord 自动同步。
+普通文字与附件由 `qq_fwd.build_forward_content` 构造；QQ 表情不在 `get_plaintext()` 中，私聊会优先保留原始文本与表情段。私聊转发按用户串行处理（`_get_c2c_lock`），授权、目标群及翻译配置均在线程池读取，等待 settings 文件检查时事件循环仍可调度其他消息。
 适配器将小程序卡片展开为文本时，手动转发隐藏 `source_logo` 和 `preview` 图片地址以及与摘要重复的标题，保留摘要、来源和其他字段；这不等于恢复原生小程序卡片。群引用的作者标识与当前成员最近消息的作者标识一致时，可补全缺失的昵称和头像资料；标识缺失或不一致时不推测原作者，仍按已有群名及默认头像降级。
 转发入口负责引用校验、最近内容回退、目标群复查和投递；Discord/X/Bilibili 内容分别由来源 helper 准备，返回具名的文本、媒体、翻译身份和配置。抓取失败或筛选为空时由入口统一回复既有提示并终止本次转发。
 
@@ -648,7 +718,7 @@ Discord 与 QQ 网关启动失败后由 `plugins/discord_reconnect.py` 常驻监
 
 全局出站代理由设置页维护在 `data/network_proxies.json`，字段为 Discord、X、远程 RSSHub、Bilibili、YouTube、Steam、翻译/AI。它不属于单个 QQ Bot 工作区配置；修改后由面板重启机器人。HTTP/HTTPS 地址按链路分别应用，未配置时保留各链路现有的环境变量回退行为。网络代理窗口底栏可读取当前 Windows 回环系统代理，填入并检测全部七项，需通过保存按钮提交；本机/局域网 RSSHub 与本机 AI 服务绕过代理。完整配置备份包含该文件，备份可能含带认证信息的代理 URL。
 
-授权用户的 Discord、X、Bilibili 和 Steam 手动转发筛选分别存放在该账号 `qq_user_openids` 对应用户条目内；缺少某链路字段时沿用旧版顶层全局配置。`command.py` 将发起用户 OpenID 传给配置读取，逐用户应用消息类型筛选；Steam 商店游戏页面复用 Steam 请求和地区设置，按文字、图片、链接过滤，DLC 和捆绑包页面不作为游戏处理。YouTube 手动转发不可用。空类型列表表示不转发；旧全局配置中仅含不支持类型时继续回退为全部支持类型。图片化呈现设置仍为全局。
+手动链接解析不再使用授权用户或上游来源的筛选配置；旧配置保留以兼容已有数据。Steam 商店游戏页面使用当前账号地区，DLC 和捆绑包页面不作为游戏处理。YouTube 手动解析仅发送标题、封面和链接。图片化呈现设置仍为全局。
 
 定时消息的年度计划必须使用日历中存在的日期。管理面板会拒绝不存在的月日组合；遗留无效计划会在配置未变期间记录一次错误并暂停该条，不会每分钟重算；2 月 29 日仍只在闰年触发。
 定时消息配置读取时，间隔及月/年日期字段的整数转换溢出会回退到已有安全默认值；磁盘配置仍先经过整体结构校验。每条到期消息发送前重新在线程池读取启用群，并与该计划显式目标群取交集，避免等待 settings 文件检查时阻塞事件循环。
@@ -730,7 +800,6 @@ QQ 定时消息每条计划可选填写最多 200 个字符的标题，正文最
 | `plugins/x_rss.py` | X RSS 轮询、来源游标、持久化积压和投递；投递按推文 ID 与 QQ 群执行跨来源判重，独立后台任务按 `x_protection` 速率排空队列；应用启动时创建轮询及投递任务；来源、路由、筛选、翻译和保护配置读取在线程池执行；关闭时回收轮询、投递和请求任务后关闭客户端 | 中 |
 | `plugins/x_rate_limit.py` | X 限速配置归一化、积压裁剪和成功投递时间窗计算；纯逻辑，不读写文件 | 低 |
 | `plugins/bilibili.py` | Bilibili RSS 轮询、来源筛选、限速队列、游标和投递；投递按投稿 ID 与 QQ 群执行跨来源判重；应用启动时创建轮询任务并每 5 秒检查 QQ 连接；异步流程的间隔、状态/来源/路由快照、发送路由、内容筛选/翻译/保护配置及保护队列读取在线程池执行；保护队列保存独立快照并在取消时等待落盘后释放投递锁；关闭时回收轮询与单条手动抓取请求后关闭客户端 | 中 |
-| `plugins/bilibili_auto_resolve.py` | 群内 Bilibili 视频链接自动解析：只处理已登记且启用群的普通群消息（跳过机器人、`/` 命令与 @ 机器人），复用 `plugins/bilibili.py` 的短链解析、投稿详情与 360P 单段下载，成功被动回复视频文件、失败/超限/多段/非 360P 静默跳过，按群×投稿×分 P 执行 10 分钟窗口与在途去重；开关与群门控在线程池读取 | 低 |
 | `plugins/youtube.py` | YouTube Data API 主读取、频道 RSS 备用、独立代理与限流退避、标题/封面/链接投递、限速队列和游标；频道 ID/上传列表缓存于 `data/youtube.json`；投递按视频 ID 与 QQ 群执行跨来源判重 | 中 |
 | `plugins/youtube_parser.py` | YouTube 频道值/URL 归一化、`@handle` 频道页解析、Data API 上传列表与 Atom Feed 统一解析、稳定游标生成；跳过缺 ID/标题/发布时间的条目 | 中 |
 | `plugins/rss_polling.py` | X/Bilibili/YouTube 共用的 RSS 轮询循环、每 5 秒连接状态检查和线程池间隔读取；各来源模块管理任务引用、启动与关闭状态 | 低 |
@@ -756,7 +825,7 @@ QQ 定时消息每条计划可选填写最多 200 个字符的标题，正文最
 | `panel/管理面板.pyw` | 桌面进程内的 FastAPI 路由、配置读写、进程管理和看门狗；settings 完整保存事务在线程池执行，避免磁盘读写阻塞面板事件循环；不启动 HTTP 监听 | 高 |
 | `panel/backup_restore.py` | 面板设置备份、归档校验、流式回退快照和多文件失败回滚；运行状态恢复要求机器人停止 | 中 |
 | `panel/process_manager.py` | 机器人进程生命周期、原子 PID/创建时间记录、Windows 进程复用校验、权限未知状态收口及有界停止退出确认 | 中 |
-| `panel/web/app.js` | 面板前端逻辑、QQ Bot 工作区切换与状态显示 | 高 |
+| `panel/web/app.js` | 面板模块装配、共享状态、事件分发与刷新协调 | 高 |
 
 ---
 
@@ -772,10 +841,9 @@ QQ 定时消息每条计划可选填写最多 200 个字符的标题，正文最
 | **修改 X RSS 转发** | `plugins/x_rss.py`（轮询/队列/投递）+ `plugins/x_rss_parser.py`（解析）+ `plugins/x_rate_limit.py`（保护策略） |
 | **修改 Bilibili RSS 转发** | `plugins/bilibili.py`（多投稿类型轮询/投递/限速队列）+ `plugins/bilibili_parser.py`（解析）+ `plugins/bilibili_rate_limit.py`（保护策略）+ `plugins/filter.py`（关键词/投稿类型筛选） |
 | **修改 YouTube RSS 转发** | `plugins/youtube.py`（频道轮询/投递/限速队列）+ `plugins/youtube_parser.py`（频道解析/Feed 解析）+ `plugins/bilibili_rate_limit.py`（保护策略复用）+ `plugins/filter.py`（关键词/消息类型筛选） |
-| **修改群内 Bilibili 链接自动解析** | `plugins/bilibili_auto_resolve.py`（触发范围、去重、被动回复）+ `plugins/bilibili.py`（短链解析/投稿详情/单段下载复用）+ `plugins/settings_model.py` 与 `plugins/config.py`（`bilibili_auto_resolve` 开关）+ `panel/web/index.html`、`panel/web/app.js`（Bilibili 状态栏开关） |
 | **修改自动翻译或 AI 模型轮换** | `plugins/translation.py`（服务路由）+ `plugins/ai_client.py`（AI 请求/轮换）+ `plugins/tencent_tmt.py`（TMT） |
 | **修改 OpenID 自动发现** | `plugins/command.py`（`save_group_openid` / `save_user_openid`） |
-| **修改注册/审核机制** | `plugins/registration.py`（指令 + 存储）+ `panel/管理面板.pyw`（`/api/registrations*`）+ `panel/web/app.js`（审核弹窗） |
+| **修改注册/审核机制** | `plugins/registration.py`（指令 + 存储）+ `panel/管理面板.pyw`（`/api/registrations*`）+ `panel/web/registration-review.js`（审核弹窗） |
 | **修改身份资料库** | `plugins/identities.py` |
 | **修改面板 UI** | `panel/web/index.html` + `panel/web/app.js` + `panel/web/style.css` |
 | **修改面板 API** | `panel/管理面板.pyw`（FastAPI 路由） |
@@ -845,6 +913,70 @@ QQ 定时消息每条计划可选填写最多 200 个字符的标题，正文最
 ### `panel/web/` — 面板前端独立
 
 - 面板前端从 `管理面板.pyw` 中分离为独立的 `index.html` + `app.js` + `style.css` + `desktop.js`。
+- `message-trace.js` 独立维护追踪窗口和最近消息卡片，通过注入的读取接口获取配置、当前页面及账号工作区；请求返回时校验工作区，避免账号切换后显示旧结果。入口 `app.js` 继续负责轮询和窗口事件绑定。
+- `network-proxy.js` 管理代理窗口入口、读取、检测、系统代理填入、保存和重启流程；网络请求、提示与状态刷新由 `app.js` 注入，窗口会话与各行检测状态保存在模块内。
+- `app-update.js` 独立管理更新检查、下载、安装进度及测试预览状态，请求由主页面注入；主页面保留启动和定时检查入口。
+- `maintenance-banner.js` 管理维护提醒的拖动、窗口边界约束及浏览器本地位置恢复；提醒内容、显示时机与维护操作仍由主页面管理。
+- `diagnostic.js` 管理连接诊断窗口及按钮，通过注入接口读取和更新主页面状态；请求返回时校验账号工作区，丢弃过期结果。
+- `scheduled-preview.js` 管理定时消息附件与卡片预览、缓存和 URL 生命周期，通过接口读取草稿、配置和认证信息。
+- `scheduled-model.js` 管理消息默认值、旧配置转换、消息组归一化、附件合并、目标定位和容量计算；配置与工作区状态通过接口读取。
+- `scheduled-save.js` 管理定时消息组保存、修订冲突重载和账号切换保护；草稿及页面状态通过接口访问。
+- `ai-diagnostics.js` 负责 AI 检测参数、结果记录和诊断文案；凭据草稿与列表更新通过接口提供。
+- `robot-status-view.js` 渲染机器人进程、连接、统计和日志状态，并持有状态卡动画、失败预览和所选账号动画状态；轮询和账号数据由主页面提供。
+- `chain-detail.js` 管理链路详情窗口的卡片搬移、原位还原和焦点，状态刷新由主页面注入。
+- `overview-counts.js` 根据当前账号接收群和启用的转发组计算总览来源统计，供状态显示复用。
+- `registration-review.js` 管理群和用户注册审核窗口、识别码筛选及审批流程；主页面注入请求、配置更新和提示接口。
+- `forward-protection.js` 管理 X、Bilibili 和 YouTube 转发保护窗口及入口，保存时校验工作区版本，通过注入接口访问配置和确认回调。
+- `forward-groups.js` 初始化各链路转发组上下文，并管理共享的转发组选择、成员和接收群启用状态；移出确认通过工作区版本检查避免作用于已切换账号。
+- `forward-tabs.js` 管理转发组标签、创建和重命名状态，账号切换时清理编辑状态。
+- `backup.js` 管理备份窗口、按钮分发、自动备份列表、导出及恢复；通过注入接口访问认证、维护状态和配置刷新。恢复后备份模块通过接口重新读取当前账号配置，读取期间切换账号时不覆盖新工作区。
+- `credential-controls.js` 管理凭据列表的展示、增删及密钥显示切换；各服务仍负责凭据读取与保存。
+- `configuration-actions.js` 分发 QQ、Discord、YouTube 和翻译配置入口、保存及翻译选项变更，具体配置行为由对应模块提供。
+- `youtube-credentials.js` 管理 YouTube API Key 草稿、配置版本、保存与重启提示；认证请求和状态更新通过接口注入。
+- `discord-credentials.js` 管理 Discord Token 草稿、配置版本及保存重启流程，复用公共凭据控件。
+- `qq-credentials.js` 管理 QQ Bot 凭据编辑、校验、保存及重启流程，通过接口更新主页面账号状态。
+- `clipboard-controls.js` 提供 ID 单元格、长值观察与格式化、剪贴板复制、转发列表右键事件与旧环境回退，供转发列表、日志及配置向导使用。
+- `forwarding-change.js` 协调来源、转发组和定时目标的变更事件；`table-row-actions.js` 分发来源及 QQ 资料行操作。
+- `forward-groups.js` 管理转发组成员及来源批量启停；`forward-tabs.js` 管理转发组标签点击分发、新增、重命名和删除。
+- `forward-order.js` 负责表格拖拽后的成员重排，账号外的群保持原位置；`drag-sort.js` 管理表格行和转发组标签的拖拽事件，保存接口由主页面注入。
+- `chain-status-poller.js` 管理 YouTube 和 Steam 状态请求的合并、强制刷新及账号切换后的旧响应丢弃；`watched-status-view.js` 负责两条链路的状态卡和总览展示。
+- `rss-status-view.js` 管理 X 和 Bilibili 的状态卡展示及轻量刷新，并丢弃账号切换或同链路乱序返回的旧响应。
+- `user-errors.js` 转换用户可见的错误提示；运行日志继续保留原始错误。
+- `source-addresses.js` 提供 X、Bilibili 和 YouTube 的来源标识、主页地址转换及轮询设置规范化。
+- `x-page.js` 渲染 X 来源、接收群和白名单表格，转发组状态及通用控件通过接口注入。
+- `source-pages.js` 渲染 Bilibili 和 YouTube 来源、接收群与配置输入，复用注入的转发组及通用控件。
+- `qq-page.js` 渲染 QQ 手动转发的接收群，转发组和账号归属由主页面接口提供。
+- `qq-workspace-view.js` 管理当前账号回退、旧群归属判断和选择器显示；`qq-workspace-switch.js` 管理切换事务和回滚，`qq-workspace-presentation.js` 处理界面、事件绑定及状态刷新。
+- `identity-data.js` 获取身份和 Discord 频道辅助数据，丢弃账号切换前的响应并通知主页面更新展示。
+- `qq-details.js` 负责 QQ 用户与群资料编辑、数字校验和工作区切换保护。
+- `qq-shortcuts.js` 管理手动链接解析和失败通知快捷开关。
+- `image-card-settings.js` 管理图片卡片配置展示、窗口和保存。
+- `runtime-log.js` 管理日志自动跟随、窗口、复制和清空操作；`bot-controls.js` 管理启停、开机自启、日志级别和面板重启操作。
+- `panel-api.js` 管理面板令牌与账号范围内的 JSON 请求。
+- `filter-model.js` 负责筛选类型兼容、草稿初始化以及频道和来源筛选生效判断。
+- `filter-editor.js` 管理筛选草稿、弹窗初始化、输入与保存入口的事件绑定和类型选项交互。
+- `filter-controller.js` 管理筛选目标、链路标签分发和工作区版本。
+- `filter-save.js` 将筛选草稿写入来源或授权用户配置，并在保存失败时回滚当前工作区中的来源或手动转发筛选。
+- `ai-priority-view.js` 展示 AI 模型状态，处理配置选择和拖动排序；配置草稿由 AI 配置编辑模块持有。
+- `ai-testing.js` 负责检测按钮分发、单个及批量接口检测，并在配置匹配时保存检测记录；账号或草稿变化时丢弃过期结果。
+- `ai-profile-editor.js` 管理 AI 配置草稿、按钮分发及增删；删除确认校验工作区、草稿和选中项。
+- `translation-config.js` 协调翻译配置窗口、密钥保存和机器人重启，账号或草稿变化时中止后续步骤。
+- `translation-controls.js` 管理翻译开关的展示与操作、提供方选择和旧配置同步。
+- `scheduled-targets.js` 管理定时消息的目标选择、工作区过滤和目标摘要；选择结果按工作区和草稿校验。
+- `scheduled-groups.js` 管理消息组标签、重命名和接收群选择；确认时校验工作区。
+- `scheduled-list.js` 处理消息列表启停、预览、编辑、删除和目标移除。
+- `scheduled-attachment-editor.js` 负责附件校验、上传及编辑目标变化保护。
+- `scheduled-form.js` 负责定时消息表单生成、字段显示及草稿读取。
+- `scheduled-editor.js` 负责消息编辑、校验、保存和失败回滚。
+- `scheduled-workspace-view.js` 渲染消息组、消息列表和目标列表。
+- `source-content-editor.js` 管理来源查找、地址编辑校验及转发组成员引用更新。
+- `relay-sources-modal.js` 管理 Discord、X、Bilibili、YouTube 和 Steam 已注册来源窗口、跨标签昵称草稿及保存，并校验工作区。
+- `registered-item-picker.js` 管理转发组成员入口分发、授权用户的已注册项选择及删除确认，并校验工作区。
+- `source-registration.js` 管理来源注册入口、Discord 可读频道登记及 RSS 来源注册，并校验工作区。
+- `discord-tables.js` 渲染当前 Discord 转发组的频道和接收群以及共享白名单，主页面负责协调配置刷新。
+- `confirm-dialog.js` 提供提示、确认和多选窗口，持有确认回调并通过接口供 Steam 等功能设置；`keyboard-controls.js` 管理键盘交互及确认／关闭按钮分发，共用主页面的弹窗关闭映射。
+- `settings-save.js` 管理配置保存、修订冲突提示、图片卡片设置回滚及各页面配置重绘顺序；配置状态与各视图接口由主页面注入。
+- `appearance.js` 恢复、应用并处理浏览器本地的主题和界面动画偏好事件，不修改机器人配置。
 - `i18n.js` 在桌面设置页提供简体中文、繁体中文和英文选择；网页界面偏好保存在浏览器 `localStorage` 的 `wrelay_ui_language`，原生托盘、浮窗与关闭确认偏好同步保存在 `data/desktop_preferences.json`，不写入机器人配置。界面语言覆盖桌面各页面、动态状态、弹窗（含动态表单字段标题）、提示、可访问标签和原生托盘控件；程序文案随语言切换，输入框中的用户填写内容、账号/群组/来源名称、消息正文及动态错误原文不作改写。繁体字符映射由 `scripts/generate_ui_traditional_map.ps1` 从桌面前端文案生成。
 - `ui-components.js` / `ui-components.css` 是公共展示层：复用既有节点、ID 和事件，统一外链按钮与网页 Modal 的 Header / Body / Footer；导航、表单、状态行和提示样式共用当前主题变量。小/中/大窗口宽度为 520/640/880px，Bilibili 来源注册窗口宽 560px；来源「内容筛选」复用 X 的 `#filterModal`，并容纳来源翻译选项；消息类型、投稿类型和 Steam 事件选项统一使用勾选框胶囊。窗口最高 85vh，仅 Body 滚动。普通配置支持遮罩关闭，确认与恢复窗口保留明确关闭操作；不调用 API 或改变配置结构。二级窗口统一规则也落在这一层：规格表的 `grid: true` 让 `modalShell()` 给正文加 `.modal-grid`（单列网格、行左右缘与正文内边距对齐），配套 `.modal-split`（等宽两列）、`.modal-span-all`（跨整行）与 `.modal-actions` / `.modal-actions-start`（正文内按钮行的左右分区）；`.modal-footer` 用首/末按钮的 `margin-*-auto` 实现「次要入口贴左下、主要动作贴右下」，其中 Discord Bot / QQ Bot 配置窗口的左侧入口是平台外链（Discord 开发者门户 / QQ 机器人平台），不再提供「取消」按钮，关闭走标题栏 ×、Esc 与遮罩；`.pill-switch` 提供「启用补发」同款胶囊开关（文字在左、`.settings-switch-track` 轨道在右，轨道 32×18；按钮外围无描边或常态底色，悬停铺浅色圆角底，键盘焦点框落在轨道上），由 `app.js` 的 `pillSwitchMarkup()` 统一生成标签与轨道；设置页没有文字标签的独立开关复用同一视觉，按钮框为 0、背景透明，只保留 32×18 轨道。转发组五个功能页的底部操作栏只保留「＋ 新增 / 注册 / 注册审核」等主操作，原 Discord/X/Bilibili/YouTube 外链入口已移除。
 - `steam-page.js` 的 `editSourceFilter()` 按来源类型呈现折叠分类：游戏为「公告与新闻」和「折扣」，开发商/发行商为「折扣」和「发行动态」。分类父项全选或清空，细项变化反映全选/半选/未选；细项默认收起。DLC/捆绑包选项位于折扣分类展开项；“保留原文”仅在翻译启用时显示，隐藏时不覆盖已有值。保存沿用现有 `events`、DLC/捆绑包和翻译字段。
@@ -856,7 +988,7 @@ QQ 定时消息每条计划可选填写最多 200 个字符的标题，正文最
 - 桌面窗口保留 PyWebView 可缩放窗口样式和 960×640 最小尺寸；`windows_titlebar.py` 使用现有 .NET 运行时在内存中编译 `windows_titlebar.cs`，绘制 38px（按 DPI 缩放）的 Windows 标题栏。原生命中测试将拖动、边缘缩放和系统菜单交给 Windows，最大化区域返回 HTMAXBUTTON 供系统 Snap 使用；按钮通过 WM_SYSCOMMAND 操作，关闭统一进入桌面关闭偏好处理。最大化图标直接读取 IsZoomed。JS 桥负责主题同步及关闭偏好读写，不承接拖动/resize。模块加载失败时记录桌面日志并保留系统标题栏。
 - 窗口位置、尺寸与最大化状态保存到 `data/desktop_window.json`。启动时以 PyWebView 的逻辑像素坐标核对可用显示器，旧位置不可见时将窗口放到当前可用屏幕。
 - 原生窗口从最大化或最小化还原时，标题栏模块在同步窗口位置消息期间保留 Windows 已选定的外部尺寸，阻止 WinForms 将已移除的标准边框高度再次叠加；不覆盖位置，也不约束后续普通缩放。相关回归检查位于 `scripts/test_desktop_titlebar.py`。
-- `panel/web/discord-page.js` 为五个转发功能页共用的展示适配层（沿用 Discord 模板文件名），通过页面配置管理共用控件的位置还原、状态栏连接/统计分组及开关可访问状态；不调用 API 或修改 settings。桌面功能页顺序为机器人状态栏、转发组及其余功能卡片；Discord 离线补发与 X/Bilibili/YouTube RSS 卡片在桌面页面中隐藏，由状态栏最右侧图标入口打开统一二级窗口，关闭后按原位还原；普通网页端仍显示这些卡片。五页其余卡片采用统一间距，CSS 在 `desktop-host` 下复用同一套功能页规则，总览及设置不采用该布局。表格渲染、复制、排序及保存仍由原 `app.js` 处理。机器人进程控制主入口在总览，Windows 原生托盘提供快捷操作；全局配置与维护按钮直接归属设置页，使用原 ID 与事件处理，不再由功能页的运行工具容器搬运。Discord/QQ/翻译配置入口均唯一，设置页提供失败通知开关、重启管理程序和问题反馈按钮。QQ 用户白名单不再有设置页入口：其表格（`#userList`/`#userBody`）与「＋ 新增」「注册审核」按钮直接位于「QQ → QQ」页独立的白名单卡片中，与转发组卡片左右并排（`#qqFgBody` 在 `desktop-host` 下为两列网格，1280px 及以下单栏），沿用原元素 ID、事件绑定与拖动排序；`#btnManageQQWhitelist` 与 `#qqWhitelistModal` 的旧弹窗内容已移除，`openQQWhitelistModal()` 仅保留为切到 QQ 页的兼容入口。设置页宽屏为双栏、窄屏为单栏；桌面端启动后立即查询 GitHub 稳定版，此后每 6 小时轮询，不读取旧的关闭偏好。设置页“应用”卡片与“外观与窗口”卡片等高，居中显示标志和 WRelay 版本，指针经过 Logo 时显示随位置移动的局部提亮，点击版本行打开应用选项；二级窗口提供更新状态、安装更新、问题反馈、作者主页和打开 Windows 已安装应用设置的卸载入口。发现较新且有 Windows 安装包的版本后由用户点击“下载更新”才下载并校验，进度通过 `/api/app/update-progress` 显示；下载完成后提供“安装更新”按钮，由用户启动安装向导。页面刷新可接续下载/安装进度，管理程序重启后会重新检查，用户点击“下载更新”时复用已校验缓存包。配置向导位于“机器人与服务”卡片底部。界面动画偏好通过 `localStorage` 的 `wrelay_status_sheen` 保存，由前端状态渲染和 CSS 控制各状态对应的动效，不调用后端 API；渐变扫光统一使用与窗口底色一致的约 219° 蓝色色相，保留原有饱和度与明度；状态动效按状态灯映射：绿色正常态显示蓝色扫光，黄色警告态显示黄色呼吸，红色错误态显示红色呼吸，中性/停止态静止；总览链路、状态卡、转发组暂停标签和“界面动画”设置行按各自状态显示，统一开关和系统减少动态效果设置控制全部动效。转发组正常态扫光中心降低并向两侧扩散，独立按 6 秒循环；其他扫光按 8 秒循环。全局运行日志从设置的“启动与维护”打开 `runtimeLogModal`，保留原日志节点 ID 与请求处理，消息追踪/清空确认位于日志窗口上层；功能页不再创建日志卡片。根滚动容器为 HTML，使用 scrollbar-gutter: stable，不支持时回退 overflow-y: scroll。
+- `panel/web/discord-page.js` 为五个转发功能页共用的展示适配层（沿用 Discord 模板文件名），通过页面配置管理共用控件的位置还原、状态栏连接/统计分组及开关可访问状态；不调用 API 或修改 settings。桌面功能页顺序为机器人状态栏、转发组及其余功能卡片；Discord 离线补发与 X/Bilibili/YouTube RSS 卡片在桌面页面中隐藏，由状态栏最右侧图标入口打开统一二级窗口，关闭后按原位还原；普通网页端仍显示这些卡片。五页其余卡片采用统一间距，CSS 在 `desktop-host` 下复用同一套功能页规则，总览及设置不采用该布局。表格渲染、复制、排序和保存由相应前端模块处理，`app.js` 负责装配与协调。机器人进程控制主入口在总览，Windows 原生托盘提供快捷操作；全局配置与维护按钮直接归属设置页，使用原 ID 与事件处理，不再由功能页的运行工具容器搬运。Discord/QQ/翻译配置入口均唯一，设置页提供失败通知开关、重启管理程序和问题反馈按钮。QQ 用户白名单不再有设置页入口：其表格（`#userList`/`#userBody`）与「＋ 新增」「注册审核」按钮直接位于「QQ → QQ」页独立的白名单卡片中，与转发组卡片左右并排（`#qqFgBody` 在 `desktop-host` 下为两列网格，1280px 及以下单栏），沿用原元素 ID、事件绑定与拖动排序；`#btnManageQQWhitelist` 与 `#qqWhitelistModal` 的旧弹窗内容已移除，`openQQWhitelistModal()` 仅保留为切到 QQ 页的兼容入口。设置页宽屏为双栏、窄屏为单栏；桌面端启动后立即查询 GitHub 稳定版，此后每 6 小时轮询，不读取旧的关闭偏好。设置页“应用”卡片与“外观与窗口”卡片等高，居中显示标志和 WRelay 版本，指针经过 Logo 时显示随位置移动的局部提亮，点击版本行打开应用选项；二级窗口提供更新状态、安装更新、问题反馈、作者主页和打开 Windows 已安装应用设置的卸载入口。发现较新且有 Windows 安装包的版本后由用户点击“下载更新”才下载并校验，进度通过 `/api/app/update-progress` 显示；下载完成后提供“安装更新”按钮，由用户启动安装向导。页面刷新可接续下载/安装进度，管理程序重启后会重新检查，用户点击“下载更新”时复用已校验缓存包。配置向导位于“机器人与服务”卡片底部。界面动画偏好通过 `localStorage` 的 `wrelay_status_sheen` 保存，由前端状态渲染和 CSS 控制各状态对应的动效，不调用后端 API；渐变扫光统一使用与窗口底色一致的约 219° 蓝色色相，保留原有饱和度与明度；状态动效按状态灯映射：绿色正常态显示蓝色扫光，黄色警告态显示黄色呼吸，红色错误态显示红色呼吸，中性/停止态静止；总览链路、状态卡和“界面动画”设置行按各自状态显示，暂停的转发组与消息组标签保持静止，统一开关和系统减少动态效果设置控制全部动效。转发组正常态扫光中心降低并向两侧扩散，独立按 6 秒循环；其他扫光按 8 秒循环。全局运行日志从设置的“启动与维护”打开 `runtimeLogModal`，保留原日志节点 ID 与请求处理，消息追踪/清空确认位于日志窗口上层；功能页不再创建日志卡片。根滚动容器为 HTML，使用 scrollbar-gutter: stable，不支持时回退 overflow-y: scroll。
 - 设置页应用卡片居中显示标志和 WRelay 版本，指针经过 SVG 标志时显示受标志轮廓约束的柔和散射提亮；版本行 `#btnApplicationMore` 打开标题显示 WRelay 与当前版本的 `#applicationModal`，其中操作行等高排列。桌面桥接 `open_installed_apps` 打开系统卸载设置，网页模式提示用户自行打开。
 - 链路状态入口悬停只显示链路名称和当前状态；错误详情由状态徽标给出，计数与轮询时间留在状态窗口。错误摘要不追加重复的来源、发现、发送或积压计数，也不为摘要正文重复设置悬停提示。开关提示只显示名称与状态；各链路及定时消息表格行尾按钮的提示和无障碍名称统一为“筛选”“编辑”“删除”。
 - 桌面自定义标题栏与任务栏/托盘使用 `panel/wrelay_panel.ico`；应用内品牌标识使用 `wrelay-logo.svg`。
@@ -928,3 +1060,79 @@ QQ 定时消息每条计划可选填写最多 200 个字符的标题，正文最
 QQ → QQ 页面将转发组与白名单拆为两个并排的外卡片，各含独立的深色表格区；白名单标题下保留与转发组标签等高的空位，窄窗口上下排列。原表格、操作和保存逻辑不变。
 
 Discord → QQ 转发表情：Discord 页面状态栏开关按 QQ Bot 工作区保存，默认开启。实时转发、既有补发或失败重试中，至少一个目标群实际送达后，Discord Bot 尝试给原消息添加 ✅；权限不足或请求失败仅记录日志，不影响 QQ 投递。关闭后不再添加，也不移除已添加的表情。需要 Discord 频道的读取消息历史权限，首次添加该表情还需要添加表情权限。
+
+
+
+
+
+注册审核模块会在账号切换或确认窗口被其他内容替换后丢弃过期结果。
+
+消息追踪与运行日志的按钮分发和操作状态分别由 `message-trace.js`、`runtime-log.js` 管理，主页面提供共享接口。
+
+`scheduled-interactions.js` 协调定时编辑器点击、选择器、附件预览和目标模式事件；草稿与上传状态通过接口提供。
+
+`scheduled-workspace-state.js` 保存定时编辑和组选择状态，并在组列表替换时协调选中组。
+
+QQ 工作区切换在异步配置读取完成后校验请求所属工作区；过期切换不会覆盖新状态、回滚或结束新切换的加载界面。
+
+`discord-reaction.js` 管理 Discord 链路状态栏的表情反馈四档；成功送达后的反馈任务在账号上下文中按排队时的档位异步等待，不检查已有表情。任务仅在进程内保存，机器人重启后不恢复。旧版自定义延迟取最近的预设档位。
+
+`robot-status-controller.js` 协调机器人状态刷新、工作区校验、链路刷新和定时执行状态展示，并提供跨链路状态时间及错误摘要格式化。
+
+机器人后台刷新与连接诊断共用请求顺序校验，已接受的较新结果不会被旧响应覆盖；新请求尚未返回时仍可使用较早完成的结果。
+
+`forward-pane-fold.js` 管理来源、接收群和定时消息分栏的成对折叠与按钮状态。
+
+`page-history.js` 保存桌面页面访问历史并处理鼠标前进、后退事件，页面展示仍由主页面协调。
+
+`registration-review.js` 负责群与用户审核入口分发，并隔离账号切换或确认窗口替换后的过期审核响应。
+
+`preview-shortcuts.js` 识别维护与状态预览快捷键，具体预览动作由主页面注入。
+
+`maintenance-banner.js` 同时管理维护提醒刷新、关闭期限与预览状态，备份模块通过接口读取维护开关。
+
+`page-view.js` 负责页面标题、导航标记、桌面／网页的卡片可见性，以及当前页面状态、历史记录与切换后的刷新协调；具体刷新动作通过接口注入；语言变更时按顺序刷新当前页面、缓存状态和已打开的诊断窗口。
+
+`identity-data.js` 持有身份和 Discord 频道辅助映射，提供频道链接及账号切换时的映射快照，并丢弃乱序返回的旧数据。
+
+配置向导和个人 QQ 页面通过 QQ 工作区共享接口访问配置、更新账号列表、选择及版本，不直接改写主页面的账号或配置变量。
+
+配置向导的主配置重载和账号选择由 `qq-workspace-view.js` 的协调器通过注入接口完成，异步读取后校验工作区快照，过期结果不覆盖当前账号。
+
+`qq-shortcuts.js` 分发 QQ 快捷开关，`image-card-settings.js` 管理图片卡片窗口入口与选项。
+
+`application-controls.js` 管理应用版本展示、信息窗口及系统已安装应用入口。
+
+个人 QQ 群选择在读取和确认时校验工作区，避免旧选择写入切换后的账号。
+
+`scheduled-workspace-view.js` 负责定时消息列表和一次性消息执行状态的局部展示。
+
+Steam 页面通过 QQ 工作区接口读取当前配置，草稿保存和回滚仍以配置对象及账号归属校验为准。
+
+定时星期选择器通过回调同步工作区草稿，不依赖主页面的旧全局草稿变量。
+
+`chain-detail.js` 管理链路状态与凭据快捷入口的展示和点击，并通过接口读取页面及状态数据。
+
+`qq-workspace-view.js` 创建 QQ 账号、连接状态和工作区版本的集中状态对象，主页面通过它向相关模块接线。
+
+`robot-status-controller.js` 持有机器人与来源链路的最近状态缓存，并提供账号切换清空及凭据状态失效操作。
+
+`panel-navigation.js` 处理页面目标跳转、说明提示和外部平台入口，通过接口打开外部地址。
+
+`ai-priority-view.js` 持有当前账号的翻译运行状态，并在模型标识变化时通知优先级视图刷新。
+
+`panel-event-router.js` 按装配时提供的顺序分发点击和变更事件，首个匹配项处理事件；功能操作仍由对应模块承担。
+
+`panel-startup.js` 负责账号和配置初始化、防重复启动及各状态轮询的启动顺序；具体数据和视图操作通过接口注入。
+
+Bot 配置导入导出通过初始化参数接收请求、工作区和刷新接口；导入通过 QQ 工作区接口读取配置；导入保存后的配置重载校验账号快照，避免切换账号时覆盖当前配置。
+
+`personal-qq.js` 通过初始化参数接收请求、QQ 工作区、确认窗口和刷新接口，保留 `WRelayPersonalQQ` 供配置向导调用。
+
+配置向导通过初始化参数接收请求、工作区、导航、弹窗和个人 QQ 入口，避免在向导内部隐式引用主页面函数。
+
+Steam 页面通过初始化参数接收 QQ 工作区、保存、确认、群编辑和图标接口，页面草稿、保存协调及内部重绘由自身持有，同时保留对外重绘入口。
+
+`filter-controller.js` 根据用户覆盖配置与全局回退配置协调手动转发筛选高亮。
+
+QQ 工作区切换展示通过注入的暂停和恢复接口协调 Steam 草稿，延迟解析以兼容 Steam 脚本稍后加载。

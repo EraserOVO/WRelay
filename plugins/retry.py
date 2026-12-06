@@ -762,13 +762,17 @@ def get_retry_status(bot_id=None):
     }
 
 
-async def _react_to_forwarded_discord_message(channel_id, message_id):
+_reaction_tasks = set()
+
+
+async def _react_to_forwarded_discord_message(channel_id, message_id, delay):
     """Best-effort acknowledgement after an actual successful QQ delivery."""
     from nonebot import get_bots
     from nonebot.adapters.discord import Bot as DiscordBot
     from plugins.config import get_discord_forward_reaction_enabled
 
     try:
+        await asyncio.sleep(delay)
         if not await asyncio.to_thread(get_discord_forward_reaction_enabled):
             return
         bots = [bot for bot in get_bots().values() if isinstance(bot, DiscordBot)]
@@ -785,6 +789,19 @@ async def _react_to_forwarded_discord_message(channel_id, message_id):
     except Exception as exc:
         logger.warning("Discord 转发表情失败: 频道={} 消息={} 错误={}",
                        channel_id, message_id, type(exc).__name__)
+
+
+async def _schedule_discord_reaction(channel_id, message_id):
+    from plugins.config import get_discord_reaction_policy
+    try:
+        enabled, delay = await asyncio.to_thread(get_discord_reaction_policy)
+        if not enabled:
+            return
+        task = asyncio.create_task(_react_to_forwarded_discord_message(channel_id, message_id, delay))
+        _reaction_tasks.add(task)
+        task.add_done_callback(_reaction_tasks.discard)
+    except Exception as exc:
+        logger.warning("Discord 转发表情排队失败: 频道={} 消息={} 错误={}", channel_id, message_id, type(exc).__name__)
 
 
 async def send_and_record(
@@ -859,16 +876,36 @@ async def send_and_record(
         )
 
     try:
+        # The first ledger read may have completed before another sender
+        # committed its receipt and released the claim. Recheck while holding
+        # our claims before sending so that stale reads cannot cause duplicates.
+        if idempotency_key:
+            late_delivered = await get_cross_source_delivered_groups(idempotency_key, claimable)
+        elif channel_value.isascii() and channel_value.isdecimal() and message_value.isascii() and message_value.isdecimal():
+            late_delivered = await discord_gaps.processed_targets_async(channel_value, message_value, claimable)
+        else:
+            late_delivered = set()
+        deduplicated_groups.update(late_delivered)
+        for group in late_delivered:
+            ok_map[group] = True
+        claimable_for_send = [group for group in claimable if group not in late_delivered]
+        if not claimable_for_send:
+            await update_last_messages(
+                lambda last: apply_success(
+                    normalize_channel_map(last, channel_id),
+                    {group: True for group in deduplicated_groups}, message_id,
+                )
+            )
+            await _purge_delivered_async(channel_id, message_id, deduplicated_groups)
+            return SendResult(ok_map, deduplicated_groups=deduplicated_groups, busy_groups=busy_groups)
         if retry_entry is not None:
             current = (_pending.get(channel_id) or {}).get(message_id)
             valid = set(retry_entry.groups) if current is retry_entry else set()
-            for group in set(claimable) - valid:
+            for group in set(claimable_for_send) - valid:
                 ok_map[group] = True
-            claimable_for_send = [group for group in claimable if group in valid]
+            claimable_for_send = [group for group in claimable_for_send if group in valid]
             if not claimable_for_send:
-                return SendResult(ok_map, deduplicated_groups=set(claimable), busy_groups=busy_groups)
-        else:
-            claimable_for_send = claimable
+                return SendResult(ok_map, deduplicated_groups=set(claimable) | deduplicated_groups, busy_groups=busy_groups)
         if only_pending:
             still_pending = await discord_gaps.pending_targets_async(channel_id, message_id, claimable_for_send)
             already_done = set(claimable_for_send) - still_pending
@@ -939,7 +976,7 @@ async def send_and_record(
 
         if (success_groups and not idempotency_key and channel_value.isascii() and channel_value.isdecimal()
                 and message_value.isascii() and message_value.isdecimal()):
-            await _react_to_forwarded_discord_message(channel_value, message_value)
+            await _schedule_discord_reaction(channel_value, message_value)
 
         return SendResult(
             ok_map,

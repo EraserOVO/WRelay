@@ -22,7 +22,7 @@
   [data-i18n-text] { display: contents; }
 </style>
 <link rel="icon" type="image/svg+xml" href="./wrelay-logo.svg">
-<link rel="stylesheet" href="./style.css?v=20261127-scheduled-preview-no-frame">
+<link rel="stylesheet" href="./style.css?v=20261206-reaction-theme">
 <link rel="stylesheet" href="./ui-components.css?v=20261120-translation-toggles">
 <link rel="stylesheet" href="./onboarding.css?v=20261107-restart">
 <link rel="stylesheet" href="./personal-qq.css?v=20261120-personal-qq-grid">
@@ -70,12 +70,13 @@
       <div class="row robot-status-actions">
         <span class="robot-core-actions" role="group" aria-label="机器人操作与链路详情" data-i18n-aria-label="机器人操作与链路详情">
           <!-- 固定操作位；链路页状态与凭据入口按需显示。 -->
-          <span class="robot-action-slot" data-slot="1" aria-hidden="true"></span>
+          <span class="robot-action-slot" data-slot="1">
+            <button id="btnUnifiedRelaySources" class="sec panel-action-icon" type="button" title="已注册来源" aria-label="已注册来源" data-i18n-title="已注册来源" data-i18n-aria-label="已注册来源"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M8 9h9M8 15h9M6 9h.01M6 15h.01"></path></svg></button>
+          </span>
           <span class="robot-action-slot" data-slot="2">
             <button id="btnStart" class="panel-action-icon" type="button" title="启动机器人" aria-label="启动机器人" disabled data-i18n-title="启动机器人" data-i18n-aria-label="启动机器人"><svg data-mingcute-icon="play" data-mingcute-size="18"></svg></button>
             <button id="btnStop" class="danger panel-action-icon" type="button" title="停止机器人" aria-label="停止机器人" data-i18n-title="停止机器人" data-i18n-aria-label="停止机器人"><svg data-mingcute-icon="stop" data-mingcute-size="18"></svg></button>
-            <button id="btnDiscordForwardReaction" class="sec panel-action-icon chain-status-shortcut" type="button" role="switch" aria-checked="false" aria-label="Discord 表情反馈" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><path d="m7 12 3 3 7-7"></path></svg></button>
-            <button id="btnBilibiliAutoResolveToggle" class="sec panel-action-icon chain-status-shortcut" type="button" role="switch" aria-checked="false" aria-label="Bilibili 自动解析：已关闭" hidden data-i18n-aria-label="Bilibili 自动解析：已关闭"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7l-1.6 1.6"></path><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.6-1.6"></path></svg></button>
+            <button id="btnDiscordForwardReaction" class="sec panel-action-icon chain-status-shortcut" type="button" aria-label="Discord 表情反馈" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><path d="m7 12 3 3 7-7"></path></svg></button>
           </span>
           <span class="robot-action-slot" data-slot="3">
             <button id="btnRestart" class="sec panel-action-icon" type="button" title="重启机器人" aria-label="重启机器人" data-i18n-title="重启机器人" data-i18n-aria-label="重启机器人"><svg data-mingcute-icon="refresh-3" data-mingcute-size="18"></svg></button>
@@ -587,6 +588,7 @@
     <section class="card qq-workspace-card">
       <h2><span data-i18n-text="白名单">白名单</span></h2>
       <div class="qq-workspace-spacer">
+          <button id="manualLinkResolutionShortcut" class="sec panel-action-icon chain-status-shortcut" type="button" role="switch" aria-checked="false" aria-label="手动链接解析" title="手动链接解析" hidden data-i18n-aria-label="手动链接解析" data-i18n-title="手动链接解析"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7l-1.6 1.6"></path><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.6-1.6"></path></svg></button>
           <button id="failureNotificationShortcut" class="sec panel-action-icon chain-status-shortcut" type="button" role="switch" aria-checked="false" aria-label="失败通知：已关闭" title="失败通知：已关闭" hidden data-i18n-title="失败通知：已关闭" data-i18n-aria-label="失败通知：已关闭"><svg data-mingcute-icon="warning" data-mingcute-size="18"></svg></button>
       </div>
         <!-- QQ → QQ 授权用户：与其它转发链路的「来源 / 接收群」并排表格同构。
@@ -610,7 +612,6 @@
               <span class="pane-main-actions">
                 <button id="btnAddUser"><span data-i18n-text="＋ 新增">＋ 新增</span></button>
                 <button id="btnSyncUsers" class="sec"><span data-i18n-text="注册审核">注册审核</span></button>
-                <button id="btnUnifiedRelaySources" class="sec" type="button"><span data-i18n-text="已注册来源">已注册来源</span></button>
               </span>
             </div>
           </div>
@@ -919,6 +920,8 @@
       <button type="button" class="sec fscope-tab" data-rscope="discord">Discord</button>
       <button type="button" class="sec fscope-tab" data-rscope="x">X</button>
       <button type="button" class="sec fscope-tab" data-rscope="bilibili">Bilibili</button>
+      <button type="button" class="sec fscope-tab" data-rscope="youtube">YouTube</button>
+      <button type="button" class="sec fscope-tab" data-rscope="steam">Steam</button>
     </div>
     <h3 id="relayChannelsTitle"><span data-i18n-text="已注册频道">已注册频道</span></h3>
     <p class="relay-channels-desc" style="display:none;"></p>
@@ -1153,15 +1156,98 @@
 </div>
   <script src="./local-api.js?v=20261123-interface-language"></script>
 <script src="./traditional-map.js?v=20261123-interface-language-fix1"></script>
-<script src="./i18n.js?v=20261127-scheduled-card-preview"></script>
+<script src="./i18n.js?v=20261206-reaction-levels"></script>
 <script src="./mingcute-icons.js?v=20261118-upstream-icon-r1"></script>
-<script src="./app.js?v=20261127-scheduled-preview-cache"></script>
+<script src="./scheduled-pickers.js?v=20261206-weekday-draft"></script>
+<script src="./message-trace.js?v=20261206-observability-actions"></script>
+<script src="./network-proxy.js?v=20261206-button-dispatch"></script>
+<script src="./app-update.js?v=20261206-split"></script>
+<script src="./maintenance-banner.js?v=20261206-maintenance-state"></script>
+<script src="./diagnostic.js?v=20261206-accepted-status"></script>
+<script src="./scheduled-preview.js?v=20261206-split"></script>
+<script src="./registration-review.js?v=20261206-review-actions"></script>
+<script src="./forward-protection.js?v=20261206-protection-workspace"></script>
+<script src="./forward-groups.js?v=20261206-forward-contexts"></script>
+<script src="./backup.js?v=20261206-backup-refresh"></script>
+<script src="./credential-controls.js?v=20261206-split"></script>
+<script src="./scheduled-model.js?v=20261206-targets"></script>
+<script src="./youtube-credentials.js?v=20261206-split"></script>
+<script src="./filter-model.js?v=20261206-source-active"></script>
+<script src="./clipboard-controls.js?v=20261206-clipping-observer"></script>
+<script src="./forward-order.js?v=20261206-split"></script>
+<script src="./drag-sort.js?v=20261206-split"></script>
+<script src="./discord-credentials.js?v=20261206-split"></script>
+<script src="./chain-status-poller.js?v=20261206-split"></script>
+<script src="./user-errors.js?v=20261206-split"></script>
+<script src="./source-addresses.js?v=20261206-polling"></script>
+<script src="./qq-credentials.js?v=20261206-split"></script>
+<script src="./source-registration.js?v=20261206-workspace-guard"></script>
+<script src="./watched-status-view.js?v=20261206-split"></script>
+<script src="./rss-status-view.js?v=20261206-request-order"></script>
+<script src="./x-page.js?v=20261206-split"></script>
+<script src="./source-pages.js?v=20261206-split"></script>
+<script src="./qq-page.js?v=20261206-split"></script>
+<script src="./discord-tables.js?v=20261206-split"></script>
+<script src="./confirm-dialog.js?v=20261206-confirm-state"></script>
+<script src="./settings-save.js?v=20261206-render-coordinator"></script>
+<script src="./forward-tabs.js?v=20261206-dispatch"></script>
+<script src="./appearance.js?v=20261206-actions"></script>
+<script src="./scheduled-save.js?v=20261206-split"></script>
+<script src="./ai-diagnostics.js?v=20261206-split"></script>
+<script src="./robot-status-view.js?v=20261206-appearance"></script>
+<script src="./chain-detail.js?v=20261206-chain-shortcuts"></script>
+<script src="./overview-counts.js?v=20261206-split"></script>
+<script src="./qq-workspace-view.js?v=20261206-guide-coordinator"></script>
+<script src="./identity-data.js?v=20261206-request-order"></script>
+<script src="./qq-details.js?v=20261206-split"></script>
+<script src="./filter-editor.js?v=20261206-filter-events"></script>
+<script src="./source-content-editor.js?v=20261206-split"></script>
+<script src="./filter-save.js?v=20261206-save-rollback"></script>
+<script src="./ai-priority-view.js?v=20261206-runtime"></script>
+<script src="./ai-testing.js?v=20261206-ai-actions"></script>
+<script src="./ai-profile-editor.js?v=20261206-ai-actions"></script>
+<script src="./translation-config.js?v=20261206-workspace-guard"></script>
+<script src="./scheduled-targets.js?v=20261206-workspace-guard"></script>
+<script src="./scheduled-groups.js?v=20261206-workspace-guard"></script>
+<script src="./scheduled-list.js?v=20261206-split"></script>
+<script src="./scheduled-attachment-editor.js?v=20261206-split"></script>
+<script src="./scheduled-form.js?v=20261206-split"></script>
+<script src="./scheduled-editor.js?v=20261206-split"></script>
+<script src="./scheduled-workspace-view.js?v=20261206-execution-view"></script>
+<script src="./relay-sources-modal.js?v=20261206-five-sources"></script>
+<script src="./registered-item-picker.js?v=20261206-member-actions"></script>
+<script src="./qq-shortcuts.js?v=20261206-shortcut-actions"></script>
+<script src="./image-card-settings.js?v=20261206-shortcut-actions"></script>
+<script src="./filter-controller.js?v=20261206-relay-highlight"></script>
+<script src="./runtime-log.js?v=20261206-observability-actions"></script>
+<script src="./translation-controls.js?v=20261206-toggle-dispatch"></script>
+<script src="./qq-workspace-presentation.js?v=20261206-steam-hooks"></script>
+<script src="./qq-workspace-switch.js?v=20261206-switch-race"></script>
+<script src="./panel-api.js?v=20261206-split"></script>
+<script src="./forwarding-change.js?v=20261206-split"></script>
+<script src="./keyboard-controls.js?v=20261206-reaction-levels"></script>
+<script src="./bot-controls.js?v=20261206-split"></script>
+<script src="./table-row-actions.js?v=20261206-split"></script>
+<script src="./configuration-actions.js?v=20261206-split"></script>
+<script src="./scheduled-interactions.js?v=20261206-split"></script>
+<script src="./scheduled-workspace-state.js?v=20261206-split"></script>
+<script src="./discord-reaction.js?v=20261206-reaction-shortcut"></script>
+<script src="./robot-status-controller.js?v=20261206-formatters"></script>
+<script src="./forward-pane-fold.js?v=20261206-split"></script>
+<script src="./page-history.js?v=20261206-split"></script>
+<script src="./preview-shortcuts.js?v=20261206-split"></script>
+<script src="./page-view.js?v=20261206-language-refresh"></script>
+<script src="./application-controls.js?v=20261206-split"></script>
+<script src="./panel-navigation.js?v=20261206-split"></script>
+<script src="./panel-event-router.js?v=20261206-split"></script>
+<script src="./panel-startup.js?v=20261206-split"></script>
+<script src="./app.js?v=20261206-reaction-levels"></script>
 <script src="./desktop.js?v=20261123-interface-language"></script>
 <script src="./ui-components.js?v=20261123-interface-language"></script>
-<script src="./personal-qq.js?v=20261123-interface-language"></script>
-  <script src="./bot-profiles.js?v=20261123-interface-language"></script>
+<script src="./personal-qq.js?v=20261206-explicit-dependencies"></script>
+  <script src="./bot-profiles.js?v=20261206-explicit-dependencies"></script>
 <script src="./discord-page.js?v=20261123-interface-language"></script>
-<script src="./onboarding.js?v=20261123-interface-language-fix1"></script>
-<script src="./steam-page.js?v=20261123-interface-language-fix1"></script>
+<script src="./onboarding.js?v=20261206-explicit-dependencies"></script>
+<script src="./steam-page.js?v=20261206-local-render"></script>
 </body>
 </html>

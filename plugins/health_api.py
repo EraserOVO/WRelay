@@ -29,6 +29,8 @@ from plugins import personal_qq
 
 app = get_app()
 
+from plugins.runtime_identity import STARTUP_CODE_IDENTITY
+
 
 @app.middleware("http")
 async def profile_context(request: Request, call_next):
@@ -117,6 +119,11 @@ async def bot_api_token_guard(request: Request, call_next):
         if not token or request.headers.get("x-wrelay-token") != token:
             return JSONResponse({"ok": False, "msg": "Unauthorized"}, status_code=401)
     return await call_next(request)
+
+
+@app.get("/api/runtime-identity")
+async def api_runtime_identity():
+    return {"ok": True, "code_identity": STARTUP_CODE_IDENTITY}
 
 
 @app.get("/api/health")

@@ -5,6 +5,19 @@ import asyncio
 RSS_CONNECTION_RETRY_INTERVAL = 60
 
 
+async def run_rss_dispatch_loop(*, source_name, dispatch, logger):
+    """Drain persisted queues independently of feed polling, with bounded retries."""
+    while True:
+        try:
+            failed = await dispatch()
+            await asyncio.sleep(30 if failed else 5)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("{} 队列调度异常，保留待重试", source_name)
+            await asyncio.sleep(30)
+
+
 async def read_rss_poll_interval(read_value, default_interval, *, source_name, logger):
     """Read a source's polling interval off-loop and fall back on read errors."""
     try:

@@ -115,7 +115,7 @@ def build_relay_list(targets, allow_all=False):
     """
     lines = ["转发群列表"]
     if not targets:
-        lines.append("当前没有可转发的目标群")
+        lines.append("当前没有可转发的目标群；引用单个链接后发送 /转发 可在当前会话解析。")
         return "\n".join(lines)
     for i, target in enumerate(targets, start=1):
         lines.append("{}. {}".format(i, target["name"] or target["openid"]))
@@ -129,7 +129,7 @@ def build_relay_list(targets, allow_all=False):
         lines.append(
             "引用要转发的消息后发送 /转发 序号（可写多个，如 /转发 1 3）。"
         )
-    lines.append("未引用时使用最近一条消息。")
+    lines.append("引用单个链接后发送 /转发 可在当前会话解析；普通内容未引用时使用最近一条消息。")
     return "\n".join(lines)
 
 
@@ -137,7 +137,8 @@ def build_relay_list(targets, allow_all=False):
 # 指令解析（纯函数）
 #
 # parse_relay 返回 (kind, payload)：
-#   ("list",    None)       —— /转发 列表（也接受裸 /转发）
+#   ("link",    None)       —— /转发，解析引用的单个链接
+#   ("list",    None)       —— /转发 列表
 #   ("forward", [int, ...]) —— /转发 {序号...}，按序号直接转发
 #   ("invalid", None)       —— 无法解析的 /转发 参数
 #   (None,      None)       —— 不是 relay 指令
@@ -161,7 +162,9 @@ def _parse_relay_numbers(text):
 
 def parse_relay(text):
     st = (text or "").strip()
-    if st == CMD_BARE or st == CMD_LIST or st.startswith(CMD_LIST + " "):
+    if st == CMD_BARE:
+        return ("link", None)
+    if st == CMD_LIST or st.startswith(CMD_LIST + " "):
         return ("list", None)
     if st.startswith(CMD_PREFIX):
         numbers = _parse_relay_numbers(st[len(CMD_PREFIX):])
@@ -603,6 +606,13 @@ async def _handle_fwd_profile(bot, event):
 
         # 注册申请入口不受群登记限制（未登记群正是用它来提交申请）。
         if _is_registration_command(text):
+            return
+
+        if text.strip() == CMD_BARE:
+            if await _group_not_registered(bot, event):
+                return
+            from plugins.command import send_link_reply
+            await send_link_reply(bot, event, user, group=group)
             return
 
         kind, payload = parse_relay(text)

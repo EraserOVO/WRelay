@@ -1,6 +1,7 @@
 /* 按用途分流的首次配置向导。密钥仅存在输入框和一次保存请求中。 */
-(function () {
+function createOnboarding(dependencies) {
   "use strict";
+  const {mcIcon, escapeHtml, jget, jpost, qqWorkspaceShared, createGuideWorkspaceCoordinator, renderSettings, refreshStatus, setActivePage, copyTextToClipboard, showConfirmDlg, showAlert, keyboardModalClosers, openPersonalQQ} = dependencies;
   const labels = {discord: "Discord 频道消息", x: "X 账号动态", bilibili: "Bilibili 投稿", youtube: "YouTube 频道更新", steam: "Steam 游戏动态", qq: "QQ 授权私聊转发"};
   const stages = ["用途", "账号", "授权用户", "接收群", "内容来源", "确认启用", "验证结果"];
   const descriptions = {discord: "把可读取的频道消息发送到 QQ 群", x: "通过 RSSHub 订阅账号动态", bilibili: "通过 RSSHub 订阅 UP 主、标签或关键词", youtube: "订阅频道发布的视频", steam: "订阅游戏或开发商动态", qq: "由授权用户私聊机器人，手动选择群并发送文字"};
@@ -108,7 +109,7 @@
   }
   async function openPersonalConfigFromGuide() {
     personalHandoff = true; modal.style.display = "none";
-    await window.WRelayPersonalQQ.open();
+    await openPersonalQQ();
     if (document.getElementById("personalQQModal").style.display !== "flex") {
       personalHandoff = false; modal.style.display = "flex";
     }
@@ -149,11 +150,11 @@
       if (personalAccount()) {
         form.innerHTML = window.wrelayMarkup('<h4>个人 QQ 接收账号</h4><p>自动投递无需授权操作用户，可继续选择接收群。</p>');
       } else {
-      form.innerHTML = window.wrelayMarkup('<h4>确认谁可以操作机器人</h4><p class="help-text">新增接收群需要一位已授权用户提交申请。让该用户先私聊机器人发送下方命令，将示例 QQ 号与昵称替换为本人信息，然后刷新列表。</p><code>register 123456789 我的昵称</code><p class="help-text">审核只登记身份；点击授权后，该用户可以使用私聊转发及管理信息查询。请只授权可信用户。已有接收群的自动转发可跳过本步。</p>') +
+      form.innerHTML = window.wrelayMarkup('<h4>确认谁可以操作机器人</h4><p class="help-text">新增接收群需要一位已授权用户提交申请。让该用户先私聊机器人发送下方命令，然后刷新列表。</p><code>/注册</code><p class="help-text">审核只登记身份；点击授权后，该用户可以使用私聊转发及管理信息查询。请只授权可信用户。已有接收群的自动转发可跳过本步。</p>') +
         button("refresh", "刷新用户列表") + userList() + pendingList("users");
       }
     } else if (step === 3) {
-      form.innerHTML = window.wrelayMarkup('<h4>选择接收消息的 QQ 群</h4>') + (personalAccount() ? window.wrelayMarkup('<p class="help-text">在个人 QQ 配置中点击该账号的「接收群」并添加目标群，然后刷新列表并勾选。</p>') + button("personalConfig", "个人 QQ 配置") : window.wrelayMarkup('<p class="help-text">把当前机器人加入目标群，由上一步已授权用户在群内 @机器人，发送以下命令（替换群号和群名）。刷新后审核，再勾选接收群。</p><code>register-group 987654321 我的接收群</code><p class="help-text">群需要具备平台允许的消息接收权限。这里只列出当前机器人登记的群；审核不会自动启用，最后确认时才启用所选群。</p>')) +
+      form.innerHTML = window.wrelayMarkup('<h4>选择接收消息的 QQ 群</h4>') + (personalAccount() ? window.wrelayMarkup('<p class="help-text">在个人 QQ 配置中点击该账号的「接收群」并添加目标群，然后刷新列表并勾选。</p>') + button("personalConfig", "个人 QQ 配置") : window.wrelayMarkup('<p class="help-text">把当前机器人加入目标群，由上一步已授权用户在群内 @机器人，发送以下命令。刷新后审核，再勾选接收群。</p><code>/注册群</code><p class="help-text">群需要具备平台允许的消息接收权限。这里只列出当前机器人登记的群；审核不会自动启用，最后确认时才启用所选群。</p>')) +
         button("refresh", "刷新群列表") + '<div class="onboarding-list">' + relevantGroups().map(item => '<label><input type="checkbox" data-group="' + esc(item.openid) + '"' + (draft.groups.includes(item.openid) ? ' checked' : '') + '><span>' + esc(name(item)) + '<small>' + esc(item.qq_id || shortId(item.openid)) + (item.enabled ? window.wrelayT(' · 已启用') : window.wrelayT(' · 待启用')) + '</small></span></label>').join("") + '</div>' +
         (!relevantGroups().length ? window.wrelayMarkup('<p class="help-text">还没有接收群，请先添加后刷新。</p>') : '') + (personalAccount() ? '' : pendingList("groups"));
     } else if (step === 4) {
@@ -233,19 +234,10 @@
     }
     await run(async () => { capture(); await persist(); modal.style.display = "none"; form.innerHTML = ""; trigger?.focus(); await reloadMain(); });
   }
-  async function reloadMain() {
-    settings = await jget("/api/settings");
-    qqBotIds = [...new Set((credentials.bots || []).map(bot => bot.appid).concat(
-      (credentials.personal_bots || []).map(bot => bot.appid), personalQQConnections.map(item => "personal:" + item.uin)))];
-    renderSettings(); await refreshStatus();
-  }
-  async function selectGuideWorkspace() {
-    if (activeQQBotId !== draft.bot_id) { activeQQBotId = draft.bot_id; workspaceEpoch += 1; }
-    qqBotIds = (credentials.bots || []).map(bot => bot.appid).concat((credentials.personal_bots || []).map(bot => bot.appid));
-    settings = checked(await jget(accountUrl("/api/settings")));
-    try { localStorage.setItem(QQ_BOT_WORKSPACE_KEY, activeQQBotId); } catch (_) {}
-    renderSettings();
-  }
+  const {reloadMain, selectGuideWorkspace} = createGuideWorkspaceCoordinator({
+    workspace: qqWorkspaceShared, getCredentials: () => credentials, getDraft: () => draft,
+    jget, accountUrl, checked, renderSettings, refreshStatus,
+  });
   async function next() {
     if (personalMode) {
       try {
@@ -254,7 +246,10 @@
           if (!personalInfo?.status?.some(item => item.connected === true && personalInfo.connections?.some(account => account.enabled !== false && String(account.uin) === String(item.uin)))) { notice("尚未检测到已连接的个人 QQ，请检查账号、令牌和反向连接后刷新。", true); return; }
           await persist();
           personalMode = false; personalStep = 0; modal.style.display = "none"; form.innerHTML = "";
-          settings = await jget("/api/settings"); renderSettings(); await refreshStatus(); trigger?.focus(); return;
+          const workspace = qqWorkspaceShared.snapshot();
+          const loaded = await jget("/api/settings");
+          if (!qqWorkspaceShared.isCurrent(workspace)) { trigger?.focus(); return; }
+          qqWorkspaceShared.setSettings(loaded); renderSettings(); await refreshStatus(); trigger?.focus(); return;
         }
         personalStep++; await refreshPersonalInfo(); renderPersonalGuide();
       } catch (error) { notice(error.message || "连接检查失败，请稍后重试。", true); }
@@ -387,4 +382,5 @@
   keyboardModalClosers.onboardingModal = close;
   el("btnOnboarding").onclick = () => open().catch(err => showAlert(window.wrelayT("配置向导"), err.message));
   jget("/api/onboarding").then(result => { if (result.ok && result.show_welcome) return open(); }).catch(() => {});
-})();
+}
+createOnboarding({mcIcon, escapeHtml, jget, jpost, qqWorkspaceShared, createGuideWorkspaceCoordinator, renderSettings, refreshStatus, setActivePage, copyTextToClipboard, showConfirmDlg, showAlert, keyboardModalClosers, openPersonalQQ: () => window.WRelayPersonalQQ.open()});

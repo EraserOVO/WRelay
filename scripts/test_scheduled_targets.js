@@ -1,0 +1,14 @@
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+const create = vm.runInNewContext(fs.readFileSync('panel/web/scheduled-targets.js', 'utf8') + '\ncreateScheduledTargets', {window: {wrelayT: x => x}, Set});
+const groups = [{openid:'g1', enabled:true, owner:'one'}, {openid:'g2', enabled:false, owner:'two'}];
+const settings = {qq_group_openids: groups, qq_forwarding_groups: [{id:'f', name:'转发', groups:['g1','g2'], enabled:false}], scheduled_message: {target_groups:['g1']}};
+let epoch = 1; const draft = [{target_mode:'groups', target_groups:['g1']}]; let select, alerts=0, renders=0;
+const view = create({getSettings: () => settings, getScheduledMessageDraft: () => draft, getWorkspaceEpoch: () => epoch, groupInActiveQQBotWorkspace: group => group.owner === 'one', identityName: () => '群名', showAlert: () => alerts++, showConfirmSelect: (...args) => { select = args; }, renderScheduledMessageEditor: () => renders++});
+assert(view.scheduledTargetSummary({target_mode:'all'}).includes('1 个')); assert(view.scheduledTargetSummary(draft[0]).includes('群名'));
+view.openScheduledTargetPicker(0); assert.strictEqual(select[1].length, 1); assert.strictEqual(select[4].defaultChecked(groups[0]), true); select[3]([]); assert.strictEqual(draft[0].target_groups.length,0); assert.strictEqual(renders,1); assert(view.scheduledTargetSummary(draft[0]).includes('默认目标'));
+draft[0].target_mode = 'forward_group'; view.openScheduledTargetPicker(0); assert(select[2](settings.qq_forwarding_groups[0]).includes('1 个群')); select[3](settings.qq_forwarding_groups); assert.strictEqual(draft[0].forward_groups[0], 'f'); assert(view.scheduledTargetSummary(draft[0]).includes('已暂停'));
+view.openScheduledTargetPicker(0); epoch++; select[3]([]); assert.strictEqual(draft[0].forward_groups[0], 'f');
+draft[0].target_mode='all'; view.openScheduledTargetPicker(0); assert.strictEqual(alerts,1);
+const manage={style:{}}, summary={}; view.updateScheduledMessageTargetVisibility({querySelector: selector => selector.includes('target_mode') ? {value:'all'} : selector.includes('manage') ? manage : summary}, draft[0]); assert.strictEqual(manage.style.display,'none'); assert(summary.textContent.includes('1 个'));

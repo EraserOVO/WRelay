@@ -21,6 +21,10 @@ HTML = (WEB / "index.html").read_text(encoding="utf-8")
 UI_JS = (WEB / "ui-components.js").read_text(encoding="utf-8")
 UI_CSS = (WEB / "ui-components.css").read_text(encoding="utf-8")
 APP_JS = (WEB / "app.js").read_text(encoding="utf-8")
+FOLD_JS = (WEB / "forward-pane-fold.js").read_text(encoding="utf-8")
+CHAIN_DETAIL_JS = (WEB / "chain-detail.js").read_text(encoding="utf-8")
+TRANSLATION_JS = (WEB / "translation-controls.js").read_text(encoding="utf-8")
+SCHEDULED_FORM_JS = (WEB / "scheduled-form.js").read_text(encoding="utf-8")
 DISCORD_JS = (WEB / "discord-page.js").read_text(encoding="utf-8")
 STYLE_CSS = (WEB / "style.css").read_text(encoding="utf-8")
 
@@ -144,7 +148,7 @@ check("设置页开关悬停不再绘制外围底",
       "#pageSettings .settings-switch:not(:disabled):is(:hover, :focus-visible)" not in UI_CSS)
 check("app.js 提供 pillSwitchMarkup", "function pillSwitchMarkup(" in APP_JS)
 for fn in ["renderTranslationToggleFor"]:
-    body = re.search(r"function " + fn + r"\([^)]*\) \{(.*?)\n\}", APP_JS, re.S)
+    body = re.search(r"function " + fn + r"\([^)]*\) \{(.*?)\n\}", TRANSLATION_JS, re.S)
     check(fn + " 改用胶囊标记", bool(body) and "pillSwitchMarkup(" in body.group(1)
           and "<svg" not in body.group(1))
 translation_config = HTML.split('<div id="translationConfigModal"', 1)[1].split('<div id="translationCredentialsModal"', 1)[0]
@@ -161,10 +165,10 @@ for button in PILL_BUTTONS:
 check("已注册频道 tab 收进窗口头部工具区",
       'relayChannelsModal: {size: "medium", footer: "relayChannelsSave", grid: true, tools: ["relayScopeTabs"]' in spec_block)
 
-check("定时消息通过状态栏入口打开", 'id="scheduledMessageShortcut"' in HTML and 'openChainDetailModal("scheduledMessageCard")' in APP_JS)
+check("定时消息通过状态栏入口打开", 'id="scheduledMessageShortcut"' in HTML and 'openChainDetailModal("scheduledMessageCard")' in CHAIN_DETAIL_JS and "chainDetail.installChainDetailShortcuts()" in APP_JS)
 check("定时消息包含消息组与接收群面板", all('id="' + name + '"' in HTML for name in ("scheduledMessageGroupTabs", "scheduledGroupMessageContent", "scheduledGroupTargetContent")))
-check("定时消息两个面板同步折叠", '["scheduledGroupMessageContent", "scheduledGroupTargetContent"]' in APP_JS)
-check("定时消息编辑器包含正文附件与时间", all(name in APP_JS for name in ("scheduled-message-entry-content", "scheduled-message-image-row", "scheduled-message-timing-row")))
+check("定时消息两个面板同步折叠", '["scheduledGroupMessageContent", "scheduledGroupTargetContent"]' in FOLD_JS and "button => !!button.dataset.fold, handleFoldButton" in APP_JS)
+check("定时消息编辑器包含正文附件与时间", all(name in SCHEDULED_FORM_JS for name in ("scheduled-message-entry-content", "scheduled-message-image-row", "scheduled-message-timing-row")))
 
 # 「状态卡统一」的长期规则（见 docs/DESIGN.md「共用功能页模板」）。
 status_surface = re.search(

@@ -1,6 +1,8 @@
 import os
 import re
 import threading
+from collections import OrderedDict
+from copy import deepcopy
 from urllib.parse import quote
 
 # Discord频道列表（可分发版本：不内置默认频道；
@@ -326,6 +328,20 @@ def get_discord_forward_reaction_enabled():
     return _load_settings().get("discord_forward_reaction", True) is True
 
 
+def get_discord_reaction_policy():
+    settings = _load_settings()
+    delay = settings.get("discord_reaction_delay_seconds", 120)
+    if isinstance(delay, bool) or not isinstance(delay, int) or not 0 <= delay <= 86400:
+        delay = 120
+    delay = min((0, 120, 600), key=lambda value: (abs(value - delay), value))
+    return settings.get("discord_forward_reaction", True) is True, delay
+
+
+def get_manual_link_resolution_enabled():
+    """Hand-triggered link resolution defaults on for existing accounts."""
+    return _load_settings().get("manual_link_resolution_enabled", True) is True
+
+
 def get_bilibili_auto_resolve_enabled():
     """Bilibili 自动解析总开关（默认关闭）。
 
@@ -425,6 +441,38 @@ _settings_cache_mtime = None
 _settings_cache_size = None
 _settings_cache_revision = None
 _settings_cache_lock = threading.Lock()
+_profile_settings_cache = OrderedDict()
+_PROFILE_CACHE_LIMIT = 128
+
+
+def _load_profile_settings(bot_profiles, owner, owners):
+    """Cache a scoped snapshot only while both source files have the same revision."""
+    if owner not in owners:
+        return SettingsModel.from_data(bot_profiles.read(SETTINGS_FILE)).to_dict()
+    settings_path = os.path.abspath(SETTINGS_FILE)
+    profile_path = bot_profiles.profile_path(settings_path, owner)
+    key = (settings_path, owner)
+
+    def revision():
+        return file_revision(settings_path), file_revision(profile_path)
+
+    before = revision()
+    with _settings_cache_lock:
+        cached = _profile_settings_cache.get(key)
+        if cached is not None and cached[0] == before:
+            _profile_settings_cache.move_to_end(key)
+            return deepcopy(cached[1])
+    data = SettingsModel.from_data(bot_profiles.read(settings_path, owner)).to_dict()
+    after = revision()
+    if before == after:
+        with _settings_cache_lock:
+            current = _profile_settings_cache.get(key)
+            if current is cached:
+                _profile_settings_cache[key] = (after, data)
+                _profile_settings_cache.move_to_end(key)
+                while len(_profile_settings_cache) > _PROFILE_CACHE_LIMIT:
+                    _profile_settings_cache.popitem(last=False)
+    return deepcopy(data)
 
 
 def _load_settings():
@@ -436,8 +484,12 @@ def _load_settings():
         _ensure_settings_file()
 
     from plugins import bot_profiles
-    if bot_profiles.ids(SETTINGS_FILE):
+    owners = bot_profiles.ids(SETTINGS_FILE)
+    if owners:
         # Each scope owns source switches/filters. Corrupt profiles fail closed.
+        owner = bot_profiles.CURRENT.get()
+        if owner:
+            return _load_profile_settings(bot_profiles, owner, owners)
         return SettingsModel.from_data(bot_profiles.read(SETTINGS_FILE)).to_dict()
 
     try:

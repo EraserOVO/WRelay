@@ -1,0 +1,11 @@
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
+const create = vm.runInNewContext(fs.readFileSync('panel/web/scheduled-workspace-state.js','utf8') + '\ncreateScheduledWorkspaceState');
+const state = create();
+assert.equal(state.draft, null); assert.equal(state.uploadPending, false); assert.equal(state.activeGroupId, null);
+state.replaceGroups([{id:'a'},{id:'b'}], 'b', false); assert.equal(state.activeGroupId,'b');
+state.replaceGroups([{id:'a'},{id:'b'}], 'missing', false); assert.equal(state.activeGroupId,'a');
+state.replaceGroups([{id:0},{id:1}], 0, false); assert.equal(state.activeGroupId,0);
+state.replaceGroups([{id:1},{id:0}], 0, true); assert.equal(state.activeGroupId,1);
+state.replaceGroups([], 'a', false); assert.equal(state.activeGroupId,null);
+const other=create(); state.draft=[{content:'test'}]; assert.equal(other.draft,null);
+console.log('PASS - scheduled workspace state and group selection');

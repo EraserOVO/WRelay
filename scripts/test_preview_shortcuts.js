@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+let handler;const context={document:{addEventListener:(name,fn)=>{if(name==='keydown')handler=fn}}};
+const create=vm.runInNewContext(fs.readFileSync('panel/web/preview-shortcuts.js','utf8')+'\ncreatePreviewShortcuts',context);
+const calls=[];let api;api=create({showMaintenance:()=>calls.push('reminder'),toggleFailure:()=>calls.push('fail'),showUpdate:()=>calls.push('update'),clear:()=>{calls.push('clear');api.reset()},openBackup:()=>calls.push('backup')});api.install();
+const target={closest:()=>null};const type=(text,extra={})=>{for(const key of text)handler({target,key,...extra})};
+for(const code of ['wrelayreminder','wrelayfail','wrelayupdate','wrelayclear','wrelaybackup'])type(code.toUpperCase());
+assert.deepEqual(calls,['reminder','fail','update','clear','backup']);
+type('wrelay');handler({target:{isContentEditable:true},key:'x'});type('fail');assert.equal(calls.length,5);
+type('wrelay');handler({target,key:'x',ctrlKey:true});type('fail');assert.equal(calls.length,5);
+type('wrelayf');type('a',{repeat:true});type('il');assert.equal(calls.length,5);
+console.log('PASS - preview shortcut routing and input guards');

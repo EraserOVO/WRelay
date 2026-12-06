@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const handlers={}, document={addEventListener:(name,fn)=>{handlers[name]=fn}},ctx=vm.createContext({document});
+vm.runInContext(fs.readFileSync('panel/web/page-history.js','utf8'),ctx);
+let current='overview',calls=[];const history=ctx.createPageHistory({initialPage:current,isDesktopHost:true,setActivePage:(page,fromHistory)=>{calls.push([page,fromHistory]);current=page;}});
+history.installMouseNavigation();history.record('discord',current,false);current='discord';history.record('x',current,false);current='x';
+let prevented=0;const press=(name,button)=>handlers[name]({button,preventDefault:()=>prevented++});
+press('mouseup',3);assert.equal(current,'discord');press('mouseup',3);assert.equal(current,'overview');press('mouseup',3);assert.equal(current,'overview');
+press('mouseup',4);assert.equal(current,'discord');history.record('qq',current,false);current='qq';press('mouseup',4);assert.equal(current,'qq');
+press('mousedown',3);press('auxclick',4);assert(prevented>=7);assert(calls.every(call=>call[1]===true));
+const webHandlers={},webCtx=vm.createContext({document:{addEventListener:name=>{webHandlers[name]=true}}});vm.runInContext(fs.readFileSync('panel/web/page-history.js','utf8'),webCtx);
+const web=webCtx.createPageHistory({initialPage:'discord',isDesktopHost:false,setActivePage:()=>{throw Error('unexpected')}});web.installMouseNavigation();web.record('x','discord',false);assert.equal(Object.keys(webHandlers).length,0);
+console.log('PASS - desktop page history navigation');

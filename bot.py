@@ -11,7 +11,6 @@ from nonebot import logger
 
 from plugins.paths import PROJECT_ROOT, data_path
 from plugins.startup_config import needs_discord
-from plugins.json_io import load_json
 from plugins.proxy_guard import align_discord_proxy
 from plugins.network_proxy import get_proxy as get_network_proxy
 from plugins.credential_entries import enabled_bots
@@ -137,14 +136,25 @@ def _first_run_config_check():
             for b in dc_cfg.discord_bots
         )
         from plugins import bot_profiles
-        startup_settings = load_json(data_path("settings.json"), default={})
+        settings_path = data_path("settings.json")
+        try:
+            startup_settings = bot_profiles.strict_read(settings_path)
+        except FileNotFoundError:
+            startup_settings = {}
+        except (OSError, ValueError, TypeError) as exc:
+            raise RuntimeError("无法读取启动配置 {}，请检查配置文件并从备份恢复".format(settings_path)) from exc
         if startup_settings.get(bot_profiles.INDEX):
-            startup_settings = bot_profiles.read(data_path("settings.json"))
+            try:
+                startup_settings = bot_profiles.read(settings_path)
+            except (OSError, ValueError, TypeError) as exc:
+                raise RuntimeError("无法读取账号配置，请检查配置文件并从备份恢复") from exc
         try:
             dc_entries = json.loads(os.environ.get("DISCORD_BOTS", "[]"))
             dc_disabled = "DISCORD_BOTS" in os.environ and isinstance(dc_entries, list) and not enabled_bots(dc_entries)
         except (TypeError, ValueError):
             dc_disabled = False
+        if not dc_ok and not dc_disabled and startup_settings.get("_profile_errors"):
+            raise RuntimeError("部分账号配置无法读取，无法判断是否需要 Discord；请检查账号配置并从备份恢复")
         if not dc_ok and needs_discord(startup_settings) and not dc_disabled:
             dc_missing = ["token"]
         elif not dc_ok:
@@ -445,7 +455,6 @@ BOT_PLUGIN_MODULES = (
     "plugins.relay",
     "plugins.scheduled_message",
     "plugins.bilibili",
-    "plugins.bilibili_auto_resolve",
     "plugins.x_rss",
     "plugins.youtube",
     "plugins.steam",

@@ -1,5 +1,16 @@
+function createProfileImportWorkspace({workspace, jget}) {
+  async function reload(snapshot) {
+    if (!workspace.isCurrent(snapshot)) throw new Error(window.wrelayT("账号已切换，导入已保存，请刷新目标账号配置。"));
+    const loaded = await jget("/api/settings");
+    if (!workspace.isCurrent(snapshot)) throw new Error(window.wrelayT("账号已切换，导入已保存，请刷新目标账号配置。"));
+    if (loaded.ok === false) throw new Error(loaded.msg || window.wrelayT("导入已保存，请刷新页面"));
+    workspace.setSettings(loaded);
+  }
+  return {reload};
+}
+
 /* Import is reviewed against one captured account; nothing is saved by preview. */
-(function () {
+function createBotProfiles({qqWorkspaceShared, jget, jpost, showAlert, renderQQBotWorkspace, currentQQBotId, renderSettings}) {
   const $ = id => document.getElementById(id);
   const modal = $("profileImportModal");
   const menuButton = $("profileMenuButton"), menu = $("profileMenu");
@@ -11,6 +22,7 @@
   document.addEventListener("click", event => { if (!event.target.closest(".profile-config-menu")) closeMenu(); });
   document.addEventListener("keydown", event => { if (event.key === "Escape" && !menu.hidden) { closeMenu(); menuButton.focus(); } });
   let owner = "", documentValue = null, preview = null, importMapping = {}, generation = 0, busy = false;
+  const importWorkspace = createProfileImportWorkspace({workspace: qqWorkspaceShared, jget});
   const fileInput = $("profileImportFile"), fileName = $("profileImportFileName");
   async function chooseFile() {
     const api = window.pywebview && window.pywebview.api;
@@ -64,7 +76,7 @@
       : first + window.wrelayT("等") + list.length + window.wrelayT("个"));
   }
   function buildGroupMapping(value) {
-    const groups = (settings.qq_group_openids || []).filter(group => String(group.bot_id || "") === owner);
+    const groups = (qqWorkspaceShared.getSettings().qq_group_openids || []).filter(group => String(group.bot_id || "") === owner);
     const targetById = new Map(groups.map(group => [String(group.openid), group]));
     const targetsByQQ = new Map();
     groups.forEach(group => {
@@ -91,7 +103,8 @@
   }
   function renderSummary(value, unmappedCount) {
     const config = value.config || {};
-    const currentUsers = Array.isArray(settings.qq_user_openids) ? settings.qq_user_openids : [];
+    const users = qqWorkspaceShared.getSettings().qq_user_openids;
+    const currentUsers = Array.isArray(users) ? users : [];
     const lines = [
       summarizeLine("Discord来源", config.discord_channels, item => item.name || item.id),
       summarizeLine("X来源", config.x_rss_sources, item => item.name || item.source),
@@ -191,13 +204,13 @@
     if (!preview || busy) return;
     try {
       const request = {...body(), confirm: true, revision: preview.revision, preview_hash: preview.preview_hash};
+      const workspace = qqWorkspaceShared.snapshot();
       busy = true;
       fileInput.disabled = true;
       modal.querySelectorAll("input, select, button").forEach(node => { node.disabled = true; });
       const response = await jpost(endpoint("import"), request);
       if (!response.ok) throw new Error(response.msg || window.wrelayT("导入失败"));
-      settings = await jget("/api/settings");
-      if (settings.ok === false) throw new Error(settings.msg || window.wrelayT("导入已保存，请刷新页面"));
+      await importWorkspace.reload(workspace);
       renderSettings(); busy = false; close();
     } catch (error) {
       invalidate(); $("profileImportReview").textContent = error.message;
@@ -212,4 +225,5 @@
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && modal.style.display !== "none") { event.preventDefault(); close(); }
   });
-})();
+}
+createBotProfiles({qqWorkspaceShared, jget, jpost, showAlert, renderQQBotWorkspace, currentQQBotId, renderSettings});

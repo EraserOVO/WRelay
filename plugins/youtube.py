@@ -55,7 +55,7 @@ from plugins.paths import data_path
 from plugins.proxy_guard import loopback_http_proxy, port_is_open, system_loopback_http_proxy
 from plugins.network_proxy import get_proxy as get_network_proxy
 from plugins.retry import send_and_record
-from plugins.rss_polling import read_rss_poll_interval, run_rss_poll_loop
+from plugins.rss_polling import read_rss_poll_interval, run_rss_dispatch_loop, run_rss_poll_loop
 from plugins.stats import record
 from plugins.translation import translate_text_parts
 from plugins.message_card import CardSource, render_configured_card, source_header_count
@@ -89,6 +89,7 @@ YOUTUBE_POLL_CONCURRENCY = 3
 DEFAULT_YOUTUBE_POLL_INTERVAL = 300
 YOUTUBE_DATA_API_BASE = "https://www.googleapis.com/youtube/v3"
 YOUTUBE_DATA_API_REQUEST_GAP = 1
+YOUTUBE_HTTP_POOL_TIMEOUT = 5
 YOUTUBE_API_MAX_PAGES = 20
 YOUTUBE_API_SERVER_COOLDOWN = 30
 YOUTUBE_API_MAX_SERVER_COOLDOWN = 900
@@ -97,12 +98,16 @@ YOUTUBE_API_CONFIG_COOLDOWN = 3600
 YOUTUBE_API_QUOTA_COOLDOWN = 21600
 YOUTUBE_WEB_FALLBACK_COOLDOWN = 900
 YOUTUBE_RSS_404_COOLDOWN = 900
+YOUTUBE_VIDEO_PAGE_CACHE_LIMIT = 2048
 YOUTUBE_STATE_FILE = data_path("youtube.json")
 YOUTUBE_PROTECTION_FILE = data_path("youtube_protection.json")
 
 _feed_client = None
 _feed_proxy = None
 _feed_clients = {}
+_feed_client_recovery_lock = asyncio.Lock()
+_feed_client_inflight = {}
+_retired_feed_clients = set()
 _feed_proxy_override = None
 _feed_proxy_override_source = None
 _feed_request_tasks = set()
@@ -127,9 +132,12 @@ _posts_cache = {}
 _video_page_cache = {}
 _protection_runtime_state = None
 _protection_load_error = ""
+_protection_runtime_error = ""
 _PROTECTION_STATE_MISSING = object()
 _STATE_MISSING = object()
 _state_load_error = ""
+_dispatch_sent_since_poll = 0
+_dispatch_failed_since_poll = 0
 
 _runtime_status = {
     "loop_started": False,
@@ -144,7 +152,7 @@ _runtime_status = {
 
 
 def runtime_status():
-    return copy.deepcopy(_runtime_status)
+    return copy.deepcopy(runtime_value("_runtime_status", _runtime_status))
 
 
 class YoutubeProtectionError(RuntimeError):
@@ -234,6 +242,15 @@ def _effective_feed_proxy():
     return configured
 
 
+def _create_feed_client(proxy):
+    return httpx.AsyncClient(
+        proxy=proxy,
+        follow_redirects=True,
+        trust_env=False,
+        headers={"User-Agent": "WRelay YouTube RSS"},
+    )
+
+
 def _get_feed_client(proxy=None, explicit_proxy=False):
     global _feed_client, _feed_proxy
     if not explicit_proxy:
@@ -241,12 +258,7 @@ def _get_feed_client(proxy=None, explicit_proxy=False):
     client = _feed_clients.get(proxy)
     if client is None or client.is_closed:
         # 保留各代理的客户端，切换备用代理时不关闭仍有并发请求在使用的客户端。
-        client = httpx.AsyncClient(
-            proxy=proxy,
-            follow_redirects=True,
-            trust_env=False,
-            headers={"User-Agent": "WRelay YouTube RSS"},
-        )
+        client = _create_feed_client(proxy)
         _feed_clients[proxy] = client
     _feed_client = client
     _feed_proxy = proxy
@@ -269,20 +281,102 @@ def _available_system_proxy(primary_proxy):
     return system_proxy if port_is_open(*endpoint) else None
 
 
+async def _tracked_feed_client_get(client, *args, **kwargs):
+    _feed_client_inflight[client] = _feed_client_inflight.get(client, 0) + 1
+    try:
+        return await client.get(*args, **kwargs)
+    finally:
+        remaining = _feed_client_inflight.get(client, 1) - 1
+        if remaining > 0:
+            _feed_client_inflight[client] = remaining
+        else:
+            _feed_client_inflight.pop(client, None)
+            if client in _retired_feed_clients:
+                _retired_feed_clients.discard(client)
+                try:
+                    await client.aclose()
+                except Exception:
+                    pass
+
+
+async def _replace_feed_client_after_pool_timeout(proxy, failed_client):
+    global _feed_client, _feed_proxy
+    async with _feed_client_recovery_lock:
+        current = _feed_clients.get(proxy)
+        rotated = current is failed_client
+        if rotated:
+            current = _create_feed_client(proxy)
+            _feed_clients[proxy] = current
+            if _feed_client is failed_client:
+                _feed_client = current
+                _feed_proxy = proxy
+            _retired_feed_clients.add(failed_client)
+
+        if (
+            failed_client in _retired_feed_clients
+            and _feed_client_inflight.get(failed_client, 0) == 0
+        ):
+            _retired_feed_clients.discard(failed_client)
+            try:
+                await failed_client.aclose()
+            except Exception:
+                pass
+        return current, rotated
+
+
+async def _feed_client_get_with_recovery(proxy, *args, **kwargs):
+    client = _get_feed_client(proxy=proxy, explicit_proxy=True)
+    try:
+        return await _tracked_feed_client_get(client, *args, **kwargs)
+    except httpx.PoolTimeout:
+        replacement, rotated = await _replace_feed_client_after_pool_timeout(
+            proxy, client
+        )
+        if rotated:
+            logger.warning(
+                "YouTube HTTP 连接池等待超时，已重建客户端并重试一次"
+            )
+        client = replacement or _get_feed_client(
+            proxy=proxy,
+            explicit_proxy=True,
+        )
+        try:
+            return await _tracked_feed_client_get(client, *args, **kwargs)
+        except httpx.PoolTimeout:
+            await _replace_feed_client_after_pool_timeout(proxy, client)
+            raise
+
+
+def _youtube_request_timeout(timeout=None):
+    if isinstance(timeout, httpx.Timeout):
+        return httpx.Timeout(
+            connect=timeout.connect,
+            read=timeout.read,
+            write=timeout.write,
+            pool=YOUTUBE_HTTP_POOL_TIMEOUT,
+        )
+    return httpx.Timeout(
+        5.0 if timeout is None else timeout,
+        pool=YOUTUBE_HTTP_POOL_TIMEOUT,
+    )
+
+
 async def _youtube_get(*args, **kwargs):
     """Track YouTube requests so shutdown can reap one-shot calls."""
     global _feed_proxy_override, _feed_proxy_override_source
     if _feed_stopping:
         raise asyncio.CancelledError("YouTube RSS HTTP client is shutting down")
+    kwargs["timeout"] = _youtube_request_timeout(kwargs.get("timeout"))
     task = asyncio.current_task()
     if task is not None:
         _feed_request_tasks.add(task)
     try:
         configured_proxy = _read_youtube_proxy()
         primary_proxy = _effective_feed_proxy()
-        client = _get_feed_client(proxy=primary_proxy, explicit_proxy=True)
         try:
-            return await client.get(*args, **kwargs)
+            return await _feed_client_get_with_recovery(
+                primary_proxy, *args, **kwargs
+            )
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ProxyError):
             # 只对本机/未显式指定的代理配置回退，避免覆盖用户指定的远程代理。
             if configured_proxy and loopback_http_proxy(configured_proxy) is None:
@@ -291,10 +385,11 @@ async def _youtube_get(*args, **kwargs):
             if not system_proxy:
                 raise
             try:
-                response = await _get_feed_client(
-                    proxy=system_proxy,
-                    explicit_proxy=True,
-                ).get(*args, **kwargs)
+                response = await _feed_client_get_with_recovery(
+                    system_proxy, *args, **kwargs
+                )
+            except httpx.PoolTimeout:
+                raise
             except Exception as retry_error:
                 raise RuntimeError(
                     "默认连接路径失败；Windows 系统代理重试失败: %s"
@@ -414,6 +509,17 @@ async def _youtube_data_api_get(endpoint, params):
                 headers={"Accept": "application/json", "X-Goog-Api-Key": key},
                 timeout=FEED_TIMEOUT,
             )
+        except httpx.PoolTimeout as exc:
+            _last_youtube_api_request_ts = time.monotonic()
+            _youtube_api_failure_count = 0
+            reason = _describe_exception(exc)
+            delay = YOUTUBE_API_SERVER_COOLDOWN
+            _set_youtube_api_cooldown(delay, "HTTP 连接池等待超时")
+            raise YoutubeDataAPIError(
+                "YouTube Data API 连接池等待超时，退避 %.0f 秒：%s"
+                % (delay, reason),
+                reason="pool",
+            ) from exc
         except Exception as exc:
             _last_youtube_api_request_ts = time.monotonic()
             _youtube_api_failure_count += 1
@@ -485,7 +591,7 @@ async def _youtube_data_api_get(endpoint, params):
 @get_driver().on_shutdown
 async def _close_feed_client():
     global _feed_client, _feed_proxy, _feed_clients, _feed_proxy_override
-    global _feed_proxy_override_source, _poll_task, _loop_started, _poll_stopping, _feed_stopping
+    global _feed_proxy_override_source, _poll_task, _dispatch_task, _loop_started, _poll_stopping, _feed_stopping
     _feed_stopping = True
     _poll_stopping = True
     current_task = asyncio.current_task()
@@ -493,6 +599,10 @@ async def _close_feed_client():
     poll_task = _poll_task
     if poll_task is not None and not poll_task.done():
         pending_tasks.add(poll_task)
+    if _dispatch_task is not None and not _dispatch_task.done():
+        pending_tasks.add(_dispatch_task)
+    pending_tasks.update(_profile_runtime.poll_jobs.values())
+    pending_tasks.update(_profile_runtime.dispatch_jobs.values())
     pending_tasks.update(
         task for task in _feed_request_tasks
         if task is not current_task and not task.done()
@@ -501,17 +611,24 @@ async def _close_feed_client():
         task.cancel()
     if pending_tasks:
         await asyncio.gather(*pending_tasks, return_exceptions=True)
+    await _profile_runtime.close()
     _feed_request_tasks.clear()
     if _poll_task is poll_task:
         _poll_task = None
+    _dispatch_task = None
     _loop_started = False
     _runtime_status["loop_started"] = False
-    clients = list({id(client): client for client in _feed_clients.values()}.values())
+    clients = list({
+        id(client): client
+        for client in [*_feed_clients.values(), *_retired_feed_clients]
+    }.values())
     if _feed_client is not None and all(client is not _feed_client for client in clients):
         clients.append(_feed_client)
     if clients:
         await asyncio.gather(*(client.aclose() for client in clients), return_exceptions=True)
     _feed_clients.clear()
+    _feed_client_inflight.clear()
+    _retired_feed_clients.clear()
     _feed_client = None
     _feed_proxy = None
     _feed_proxy_override = None
@@ -520,7 +637,7 @@ async def _close_feed_client():
 
 def _read_state():
     try:
-        with open(YOUTUBE_STATE_FILE, "r", encoding="utf-8") as file:
+        with open(runtime_file("YOUTUBE_STATE_FILE", YOUTUBE_STATE_FILE), "r", encoding="utf-8") as file:
             return json.load(file)
     except FileNotFoundError:
         return _STATE_MISSING
@@ -532,27 +649,31 @@ def _load_state():
         data = _read_state()
     except (OSError, ValueError) as exc:
         error = "YouTube 来源状态读取失败：{}".format(_short_error(exc))
-        if error != _state_load_error:
+        if error != runtime_value("_state_load_error", _state_load_error):
             logger.error("{}；已暂停来源轮询以保留原基线", error)
-        _state_load_error = error
+        if not runtime_set("_state_load_error", error):
+            _state_load_error = error
         raise RuntimeError(error) from exc
 
     if data is _STATE_MISSING:
         data = {"sources": {}}
     elif not isinstance(data, dict):
         error = "YouTube 来源状态格式无效：顶层 JSON 必须是对象"
-        if error != _state_load_error:
+        if error != runtime_value("_state_load_error", _state_load_error):
             logger.error("{}；已暂停来源轮询以保留原基线", error)
-        _state_load_error = error
+        if not runtime_set("_state_load_error", error):
+            _state_load_error = error
         raise RuntimeError(error)
     elif not isinstance(data.get("sources"), dict):
         error = "YouTube 来源状态格式无效：sources 必须是对象"
-        if error != _state_load_error:
+        if error != runtime_value("_state_load_error", _state_load_error):
             logger.error("{}；已暂停来源轮询以保留原基线", error)
-        _state_load_error = error
+        if not runtime_set("_state_load_error", error):
+            _state_load_error = error
         raise RuntimeError(error)
 
-    _state_load_error = ""
+    if not runtime_set("_state_load_error", ""):
+        _state_load_error = ""
     return data
 
 
@@ -562,7 +683,7 @@ async def _load_state_async():
 
 
 def _save_state(data):
-    atomic_write_json(YOUTUBE_STATE_FILE, data, indent=2)
+    atomic_write_json(runtime_file("YOUTUBE_STATE_FILE", YOUTUBE_STATE_FILE), data, indent=2)
 
 
 def _valid_cursor_id(value):
@@ -572,7 +693,7 @@ def _valid_cursor_id(value):
 
 def _read_protection_state():
     try:
-        with open(YOUTUBE_PROTECTION_FILE, "r", encoding="utf-8") as file:
+        with open(runtime_file("YOUTUBE_PROTECTION_FILE", YOUTUBE_PROTECTION_FILE), "r", encoding="utf-8") as file:
             return json.load(file)
     except FileNotFoundError:
         return _PROTECTION_STATE_MISSING
@@ -590,7 +711,7 @@ def _load_protection_state_locked():
 
     global _protection_runtime_state, _protection_load_error
     with _protection_state_lock:
-        cached_state = _protection_runtime_state
+        cached_state = runtime_value("_protection_runtime_state", _protection_runtime_state)
     if cached_state is not None:
         return cached_state
     state = {"version": 1, "queues": {}, "sent_at": []}
@@ -599,10 +720,11 @@ def _load_protection_state_locked():
     except (OSError, ValueError) as exc:
         error = "YouTube 积压队列读取失败：{}".format(_short_error(exc))
         with _protection_state_lock:
-            if _protection_runtime_state is not None:
-                return _protection_runtime_state
-            should_log = error != _protection_load_error
-            _protection_load_error = error
+            cached_state = runtime_value("_protection_runtime_state", _protection_runtime_state)
+            if cached_state is not None:
+                return cached_state
+            should_log = error != runtime_value("_protection_load_error", _protection_load_error)
+            runtime_set_or_global("_protection_load_error", error, globals())
         if should_log:
             logger.error("{}；已暂停 YouTube 自动投递并保留原文件", error)
         return state
@@ -612,10 +734,11 @@ def _load_protection_state_locked():
     elif not isinstance(raw, dict):
         error = "YouTube 积压队列格式无效：顶层 JSON 必须是对象"
         with _protection_state_lock:
-            if _protection_runtime_state is not None:
-                return _protection_runtime_state
-            should_log = error != _protection_load_error
-            _protection_load_error = error
+            cached_state = runtime_value("_protection_runtime_state", _protection_runtime_state)
+            if cached_state is not None:
+                return cached_state
+            should_log = error != runtime_value("_protection_load_error", _protection_load_error)
+            runtime_set_or_global("_protection_load_error", error, globals())
         if should_log:
             logger.error("{}；已暂停 YouTube 自动投递并保留原文件", error)
         return state
@@ -666,10 +789,11 @@ def _load_protection_state_locked():
                         "deferred_skips": sorted(deferred, key=lambda x: int(x["cursor_id"])),
                     }
     with _protection_state_lock:
-        if _protection_runtime_state is not None:
-            return _protection_runtime_state
-        _protection_load_error = ""
-        _protection_runtime_state = state
+        cached_state = runtime_value("_protection_runtime_state", _protection_runtime_state)
+        if cached_state is not None:
+            return cached_state
+        runtime_set_or_global("_protection_load_error", "", globals())
+        runtime_set_or_global("_protection_runtime_state", state, globals())
         return state
 
 
@@ -678,18 +802,18 @@ async def _load_protection_state_async():
     def load_snapshot():
         with _protection_state_lock:
             state = _load_protection_state()
-            return state, _protection_load_error
+            return state, runtime_value("_protection_load_error", _protection_load_error)
 
     return await asyncio.to_thread(load_snapshot)
 
 
 def _save_protection_state(state):
-    if _protection_load_error:
+    if runtime_value("_protection_load_error", _protection_load_error):
         logger.warning("YouTube 积压队列未能安全读取，跳过保存以保留原文件")
         return False
     try:
         with _protection_file_lock:
-            atomic_write_json(YOUTUBE_PROTECTION_FILE, state, indent=2)
+            atomic_write_json(runtime_file("YOUTUBE_PROTECTION_FILE", YOUTUBE_PROTECTION_FILE), state, indent=2)
         return True
     except Exception as exc:
         logger.warning("YouTube 限速队列保存失败: {}", exc)
@@ -698,8 +822,24 @@ def _save_protection_state(state):
 
 async def _save_protection_state_async(state):
     """Persist an isolated snapshot and retain caller locks through cancellation."""
+    global _protection_runtime_error
     snapshot = copy.deepcopy(state)
-    return await run_in_thread_to_completion(_save_protection_state, snapshot)
+    try:
+        saved = await run_in_thread_to_completion(_save_protection_state, snapshot)
+    except asyncio.CancelledError:
+        runtime_set_or_global("_protection_runtime_error", "YouTube 积压队列保存结果待确认，将重新保存", globals())
+        raise
+    if not saved:
+        error = "YouTube 积压队列保存失败，请检查磁盘与文件权限"
+        runtime_set_or_global("_protection_runtime_error", error, globals())
+        raise YoutubeProtectionError(error)
+    runtime_set_or_global("_protection_runtime_error", "", globals())
+    return True
+
+
+async def _retry_protection_save(state):
+    if runtime_value("_protection_runtime_error", _protection_runtime_error):
+        await _save_protection_state_async(state)
 
 
 def _protection_bucket(state, source_id):
@@ -739,7 +879,8 @@ async def _skip_queue_items(channel_key, active_groups, items):
 async def _flush_deferred_skips(source_id, active_groups):
     state, load_error = await _load_protection_state_async()
     if load_error:
-        raise RuntimeError(load_error)
+        raise YoutubeProtectionError(load_error)
+    await _retry_protection_save(state)
     bucket = _protection_bucket(state, source_id)
     if bucket["items"] or not bucket["deferred_skips"]:
         return
@@ -778,7 +919,8 @@ async def _dispatch_one_locked():
     config = normalize_protection_config(await _load_protection_config())
     state, load_error = await _load_protection_state_async()
     if load_error:
-        raise RuntimeError(load_error)
+        raise YoutubeProtectionError(load_error)
+    await _retry_protection_save(state)
     now = time.time()
     pruned = prune_sent_timestamps(state.get("sent_at"), now)
     state["sent_at"] = pruned
@@ -1165,7 +1307,12 @@ async def _fetch_feed(url, etag=None):
         except Exception as exc:
             last_error = "请求异常: %s" % _describe_exception(exc)
             last_status = None
-            retriable = True
+            retriable = not isinstance(exc, httpx.PoolTimeout)
+            if isinstance(exc, httpx.PoolTimeout):
+                logger.warning(
+                    "YouTube RSS 连接池等待超时，本轮停止重复请求: {}",
+                    _describe_exception(exc),
+                )
         else:
             last_status = response.status_code
             if response.status_code == 304:
@@ -1234,7 +1381,9 @@ async def _fetch_channel_videos_fallback(channel_id):
     async def read_video(video):
         key = (channel_id, video["video_id"])
         if key in _video_page_cache:
-            return dict(_video_page_cache[key], title=video["title"], author=author)
+            cached = _video_page_cache.pop(key)
+            _video_page_cache[key] = cached
+            return dict(cached, title=video["title"], author=author)
         async with sem:
             page = await _youtube_get(
                 "https://www.youtube.com/watch?v=" + video["video_id"],
@@ -1244,6 +1393,8 @@ async def _fetch_channel_videos_fallback(channel_id):
             page.raise_for_status()
             post = parse_video_page_post(page.text, video, channel_id, author)
             _video_page_cache[key] = post
+            while len(_video_page_cache) > YOUTUBE_VIDEO_PAGE_CACHE_LIMIT:
+                _video_page_cache.pop(next(iter(_video_page_cache)))
             return post
 
     posts = await asyncio.gather(*(read_video(video) for video in videos))
@@ -1335,10 +1486,11 @@ async def _send_posts(source, posts):
         return 0, 0, 0
 
     latest_id = max(posts, key=lambda item: int(item["cursor_id"]))["cursor_id"]
-    async with _protection_lock:
-        _, load_error = await _load_protection_state_async()
+    async with runtime_value("_protection_lock", _protection_lock):
+        state, load_error = await _load_protection_state_async()
         if load_error:
             raise YoutubeProtectionError(load_error)
+        await _retry_protection_save(state)
         await _ensure_baseline(channel_key, active_groups, latest_id)
         await _flush_deferred_skips(source_id, active_groups)
 
@@ -1354,6 +1506,7 @@ async def _send_posts(source, posts):
         )
         new_count = 0
         additions = []
+        filtered = []
 
         for post in posts:
             post_id = str(post.get("id") or "")
@@ -1368,7 +1521,8 @@ async def _send_posts(source, posts):
             if not targets:
                 continue
             if not check_youtube_video_filter(filter_config, post):
-                await _skip_queue_items(channel_key, active_groups, [{"id": post_id, "cursor_id": cursor_id}])
+                filtered.append({"id": post_id, "cursor_id": cursor_id})
+                deferred_ids.add(post_id)
                 continue
             additions.append(_queue_item(post))
             queued_ids.add(post_id)
@@ -1385,10 +1539,11 @@ async def _send_posts(source, posts):
             protection["overflow_policy"],
         )
         bucket["items"] = kept
+        if filtered:
+            bucket["deferred_skips"].extend(filtered)
+            bucket["deferred_skips"].sort(key=lambda item: int(item["cursor_id"]))
         if dropped:
-            if protection["overflow_policy"] == "latest":
-                await _skip_queue_items(channel_key, active_groups, dropped)
-            else:
+            if protection["overflow_policy"] != "latest":
                 seen = {item["id"] for item in bucket["deferred_skips"]}
                 bucket["deferred_skips"].extend(
                     {
@@ -1399,8 +1554,12 @@ async def _send_posts(source, posts):
                     if item["id"] not in seen
                 )
                 bucket["deferred_skips"].sort(key=lambda item: int(item["cursor_id"]))
-        if additions or dropped:
+        if additions or dropped or filtered:
             await _save_protection_state_async(state)
+        if dropped and protection["overflow_policy"] == "latest":
+            await _skip_queue_items(channel_key, active_groups, dropped)
+        if not bucket["items"]:
+            await _flush_deferred_skips(source_id, active_groups)
 
         sent_count, failed_count = await _dispatch_one_locked()
         return new_count, sent_count, failed_count
@@ -1409,7 +1568,7 @@ async def _send_posts(source, posts):
 async def _poll_source_rss(source, allow_page_fallback=True):
     global _web_fallback_cooldown_until
     source_id = source["id"]
-    cooldown_until = _youtube_rss_source_cooldowns.get(source_id, 0.0)
+    cooldown_until = runtime_value("_youtube_rss_source_cooldowns", _youtube_rss_source_cooldowns).get(source_id, 0.0)
     remaining = cooldown_until - time.monotonic()
     if remaining > 0:
         return {
@@ -1420,20 +1579,20 @@ async def _poll_source_rss(source, allow_page_fallback=True):
             "sent": 0,
             "failed": 0,
         }
-    _youtube_rss_source_cooldowns.pop(source_id, None)
+    runtime_value("_youtube_rss_source_cooldowns", _youtube_rss_source_cooldowns).pop(source_id, None)
     channel_id = await _resolve_channel_id(source)
     feed_url = channel_feed_url(channel_id)
     feed_state = (await _load_state_async())["sources"].get(source_id, {})
     if not isinstance(feed_state, dict):
         feed_state = {}
     etag = feed_state.get("etag")
-    cached_posts = _posts_cache.get(source_id)
+    cached_posts = runtime_value("_posts_cache", _posts_cache).get(source_id)
 
     # ETag 与解析结果绑定在同一 Feed URL；频道变化后必须完整重取。
     if feed_state.get("url") != feed_url:
         etag = None
         cached_posts = None
-        _posts_cache.pop(source_id, None)
+        runtime_value("_posts_cache", _posts_cache).pop(source_id, None)
         await _update_source_state_async(
             source_id,
             clear_etag=True,
@@ -1482,7 +1641,7 @@ async def _poll_source_rss(source, allow_page_fallback=True):
                 )
                 channel_id = refreshed_channel_id
                 feed_url = channel_feed_url(channel_id)
-                _posts_cache.pop(source_id, None)
+                runtime_value("_posts_cache", _posts_cache).pop(source_id, None)
                 await _update_source_state_async(
                     source_id,
                     clear_etag=True,
@@ -1492,7 +1651,12 @@ async def _poll_source_rss(source, allow_page_fallback=True):
                     feed_url, None
                 )
 
-    if error and allow_page_fallback and status_code != 429:
+    if (
+        error
+        and allow_page_fallback
+        and status_code != 429
+        and "PoolTimeout" not in error
+    ):
         remaining = _web_fallback_cooldown_until - time.monotonic()
         if remaining > 0:
             error += "；频道视频页后备抓取限流冷却中（约 %.0f 秒）" % remaining
@@ -1520,7 +1684,7 @@ async def _poll_source_rss(source, allow_page_fallback=True):
 
     if error:
         if status_code == 404:
-            _youtube_rss_source_cooldowns[source_id] = (
+            runtime_value("_youtube_rss_source_cooldowns", _youtube_rss_source_cooldowns)[source_id] = (
                 time.monotonic() + YOUTUBE_RSS_404_COOLDOWN
             )
         logger.warning(
@@ -1562,10 +1726,10 @@ async def _poll_source_rss(source, allow_page_fallback=True):
             clear_etag=not bool(new_etag),
             source_url=feed_url,
         )
-        _posts_cache[source_id] = posts
+        runtime_value("_posts_cache", _posts_cache)[source_id] = posts
 
     counts = await _send_posts(source, posts)
-    _youtube_rss_source_cooldowns.pop(source_id, None)
+    runtime_value("_youtube_rss_source_cooldowns", _youtube_rss_source_cooldowns).pop(source_id, None)
     return {
         "result": "ok",
         "provider": "rss",
@@ -1657,11 +1821,15 @@ async def _poll_source(source):
 
 
 async def _poll_all_profile():
+    global _dispatch_sent_since_poll, _dispatch_failed_since_poll
     configured_sources, groups_by_source = await _load_polling_snapshot()
     configured_ids = {str(source.get("id") or "") for source in configured_sources}
-    for cached_key in list(_posts_cache):
+    for cached_key in list(runtime_value("_posts_cache", _posts_cache)):
         if cached_key not in configured_ids:
-            _posts_cache.pop(cached_key, None)
+            runtime_value("_posts_cache", _posts_cache).pop(cached_key, None)
+    for cached_key in list(runtime_value("_youtube_rss_source_cooldowns", _youtube_rss_source_cooldowns)):
+        if cached_key not in configured_ids:
+            runtime_value("_youtube_rss_source_cooldowns", _youtube_rss_source_cooldowns).pop(cached_key, None)
 
     eligible_sources = [
         source
@@ -1678,10 +1846,10 @@ async def _poll_all_profile():
         seen_source_ids.add(source_id)
         sources.append(source)
     if not sources:
-        _runtime_status["source_health"] = []
+        runtime_value("_runtime_status", _runtime_status)["source_health"] = []
         return
     sem = asyncio.Semaphore(YOUTUBE_POLL_CONCURRENCY)
-    status = _runtime_status
+    status = runtime_value("_runtime_status", _runtime_status)
     previous = {item["id"]: item for item in status.get("source_health", [])}
     progress = {"total": len(sources), "completed": []}
     status["poll_progress"] = progress
@@ -1716,12 +1884,18 @@ async def _poll_all_profile():
         checked = [check.result() for check in checks]
         results, health = zip(*checked)
         bad = next((result for result in results if result.get("result") not in (None, "ok")), {})
+        sent_total = sum(result.get("sent", 0) for result in results) + runtime_value("_dispatch_sent_since_poll", _dispatch_sent_since_poll)
+        failed_total = sum(result.get("failed", 0) for result in results) + runtime_value("_dispatch_failed_since_poll", _dispatch_failed_since_poll)
+        if not runtime_set("_dispatch_sent_since_poll", 0):
+            _dispatch_sent_since_poll = 0
+        if not runtime_set("_dispatch_failed_since_poll", 0):
+            _dispatch_failed_since_poll = 0
         status.update({
             "source_health": list(health),
             "last_poll_ts": int(time.time()),
             "last_new_count": sum(result.get("new", 0) for result in results),
-            "last_sent_count": sum(result.get("sent", 0) for result in results),
-            "last_failed_count": sum(result.get("failed", 0) for result in results),
+            "last_sent_count": sent_total,
+            "last_failed_count": failed_total,
             "last_result": bad.get("result", "ok"),
             "last_error": bad.get("error") or "",
         })
@@ -1751,7 +1925,7 @@ async def _read_poll_interval():
     )
 
 
-from plugins.profile_runtime import RSSProfiles
+from plugins.profile_runtime import RSSProfiles, runtime_file, runtime_value, runtime_set, runtime_set_or_global
 _profile_runtime = RSSProfiles(globals(), 'youtube')
 
 
@@ -1761,7 +1935,33 @@ async def _poll_all():
 
 _loop_started = False
 _poll_task = None
+_dispatch_task = None
 _poll_stopping = False
+
+
+async def _dispatch_queued():
+    global _dispatch_sent_since_poll, _dispatch_failed_since_poll
+    if await asyncio.to_thread(_profile_runtime.owners):
+        return await _profile_runtime.dispatch_counts(_dispatch_one_locked)
+    if not any(isinstance(bot, QQBot) for bot in get_bots().values()) and not personal_qq.any_connected():
+        return False
+    async with _protection_lock:
+        sent, failed = await _dispatch_one_locked()
+        _dispatch_sent_since_poll += sent
+        _dispatch_failed_since_poll += failed
+        return bool(failed)
+
+
+async def _dispatch_loop():
+    await run_rss_dispatch_loop(source_name="YouTube RSS", dispatch=_dispatch_queued, logger=logger)
+
+
+def _on_dispatch_task_done(task):
+    global _dispatch_task
+    if _dispatch_task is task:
+        _dispatch_task = None
+    if not task.cancelled() and task.exception() is not None:
+        logger.error("YouTube RSS 队列任务异常退出: {}", task.exception())
 
 
 def _on_poll_task_done(task):
@@ -1778,16 +1978,18 @@ def _on_poll_task_done(task):
 
 
 def _ensure_poll_loop_started():
-    global _loop_started, _poll_task
+    global _loop_started, _poll_task, _dispatch_task
     if _poll_stopping:
         return
-    if _poll_task is not None and not _poll_task.done():
-        return
-    _loop_started = True
-    _runtime_status["loop_started"] = True
-    logger.info("YouTube RSS 轮询后台任务已启动；QQ 连接状态每 5 秒检查一次")
-    _poll_task = asyncio.create_task(_poll_loop())
-    _poll_task.add_done_callback(_on_poll_task_done)
+    if _poll_task is None or _poll_task.done():
+        _loop_started = True
+        _runtime_status["loop_started"] = True
+        logger.info("YouTube RSS 轮询后台任务已启动；QQ 连接状态每 5 秒检查一次")
+        _poll_task = asyncio.create_task(_poll_loop())
+        _poll_task.add_done_callback(_on_poll_task_done)
+    if _dispatch_task is None or _dispatch_task.done():
+        _dispatch_task = asyncio.create_task(_dispatch_loop())
+        _dispatch_task.add_done_callback(_on_dispatch_task_done)
 
 
 @get_driver().on_startup
@@ -1843,6 +2045,7 @@ async def api_youtube_status(bot_id: str = ""):
             if isinstance(bucket, dict)
         ),
     })
+    protection_load_error = protection_load_error or _protection_runtime_error
     data["protection_error"] = protection_load_error
     if protection_load_error:
         data["last_result"] = "protection_failed"

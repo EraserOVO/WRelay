@@ -517,13 +517,14 @@ async def _record_card_receipts(key, groups):
             logger.warning("转发卡片分片回执保存失败: {}", exc)
 
 
-async def send_media_items(qq_bot, groups, media_items, channel_id="", message_id=""):
+async def send_media_items(qq_bot, groups, media_items, channel_id="", message_id="", strict_media=False):
     """发送媒体到指定群；返回 {group_openid: 是否送达}
     有来源链接的媒体上传重试后仍失败时，降级为文字 + 原链接（该降级视为已送达）；
     标记 no_link_fallback 的媒体（视频）失败时静默跳过，不补链接，也不判整条失败；
     本地附件没有可用的来源链接，失败时仍记为投递失败；
-    成功上传或成功降级才视为送达。"""
+    成功上传或成功降级才视为送达；strict_media 将缺失媒体记为未完整送达。"""
     ok_map = {group: True for group in groups}
+    strict_failed = set()
 
     for item in media_items:
         pending_groups = [group for group in groups if ok_map[group]]
@@ -561,6 +562,8 @@ async def send_media_items(qq_bot, groups, media_items, channel_id="", message_i
                 message_id or "-",
                 pending,
             )
+            if strict_media:
+                strict_failed.update(pending)
             continue
 
         if not item.get("url"):
@@ -574,6 +577,9 @@ async def send_media_items(qq_bot, groups, media_items, channel_id="", message_i
             for group in pending:
                 ok_map[group] = False
             continue
+
+        if strict_media:
+            strict_failed.update(pending)
 
         # 重试后仍失败：降级为链接
         logger.warning(
@@ -604,6 +610,8 @@ async def send_media_items(qq_bot, groups, media_items, channel_id="", message_i
             if not ok:
                 ok_map[group] = False
 
+    for group in strict_failed:
+        ok_map[group] = False
     return ok_map
 
 
@@ -735,7 +743,7 @@ async def _send_source_tagged_content(
 
 async def send_relay_message(
     text_parts, media_items, groups=None, channel_id="", message_id="",
-    source_label=None,
+    source_label=None, strict_media=False,
 ):
     """发送文字 + 媒体到指定群（默认全部启用群）；
     返回 {group_openid: 是否全部送达}；QQ Bot 未连接返回空 dict"""
@@ -820,7 +828,8 @@ async def send_relay_message(
                     result[group] = result[group] and ok
             if source_label is None:
                 media_groups = [group for group in target_groups if result[group]]
-                media_ok = await send_media_items(bot, media_groups, media_items, channel_id=channel_id, message_id=message_id)
+                media_options = {"strict_media": True} if strict_media else {}
+                media_ok = await send_media_items(bot, media_groups, media_items, channel_id=channel_id, message_id=message_id, **media_options)
                 for group, ok in media_ok.items():
                     result[group] = result[group] and ok
         except asyncio.CancelledError:

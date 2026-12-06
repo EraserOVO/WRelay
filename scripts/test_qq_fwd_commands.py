@@ -14,7 +14,7 @@ from plugins.qq_fwd import (
 def main():
     assert parse_relay("/转发 列表") == ("list", None)
     assert parse_relay("/转发 列表 2") == ("list", None)
-    assert parse_relay("/转发") == ("list", None)
+    assert parse_relay("/转发") == ("link", None)
     assert parse_relay("/转发 1") == ("forward", [1])
     assert parse_relay("/转发  001") == ("forward", [1])
     assert parse_relay("/转发 1 2") == ("forward", [1, 2])
@@ -44,7 +44,8 @@ def main():
     relay_list = build_relay_list(targets)
     assert "1. Target" in relay_list
     assert "引用要转发的消息后发送 /转发 序号（可写多个，如 /转发 1 3）。" in relay_list
-    assert "未引用时使用最近一条消息。" in relay_list
+    assert "引用单个链接后发送 /转发" in relay_list
+    assert "普通内容未引用时使用最近一条消息。" in relay_list
     assert "/转发 全部" not in relay_list
 
     private_list = build_relay_list(targets, allow_all=True)

@@ -59,8 +59,7 @@ async def main():
         await inbound.dispatch(bot, event(3, "/运行状态"))
         management.assert_awaited_once_with("/运行状态", [])
         original = event(4, "hello", GROUP)
-        with mock.patch.object(inbound, "group_link", new=mock.AsyncMock()):
-            await inbound.dispatch(bot, original)
+        await inbound.dispatch(bot, original)
         send.assert_not_awaited()  # ordinary group messages never auto-relay
         command = event(5, "/转发 1", GROUP)
         await inbound.dispatch(bot, command)
@@ -79,7 +78,7 @@ async def main():
         quoted = event(7, "/转发 1", GROUP)
         quoted.reply = SimpleNamespace(message_id=4)
         assert inbound.content_event(bot, quoted) is original
-        async def revoke(_):
+        async def revoke(_, **kwargs):
             authorized[0] = False
             return [], []
         with mock.patch.object(inbound, "prepare", side_effect=revoke):
@@ -100,16 +99,18 @@ async def main():
             clear.assert_awaited_once()
         wrong = SimpleNamespace(self_id="333333333")
         assert inbound.targets(wrong, event(9, "/转发 列表", GROUP)) == []
-        # Passive link parsing respects the existing group + bot binding gate.
-        from plugins import bilibili_auto_resolve as links
-        with mock.patch.object(links, "_read_gate", return_value=False), \
-                mock.patch.object(links, "_resolve_and_send", new=mock.AsyncMock()) as resolve:
-            await inbound.group_link(bot, event(10, "https://www.bilibili.com/video/BV1234567890", GROUP), sender)
-            resolve.assert_not_awaited()
-        with mock.patch.object(links, "_read_gate", return_value=True), \
-                mock.patch.object(links, "_resolve_and_send", new=mock.AsyncMock()) as resolve:
-            await inbound.group_link(bot, event(11, "https://www.bilibili.com/video/BV1234567890", GROUP), sender)
-            resolve.assert_awaited_once()
+        # A group member's link never triggers a fetch; an authorized user must quote it.
+        from plugins import command as link_command
+        from plugins.media import make_text
+        original_link = event(10, "https://youtu.be/abcdefghijk", GROUP, user=444444444)
+        with mock.patch.object(link_command, "prepare_quoted_link", new=mock.AsyncMock(return_value=([make_text("parsed")], []))) as parse:
+            await inbound.dispatch(bot, original_link)
+            parse.assert_not_awaited()
+            quoted_link = event(11, "/转发", GROUP,
+                message=[{"type": "reply", "data": {"id": "10"}}, {"type": "text", "data": {"text": "/转发"}}])
+            await inbound.dispatch(bot, quoted_link)
+            parse.assert_awaited_once()
+            assert str(bot.send.await_args.args[1]) == "parsed"
         with mock.patch("plugins.media.fetch_bytes", new=mock.AsyncMock(return_value=b"test")):
             parts, media = await inbound.prepare(event(12, "", message=[{"type": "image", "data": {"url": "https://example.org/image.png"}}]))
             assert not parts and media[0]["segment"].type == "file_image"
@@ -123,7 +124,7 @@ async def main():
         assert inbound.content_event(bot, quoted) is None
     gateway._ready.clear()
     print("PASS - registration never grants access, commands require authorization, manual relay is explicit and rechecks grants")
-    print("PASS - duplicate events, conversation boundaries, ownership, media paths and passive link gates")
+    print("PASS - duplicate events, conversation boundaries, ownership, media paths and explicit link commands")
 
     message = dict(id="timer-test", content="hello", target_mode="groups", target_groups=["personal:888888888"])
     with mock.patch.object(timer, "get_qq_group_entries", return_value=entries), \

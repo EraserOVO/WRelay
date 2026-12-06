@@ -1,56 +1,104 @@
-"""Serialize legacy RSS worker state while selecting independent account profiles."""
+"""Keep RSS worker state and file paths scoped to each account."""
 import asyncio
+from contextvars import ContextVar
 from copy import deepcopy
 from pathlib import Path
 from plugins import bot_profiles as profiles, config
 
 
+_active_paths = ContextVar("wrelay_rss_profile_paths", default=None)
+_active_state = ContextVar("wrelay_rss_profile_state", default=None)
+_CONTEXT_KEYS = frozenset(("_posts_cache", "_youtube_rss_source_cooldowns", "_runtime_status",
+                           "_dispatch_sent_since_poll", "_dispatch_failed_since_poll", "_state_load_error",
+                           "_protection_runtime_state", "_protection_load_error", "_protection_runtime_error"))
+
+
+def runtime_file(name, fallback):
+    """Resolve a worker's account file without changing module globals."""
+    paths = _active_paths.get()
+    return paths.get(name, fallback) if paths is not None else fallback
+
+
+def runtime_value(name, fallback):
+    """Return account-owned mutable state for the current worker task."""
+    state = _active_state.get()
+    return state.get(name, fallback) if state is not None else fallback
+
+
+def runtime_set(name, value):
+    """Update scoped scalar state; return false for legacy unscoped callers."""
+    state = _active_state.get()
+    if state is None or name not in state:
+        return False
+    state[name] = value
+    return True
+
+
+def runtime_set_or_global(name, value, namespace):
+    if not runtime_set(name, value):
+        namespace[name] = value
+
+
 class RSSProfiles:
     def __init__(self, ns, prefix):
         self.ns, self.prefix = ns, prefix
-        self.lock = asyncio.Lock()
-        names = ("_posts_cache", "_protection_runtime_state", "_protection_load_error", "_protection_runtime_error",
+        self.context_keys = _CONTEXT_KEYS
+        names = ("_posts_cache", "_youtube_rss_source_cooldowns", "_protection_runtime_state", "_protection_load_error", "_protection_runtime_error",
                  "_state_load_error", "_runtime_status", "_dispatch_sent_since_poll", "_dispatch_failed_since_poll")
         self.defaults = {k: deepcopy(ns[k]) for k in names if k in ns}
         self.paths = {k: ns[k] for k in ns if k.endswith("_FILE") and ("STATE" in k or "PROTECTION" in k)}
         self.states, self.next, self.connected = {}, {}, set()
+        self.dispatch_retry_at = {}
+        self.poll_jobs = {}
+        self.dispatch_jobs = {}
+
+    async def close(self):
+        """Cancel and reap all account workers before clients are closed."""
+        tasks = set(self.poll_jobs.values()) | set(self.dispatch_jobs.values())
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        self.poll_jobs.clear()
+        self.dispatch_jobs.clear()
 
     def owners(self):
         return [x for x in profiles.ids(config.SETTINGS_FILE) if x != "unassigned"]
 
     async def call(self, owner, operation):
-        async with self.lock:
-            if "_runtime_status" not in self.defaults and "_runtime_status" in self.ns:
-                self.defaults["_runtime_status"] = deepcopy(self.ns["_runtime_status"])
-            old = {k: self.ns[k] for k in self.defaults}
-            self.ns.update(self.states.setdefault(owner, deepcopy(self.defaults)))
-            self.ns.update({k: profiles.runtime_path(config.SETTINGS_FILE, owner, Path(p).name) for k, p in self.paths.items()})
-            try:
-                with profiles.scope(owner):
-                    task = asyncio.create_task(operation())
-                    try:
-                        return await asyncio.shield(task)
-                    except asyncio.CancelledError as cancellation:
-                        while not task.done():
-                            try:
-                                await asyncio.shield(task)
-                            except asyncio.CancelledError:
-                                if task.cancelled():
-                                    raise
-                            except Exception:
-                                break
+        if "_runtime_status" not in self.defaults and "_runtime_status" in self.ns:
+            self.defaults["_runtime_status"] = deepcopy(self.ns["_runtime_status"])
+        state = self.states.get(owner)
+        if state is None:
+            state = deepcopy(self.defaults)
+            self.states[owner] = state
+        if "_protection_lock" not in state:
+            state["_protection_lock"] = asyncio.Lock()
+        paths = {k: profiles.runtime_path(config.SETTINGS_FILE, owner, Path(p).name) for k, p in self.paths.items()}
+        path_token = _active_paths.set(paths)
+        state_token = _active_state.set(state)
+        try:
+            with profiles.scope(owner):
+                task = asyncio.create_task(operation())
+                try:
+                    return await asyncio.shield(task)
+                except asyncio.CancelledError as cancellation:
+                    while not task.done():
                         try:
-                            await task
+                            await asyncio.shield(task)
+                        except asyncio.CancelledError:
+                            if task.cancelled():
+                                raise
                         except Exception:
-                            pass
-                        raise cancellation
-            finally:
-                state = {}
-                for key in self.defaults:
-                    state[key] = self.ns[key]
-                self.states[owner] = state
-                self.ns.update(old)
-                self.ns.update(self.paths)
+                            break
+                    try:
+                        await task
+                    except Exception:
+                        pass
+                    raise cancellation
+        finally:
+            _active_state.reset(state_token)
+            _active_paths.reset(path_token)
 
     async def poll(self, operation, *, retry_interval=None):
         owners = await asyncio.to_thread(self.owners)
@@ -63,44 +111,96 @@ class RSSProfiles:
             self.next.pop(owner, None)
         self.connected = connected
         loop = asyncio.get_running_loop()
-        retry_requested = False
-        for owner in owners:
-            if owner not in connected or loop.time() < self.next.get(owner, 0):
-                continue
+        async def run_owner(owner):
             try:
-                owner_retry_requested = bool(await self.call(owner, operation))
+                retry = bool(await self.call(owner, operation))
                 with profiles.scope(owner):
                     interval = await self.ns["_read_poll_interval"]()
-                if owner_retry_requested and retry_interval is not None:
+                if retry and retry_interval is not None:
                     interval = min(interval, retry_interval)
-                    retry_requested = True
                 self.next[owner] = loop.time() + interval
+            except asyncio.CancelledError:
+                raise
             except Exception:
                 self.next[owner] = loop.time() + 30
                 self.ns["logger"].exception("Bot {} 来源配置异常，暂停本轮", owner)
-        return retry_requested
+
+        for owner in owners:
+            job = self.poll_jobs.get(owner)
+            if job is not None and job.done():
+                self.poll_jobs.pop(owner, None)
+                job = None
+            if owner not in connected or job is not None or loop.time() < self.next.get(owner, 0):
+                continue
+            self.poll_jobs[owner] = asyncio.create_task(run_owner(owner))
+        return False
 
     async def interval(self, reader):
         return 5 if await asyncio.to_thread(self.owners) else await reader()
 
     async def dispatch(self, operation):
-        waits = []
         from plugins.sender import get_qq_bots
         from plugins.personal_qq import connected_bots
         connected = set(get_qq_bots()) | set(connected_bots())
-        for owner in await asyncio.to_thread(self.owners):
-            if owner not in connected:
-                continue
+        async def run_owner(owner):
             async def run():
-                async with self.ns["_protection_lock"]:
+                async with runtime_value("_protection_lock", self.ns["_protection_lock"]):
                     return await operation()
             try:
-                value = await self.call(owner, run)
-                if value is not None:
-                    waits.append(value)
+                await self.call(owner, run)
+            except asyncio.CancelledError:
+                raise
             except Exception:
                 self.ns["logger"].exception("Bot {} 队列异常，保留待重试", owner)
-        return min(waits, default=5)
+        for owner in await asyncio.to_thread(self.owners):
+            job = self.dispatch_jobs.get(owner)
+            if job is not None and job.done():
+                self.dispatch_jobs.pop(owner, None)
+                job = None
+            if owner not in connected or job is not None:
+                continue
+            self.dispatch_jobs[owner] = asyncio.create_task(run_owner(owner))
+        return 5
+
+    async def dispatch_counts(self, operation):
+        """Attempt one queued item per connected profile and report failures."""
+        from plugins.sender import get_qq_bots
+        from plugins.personal_qq import connected_bots
+        connected = set(get_qq_bots()) | set(connected_bots())
+        owners = await asyncio.to_thread(self.owners)
+        for owner in set(self.dispatch_retry_at) - set(owners):
+            self.dispatch_retry_at.pop(owner, None)
+        loop = asyncio.get_running_loop()
+        async def run_owner(owner):
+            async def run():
+                async with runtime_value("_protection_lock", self.ns["_protection_lock"]):
+                    sent, errors = await operation()
+                    runtime_set("_dispatch_sent_since_poll", runtime_value("_dispatch_sent_since_poll", 0) + sent)
+                    runtime_set("_dispatch_failed_since_poll", runtime_value("_dispatch_failed_since_poll", 0) + errors)
+                    return bool(errors)
+            try:
+                failed = await self.call(owner, run)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                failed = True
+                self.ns["logger"].exception("Bot {} 队列异常，保留待重试", owner)
+            if failed:
+                self.dispatch_retry_at[owner] = loop.time() + 30
+            else:
+                self.dispatch_retry_at.pop(owner, None)
+        for owner in owners:
+            job = self.dispatch_jobs.get(owner)
+            if job is not None and job.done():
+                self.dispatch_jobs.pop(owner, None)
+                job = None
+            if owner not in connected or job is not None:
+                continue
+            if loop.time() < self.dispatch_retry_at.get(owner, 0):
+                continue
+            self.dispatch_jobs[owner] = asyncio.create_task(run_owner(owner))
+        # Other accounts remain eligible on the normal scheduler cadence.
+        return False
 
     async def status(self, owner):
         if not await asyncio.to_thread(self.owners):

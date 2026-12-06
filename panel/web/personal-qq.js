@@ -1,5 +1,5 @@
 /* Personal QQ setup: outbound accounts and explicitly selected receiving groups. */
-(function () {
+function createPersonalQQ({escapeHtml, mcIcon, jget, jpost, qqWorkspaceShared, showAlert, showConfirmSelect, showConfirmDlg, saveAndReload, renderSettings, refreshStatus}) {
   const modal = document.getElementById("personalQQModal");
   const rows = document.getElementById("personalQQRows");
   let revision = "", draft = [], statuses = [];
@@ -35,9 +35,7 @@
   async function refreshAccounts() {
     const response = await jget("/api/personal-qq/config");
     if (!response.ok) throw new Error(response.msg || window.wrelayT("个人 QQ 配置读取失败"));
-    personalQQConnections = response.connections || [];
-    qqBotIds = qqBotIds.filter(id => !id.startsWith("personal:"));
-    qqBotIds.push(...personalQQConnections.map(item => "personal:" + item.uin));
+    qqWorkspaceShared.updatePersonalConnections(response.connections || []);
     return response;
   }
   async function open() {
@@ -77,14 +75,18 @@
   async function selectGroups(index) {
     collect();
     const account = draft[index];
-    const saved = personalQQConnections.find(item => item.uin === account.uin && item.enabled);
+    const workspace = qqWorkspaceShared.snapshot();
+    const saved = qqWorkspaceShared.getPersonalConnections().find(item => item.uin === account.uin && item.enabled);
     if (!saved) { showAlert(window.wrelayT("接收群"), window.wrelayT("请先保存并启用连接，再由协议端连接 WRelay。")); return; }
     try {
       const result = await jget("/api/personal-qq/groups?uin=" + encodeURIComponent(account.uin));
+      if (!qqWorkspaceShared.isCurrent(workspace)) return;
       if (!result.ok) throw new Error(result.msg || window.wrelayT("读取群列表失败"));
       showConfirmSelect("添加个人 QQ 接收群", result.groups || [],
         group => group.group_name + " · " + group.group_id,
         async picked => {
+          if (!qqWorkspaceShared.isCurrent(workspace)) return;
+          const settings = qqWorkspaceShared.getSettings();
           if (!settings) return;
           const conflicting = picked.filter(group => settings.qq_group_openids.some(item =>
             item.openid === "personal:" + group.group_id && item.bot_id !== "personal:" + account.uin));
@@ -100,7 +102,7 @@
           });
           await saveAndReload();
         }, {defaultChecked: false, okText: "添加接收群"});
-    } catch (error) { showAlert(window.wrelayT("接收群"), error.message); }
+    } catch (error) { if (qqWorkspaceShared.isCurrent(workspace)) showAlert(window.wrelayT("接收群"), error.message); }
   }
   document.getElementById("btnPersonalQQ").addEventListener("click", open);
   document.getElementById("personalQQSave").addEventListener("click", save);
@@ -127,5 +129,6 @@
       }, "确定");
     }
   });
-  window.WRelayPersonalQQ = {open, close, refreshAccounts};
-})();
+  return {open, close, refreshAccounts};
+}
+window.WRelayPersonalQQ = createPersonalQQ({escapeHtml, mcIcon, jget, jpost, qqWorkspaceShared, showAlert, showConfirmSelect, showConfirmDlg, saveAndReload, renderSettings, refreshStatus});

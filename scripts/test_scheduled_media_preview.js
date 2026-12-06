@@ -46,7 +46,7 @@ const context = {
     querySelector: selector => modal.querySelector(selector),
     createElement: tag => new Element(tag),
   },
-  window: {innerWidth: 800, innerHeight: 600},
+  window: {innerWidth: 800, innerHeight: 600, addEventListener() {}, wrelayT: value => value, wrelayMarkup: value => value},
   scheduledMessageDraft: [],
   panelToken: "test-token",
   ensurePanelToken: async () => {},
@@ -62,19 +62,20 @@ const context = {
   },
 };
 vm.createContext(context);
-const source = fs.readFileSync(path.join(__dirname, "../panel/web/app.js"), "utf8");
-const start = source.indexOf("function ensureScheduledImagePreview(");
-const end = source.indexOf("function newScheduledMessage(", start);
-assert(start >= 0 && end > start, "preview functions must remain available");
-vm.runInContext(source.slice(start, end), context);
+const source = fs.readFileSync(path.join(__dirname, "../panel/web/scheduled-interactions.js"), "utf8");
+vm.runInContext(fs.readFileSync(path.join(__dirname, "../panel/web/scheduled-preview.js"), "utf8"), context);
+Object.assign(context, context.createScheduledPreview({getGroups: () => [], getDraft: () => context.scheduledMessageDraft,
+  getSettings: () => ({}), getPanelToken: () => context.panelToken, currentQQBotId: () => "test-bot",
+  scheduledImageDataSize: context.scheduledImageDataSize, ensurePanelToken: context.ensurePanelToken, withActiveQQBot: context.withActiveQQBot}));
 const listenerStart = source.indexOf('  const scheduledEntries = document.getElementById("scheduledMessageEntries");');
 const listenerEnd = source.indexOf('  document.addEventListener("pointerdown"', listenerStart);
 assert(listenerStart >= 0 && listenerEnd > listenerStart, "preview event handlers must remain available");
 vm.runInContext(source.slice(listenerStart, listenerEnd), context);
-const renderStart = source.indexOf('    const attachment = scheduledMessageAttachment(message);', source.indexOf('function renderScheduledMessageEditor('));
-const renderEnd = source.indexOf('    const imageRemove =', renderStart);
+const formSource = fs.readFileSync(path.join(__dirname, '../panel/web/scheduled-form.js'), 'utf8');
+const renderStart = formSource.indexOf('    const attachment = scheduledMessageAttachment(message);', formSource.indexOf('function renderScheduledMessageEditor('));
+const renderEnd = formSource.indexOf('    const imageRemove =', renderStart);
 assert(renderStart >= 0 && renderEnd > renderStart, "attachment name rendering must remain available");
-vm.runInContext('function renderPreviewName(entry, message) {\n' + source.slice(renderStart, renderEnd) + '\n}', context);
+vm.runInContext('function renderPreviewName(entry, message) {\n' + formSource.slice(renderStart, renderEnd) + '\n}', context);
 
 function anchor(index) {
   const node = new Element("span");

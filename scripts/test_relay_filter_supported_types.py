@@ -148,14 +148,15 @@ def main():
         assert validate_settings(broken), bad_value
 
     # ---------- 前后端类型表一致性 ----------
-    # 前端 app.js 的 FILTER_SUPPORTED_MESSAGE_TYPES 与后端常量必须同步，
+    # 前端 filter-model.js 的 FILTER_SUPPORTED_MESSAGE_TYPES 与后端常量必须同步，
     # 否则会出现"面板能选但后端不渲染"或反过来的漂移。
-    app_js = (
-        Path(__file__).resolve().parents[1] / "panel" / "web" / "app.js"
+    editor_js = (
+        Path(__file__).resolve().parents[1] / "panel" / "web" / "filter-editor.js"
     ).read_text(encoding="utf-8")
+    model_js = (Path(__file__).resolve().parents[1] / "panel" / "web" / "filter-model.js").read_text(encoding="utf-8")
     # relay/channel 等 Discord scope 直接引用六类型常量，取该常量的字面量。
-    literal = re.search(r'const FILTER_MESSAGE_TYPES = \[([^\]]*)\];', app_js)
-    assert literal, "app.js 缺少 FILTER_MESSAGE_TYPES"
+    literal = re.search(r'const FILTER_MESSAGE_TYPES = \[([^\]]*)\];', model_js)
+    assert literal, "filter-model.js 缺少 FILTER_MESSAGE_TYPES"
     full_types = tuple(
         item.strip().strip('"').strip("'")
         for item in literal.group(1).split(",")
@@ -172,10 +173,10 @@ def main():
     ):
         match = re.search(
             r'^\s*%s:\s*(\[[^\]]*\]|FILTER_MESSAGE_TYPES),' % scope,
-            app_js,
+            model_js,
             re.MULTILINE,
         )
-        assert match, "app.js 缺少 %s 的支持集定义" % scope
+        assert match, "filter-model.js 缺少 %s 的支持集定义" % scope
         body = match.group(1)
         front_types = full_types if body == "FILTER_MESSAGE_TYPES" else tuple(
             item.strip().strip('"').strip("'")
@@ -188,9 +189,9 @@ def main():
     # 该链路不支持的类型必须"不出现"，而不是渲染出来再置灰禁用。
     # 这里对渲染函数做结构断言，防止回退成"渲染 + disabled"。
     renderer = re.search(
-        r'function renderFilterTypes\(\) \{[\s\S]*?\n\}', app_js
+        r'function renderFilterTypes\(\) \{[\s\S]*?\n\}', editor_js
     )
-    assert renderer, "app.js 缺少 renderFilterTypes"
+    assert renderer, "filter-editor.js 缺少 renderFilterTypes"
     body = renderer.group(0)
     assert "filterSupportedTypes()" in body, "renderFilterTypes 未按支持集渲染"
     assert "btn.disabled" not in body, (
@@ -203,8 +204,8 @@ def main():
     # ---------- 弹窗字段可见性 ----------
     # 关键回归：手动转发弹窗（relay/xrelay/birelay）只剩标题和按钮，
     # 消息类型区域被 display:none 隐藏。可见性判断必须覆盖所有 scope。
-    modal = re.search(r'function prepareFilterModal\([\s\S]*?\n\}', app_js)
-    assert modal, "app.js 缺少 prepareFilterModal"
+    modal = re.search(r'function prepareFilterModal\([\s\S]*?\n\}', editor_js)
+    assert modal, "filter-editor.js 缺少 prepareFilterModal"
     visible = re.search(
         r'const messageTypeFields = document\.getElementById\("filterMessageTypeFields"\);'
         r'[\s\S]{0,400}?messageTypeFields\.style\.display\s*=\s*([^;]+);',

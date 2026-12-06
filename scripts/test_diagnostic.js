@@ -1,0 +1,34 @@
+const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
+const body = {children: [], set innerHTML(value) { this.children = []; }, appendChild(child) { this.children.push(child); }};
+const modal = {style: {display: "none"}};
+const ctx = vm.createContext({window: {wrelayT: x => x}, document: {getElementById: id => id === "diagnosticBody" ? body : modal,
+  createElement: () => ({children: [], append(...items) { this.children.push(...items); }})}});
+vm.runInContext(fs.readFileSync(path.join(__dirname, "../panel/web/diagnostic.js"), "utf8"), ctx);
+let latest = null, fail = false, rendered = null, pendingRequest = null, resolveRequest, rejectRequest;
+let workspace = {owner: "a", epoch: 1, profile: "a"}, alerts = 0;
+const d = ctx.createDiagnostic({statusRequestGuard: {begin: () => 1, accept: () => true}, jget: async url => { assert.equal(url, "/api/status"); if (pendingRequest) return pendingRequest; if (fail) throw Error("offline"); return {running: true, health: {discord: true, qq: false, retry: {pending_entries: 2}}}; },
+  getLatestStatus: () => latest, setLatestStatus: value => { latest = value; }, renderStatus: value => { rendered = value; }, getWorkspace: () => workspace, showAlert: () => { alerts++; }});
+(async () => { await d.openDiagnostic(); assert.equal(modal.style.display, "flex"); assert.equal(body.children.length, 4);
+  assert.equal(body.children[1].children[1].className, "diagnostic-result ok"); assert.equal(body.children[2].children[1].className, "diagnostic-result warn");
+  assert.equal(body.children[3].children[1].textContent, "2 条"); assert.equal(rendered, latest);
+  d.closeDiagnosticModal(); assert.equal(modal.style.display, "none"); fail = true; await d.openDiagnostic();
+  assert.equal(body.textContent, "暂时无法读取诊断状态，请稍后刷新。");
+  const refresh = {id: "btnDiagnosticRefresh", disabled: false};
+  assert.equal(d.canHandleDiagnosticButton(refresh), true);
+  assert.equal(d.canHandleDiagnosticButton({id: "other"}), false);
+  await d.handleDiagnosticButton(refresh); assert.equal(refresh.disabled, false); assert.equal(alerts, 1);
+  fail = false; pendingRequest = new Promise(resolve => { resolveRequest = resolve; });
+  const before = latest, stale = d.handleDiagnosticButton(refresh);
+  assert.equal(refresh.disabled, true);
+  workspace = {owner: "b", epoch: 2, profile: "b"};
+  resolveRequest({running: false}); await stale;
+  assert.equal(latest, before); assert.equal(rendered, before); assert.equal(refresh.disabled, false);
+  pendingRequest = new Promise((resolve, reject) => { rejectRequest = reject; });
+  const staleFailure = d.handleDiagnosticButton(refresh);
+  workspace = {owner: "c", epoch: 3, profile: "c"};
+  rejectRequest(Error("offline")); await staleFailure; assert.equal(alerts, 1);
+  pendingRequest = Promise.resolve({running: false});
+  workspace = {owner: "c", epoch: 3, profile: "previous"};
+  await d.refreshDiagnostic(); assert.equal(latest, before);
+  console.log("PASS - diagnostic status, failures and workspace isolation");
+})().catch(error => { console.error(error); process.exitCode = 1; });
