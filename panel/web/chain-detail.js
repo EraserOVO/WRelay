@@ -1,4 +1,4 @@
-function createChainDetail({getActivePage, getLatestStatus, getLatestYoutubeStatus, getSettings, enabledTotal, mcIcon, refreshSteamStatus, refreshYoutubeStatus}) {
+function createChainDetail({getActivePage, getLatestStatus, getLatestYoutubeStatus, getSettings, hasWorkingScheduledMessageGroup, enabledTotal, mcIcon, refreshSteamStatus, refreshYoutubeStatus}) {
 function renderPageCredentialShortcut() {
   const activePage = getActivePage(), latestStatus = getLatestStatus(), latestYoutubeStatus = getLatestYoutubeStatus();
   const discord = document.getElementById("discordConfigShortcut");
@@ -22,6 +22,14 @@ function renderChainStatusShortcut() {
   const activePage = getActivePage(), latestStatus = getLatestStatus(), settings = getSettings();
   const button = document.getElementById("chainStatusShortcut");
   if (!button) return;
+
+  const scheduledShortcut = document.getElementById("scheduledMessageShortcut");
+  if (scheduledShortcut) {
+    const scheduledActive = latestStatus?.running === true
+      && typeof hasWorkingScheduledMessageGroup === "function"
+      && hasWorkingScheduledMessageGroup();
+    scheduledShortcut.dataset.state = scheduledActive ? "on" : "neutral";
+  }
 
   const pages = {
     discord: {kind: "discord", name: "Discord", target: "discordUpstreamCard"},

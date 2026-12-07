@@ -287,8 +287,8 @@ def build_tray_menu(pystray, controls):
 class CustomTrayIcon:
     """Windows notification icon with a WRelay-styled floating action menu."""
 
-    WIDTH = 312
-    HEIGHT = 338
+    WIDTH = 328
+    HEIGHT = 364
 
     def __init__(self, icon_path, controls, theme_getter):
         self.icon_path = icon_path
@@ -329,6 +329,11 @@ class CustomTrayIcon:
 
         self._host = host
         self._icon_image = Icon(self.icon_path)
+        # Build and paint the menu before exposing the notification icon. The
+        # first right-click must only show an already-rendered window.
+        self._create_popup()
+        self._prime_popup()
+        self._refresh_popup()
         notify_icon = NotifyIcon()
         notify_icon.Icon = self._icon_image
         notify_icon.Text = self._title
@@ -410,6 +415,8 @@ class CustomTrayIcon:
         self._refresh_popup()
         self._position_popup()
         self._popup.Show()
+        self._popup.Refresh()
+        self._popup.Update()
         self._popup.Activate()
 
     def _hide_popup(self):
@@ -465,8 +472,8 @@ class CustomTrayIcon:
 
         def add_separator(y):
             line = Panel()
-            line.Location = Point(10, y)
-            line.Size = Size(self.WIDTH - 20, 1)
+            line.Location = Point(14, y)
+            line.Size = Size(self.WIDTH - 28, 1)
             self._separators.append(line)
             form.Controls.Add(line)
 
@@ -475,40 +482,40 @@ class CustomTrayIcon:
             label = self.controls.translate(label)
             button.Text = label
             button.AccessibleName = label
-            button.Location = Point(10, y)
-            button.Size = Size(self.WIDTH - 20, 32)
-            button.Region = self._rounded_region(button.Width, button.Height, 8)
+            button.Location = Point(12, y)
+            button.Size = Size(self.WIDTH - 24, 34)
+            button.Region = self._rounded_region(button.Width, button.Height, 7)
             button.FlatStyle = FlatStyle.Flat
-            button.FlatAppearance.BorderSize = 0
+            button.FlatAppearance.BorderSize = 0 if style == "primary" else 1
             button.TextAlign = ContentAlignment.MiddleLeft
             button.Padding = Padding(12, 0, 12, 0)
             button.AutoEllipsis = True
             button.UseVisualStyleBackColor = False
             button.Cursor = Cursors.Hand
             button.Tag = style
-            button.Font = Font("Segoe UI", 9, FontStyle.Bold if style == "primary" else FontStyle.Regular)
+            button.Font = Font("Segoe UI", 10, FontStyle.Bold if style == "primary" else FontStyle.Regular)
             button.Click += lambda _sender, _event, action=callback: self._choose_action(action)
             self._buttons[key] = button
             form.Controls.Add(button)
             return button
 
-        add_button("open", "打开 WRelay", 52,
+        add_button("open", "打开 WRelay", 50,
                    lambda: self.controls.dispatch(lambda: self.controls.show()), "primary")
-        add_button("overview", "总览", 88,
+        add_button("overview", "总览", 92,
                    lambda: self.controls.dispatch(lambda: self.controls.show("overview")))
-        add_button("settings", "设置", 124,
+        add_button("settings", "设置", 134,
                    lambda: self.controls.dispatch(lambda: self.controls.show("settings")))
-        add_separator(164)
-        add_button("start", "启动机器人", 172,
+        add_separator(176)
+        add_button("start", "启动机器人", 184,
                    lambda: self.controls.dispatch(lambda: self.controls.run_action("start")))
-        add_button("stop", "停止机器人", 172,
+        add_button("stop", "停止机器人", 184,
                    lambda: self.controls.dispatch(lambda: self.controls.run_action("stop")))
-        add_button("restart", "重启机器人", 208,
+        add_button("restart", "重启机器人", 226,
                    lambda: self.controls.dispatch(lambda: self.controls.run_action("restart")))
-        add_separator(248)
-        add_button("exit", "退出桌面端", 256,
+        add_separator(268)
+        add_button("exit", "退出桌面端", 276,
                    lambda: self.controls.dispatch(self.controls.quit))
-        add_button("stop_exit", "停止机器人并退出…", 292,
+        add_button("stop_exit", "停止机器人并退出…", 318,
                    lambda: self.controls.dispatch(lambda: self.controls.run_action("stop_exit")), "danger")
         form.AcceptButton = self._buttons["open"]
         form.Deactivate += lambda _sender, _event: self._hide_popup()
@@ -516,6 +523,30 @@ class CustomTrayIcon:
         form.Paint += self._paint_popup_border
         self._popup = form
         self._apply_popup_theme()
+
+    def _prime_popup(self):
+        """Create child handles and render once off-screen to avoid a blank first frame."""
+        if self._popup is None or self._popup.IsDisposed:
+            return
+        from System.Drawing import Bitmap, Rectangle
+
+        popup = self._popup
+        popup.CreateControl()
+        popup.PerformLayout()
+        for control in (*self._separators, *self._buttons.values()):
+            control.CreateControl()
+        width, height = popup.ClientSize.Width, popup.ClientSize.Height
+        bitmap = None
+        try:
+            bitmap = Bitmap(width, height)
+            popup.DrawToBitmap(bitmap, Rectangle(0, 0, width, height))
+        except Exception:
+            # Some Windows graphics drivers cannot print a hidden borderless
+            # form; the eagerly-created handles still remove click-time setup.
+            pass
+        finally:
+            if bitmap is not None:
+                bitmap.Dispose()
 
     def _choose_action(self, action):
         self._hide_popup()
@@ -531,25 +562,29 @@ class CustomTrayIcon:
             return
         light = theme == "light"
         values = ({
-            "background": "#ffffff", "border": "#d7deeb", "foreground": "#26334a",
-            "muted": "#637087", "hover": "#f0f3fa", "pressed": "#e5eaf4",
-            "primary": "#dce5ff", "primary_hover": "#cbd8ff", "primary_foreground": "#334ac5",
+            "background": "#ffffff", "border": "#dfe3ea", "foreground": "#23272e",
+            "muted": "#5a6270", "button": "#f0f2f6", "button_border": "#dfe3ea",
+            "hover": "#e7ebf3", "pressed": "#dbe2ee", "status": "#4a5fd4",
+            "status_ok": "#1b7a45", "status_warn": "#8a5a00",
+            "primary": "#dbe4ff", "primary_hover": "#cbd8ff", "primary_foreground": "#3349b8",
             "danger": "#fff1f0", "danger_hover": "#ffe2df", "danger_foreground": "#b94c4b",
-            "separator": "#e2e7f0",
+            "separator": "#dfe3ea",
         } if light else {
-            "background": "#1b2536", "border": "#37445a", "foreground": "#edf2ff",
-            "muted": "#aab5c7", "hover": "#29364c", "pressed": "#34435d",
-            "primary": "#323d82", "primary_hover": "#3e4d9d", "primary_foreground": "#eef1ff",
-            "danger": "#382c39", "danger_hover": "#4a3442", "danger_foreground": "#ff9b9f",
-            "separator": "#354258",
+            "background": "#222c3e", "border": "#354158", "foreground": "#edf2ff",
+            "muted": "#aab5c7", "button": "#2b354a", "button_border": "#354158",
+            "hover": "#35435a", "pressed": "#3e4d66", "status": "#aeb6ff",
+            "status_ok": "#8dc891", "status_warn": "#ffd479",
+            "primary": "#5865f2", "primary_hover": "#6b76fa", "primary_foreground": "#ffffff",
+            "danger": "#452f3d", "danger_hover": "#593749", "danger_foreground": "#ff9b9f",
+            "separator": "#354158",
         })
         self._colors = {key: ColorTranslator.FromHtml(value) for key, value in values.items()}
         self._popup.BackColor = self._colors["background"]
         self._popup.ForeColor = self._colors["foreground"]
         self._popup.Region = self._rounded_region(
-            self._popup.ClientSize.Width, self._popup.ClientSize.Height, 12)
+            self._popup.ClientSize.Width, self._popup.ClientSize.Height, 10)
         self._title_label.ForeColor = self._colors["foreground"]
-        self._status_label.ForeColor = self._colors["muted"]
+        self._status_label.ForeColor = self._colors["status"]
         for separator in self._separators:
             separator.BackColor = self._colors["separator"]
         for button in self._buttons.values():
@@ -559,9 +594,10 @@ class CustomTrayIcon:
             elif style == "danger":
                 background, foreground, hover = "danger", "danger_foreground", "danger_hover"
             else:
-                background, foreground, hover = "background", "foreground", "hover"
+                background, foreground, hover = "button", "foreground", "hover"
             button.BackColor = self._colors[background]
             button.ForeColor = self._colors[foreground]
+            button.FlatAppearance.BorderColor = self._colors["button_border"]
             button.FlatAppearance.MouseOverBackColor = self._colors[hover]
             button.FlatAppearance.MouseDownBackColor = self._colors["pressed"]
         self._applied_theme = theme
@@ -588,7 +624,7 @@ class CustomTrayIcon:
         from System.Drawing import Pen
         from System.Drawing.Drawing2D import SmoothingMode
         event.Graphics.SmoothingMode = SmoothingMode.AntiAlias
-        path = self._rounded_path(self._popup.ClientSize.Width, self._popup.ClientSize.Height, 12)
+        path = self._rounded_path(self._popup.ClientSize.Width, self._popup.ClientSize.Height, 10)
         pen = Pen(self._colors["border"], 1)
         event.Graphics.DrawPath(pen, path)
         pen.Dispose()
@@ -612,6 +648,12 @@ class CustomTrayIcon:
             return
         self._apply_popup_theme()
         self._status_label.Text = self._title.replace("WRelay · ", "")
+        if "连接异常" in self._title:
+            self._status_label.ForeColor = self._colors["status_warn"]
+        elif "运行中" in self._title:
+            self._status_label.ForeColor = self._colors["status_ok"]
+        else:
+            self._status_label.ForeColor = self._colors["muted"]
         running = bool(self.controls.running)
         self._set_popup_layout(running)
         for key, text in (("open", "打开 WRelay"), ("overview", "总览"), ("settings", "设置"),
@@ -636,14 +678,14 @@ class CustomTrayIcon:
         from System.Drawing import Point, Size
         scale = self._full_popup_height / self.HEIGHT
         compact = not running
-        second_separator_y = int((212 if compact else 248) * scale)
-        exit_y = int((220 if compact else 256) * scale)
-        stop_exit_y = int((256 if compact else 292) * scale)
-        self._separators[1].Location = Point(int(10 * scale), second_separator_y)
-        self._buttons["exit"].Location = Point(int(10 * scale), exit_y)
-        self._buttons["stop_exit"].Location = Point(int(10 * scale), stop_exit_y)
-        height = self._full_popup_height - (int(36 * scale) if compact else 0)
+        second_separator_y = int((226 if compact else 268) * scale)
+        exit_y = int((234 if compact else 276) * scale)
+        stop_exit_y = int((276 if compact else 318) * scale)
+        self._separators[1].Location = Point(int(14 * scale), second_separator_y)
+        self._buttons["exit"].Location = Point(int(12 * scale), exit_y)
+        self._buttons["stop_exit"].Location = Point(int(12 * scale), stop_exit_y)
+        height = self._full_popup_height - (int(42 * scale) if compact else 0)
         self._popup.ClientSize = Size(self._popup.ClientSize.Width, height)
         self._popup.Region = self._rounded_region(
-            self._popup.ClientSize.Width, self._popup.ClientSize.Height, 12)
+            self._popup.ClientSize.Width, self._popup.ClientSize.Height, 10)
         self._last_running = running

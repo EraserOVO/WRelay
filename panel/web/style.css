@@ -2280,15 +2280,6 @@
   body.desktop-host[data-active-page="overview"] #overviewSummaryCard .overview-grid {
     margin-bottom: 0;
   }
-  body.desktop-host[data-active-page="overview"] #overviewSummaryCard .overview-route[data-page="discord"] {
-    background: color-mix(in srgb, var(--field-bg) 45%, var(--card-bg));
-  }
-  body.desktop-host[data-active-page="overview"] #overviewSummaryCard .overview-route[data-page="discord"]:hover {
-    background: color-mix(in srgb, color-mix(in srgb, var(--field-bg) 45%, var(--card-bg)) 96%, var(--fg));
-  }
-  body.desktop-host[data-active-page="overview"] #overviewSummaryCard .overview-route[data-page="discord"]:active {
-    background: color-mix(in srgb, color-mix(in srgb, var(--field-bg) 45%, var(--card-bg)) 92%, var(--fg));
-  }
   body.desktop-host[data-active-page="overview"] #pageOverview .overview-route:active {
     background: color-mix(in srgb, var(--card-bg) 92%, var(--fg));
   }
@@ -4008,6 +3999,11 @@ body.desktop-host:not([data-active-page="overview"]) .robot-core-actions
   border-color: color-mix(in srgb, var(--badge-on-fg) 32%, var(--field-border));
   background: var(--badge-on-bg);
   color: var(--badge-on-fg);
+}
+#scheduledMessageShortcut[data-state="on"] {
+  border-color: var(--filter-active-border);
+  background: var(--filter-active-bg);
+  color: var(--btn-fg);
 }
 :is(#failureNotificationShortcut, #manualLinkResolutionShortcut, #btnBilibiliAutoResolveToggle, #btnDiscordForwardReaction)[data-state="on"] {
   border-color: var(--filter-active-border);

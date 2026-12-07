@@ -54,7 +54,7 @@ pageCoordinator.installMouseNavigation();
 
 const chainDetail = createChainDetail({
   getActivePage: () => pageCoordinator.getActivePage(), getLatestStatus: () => statusCache.latestStatus, getLatestYoutubeStatus: () => statusCache.latestYoutubeStatus,
-  getSettings: () => settings, enabledTotal: (...args) => enabledTotal(...args), mcIcon,
+  getSettings: () => settings, hasWorkingScheduledMessageGroup, enabledTotal: (...args) => enabledTotal(...args), mcIcon,
   refreshSteamStatus: () => refreshSteamStatus(), refreshYoutubeStatus: () => refreshYoutubeStatus(),
 });
 const {openChainDetailModal, closeChainDetailModal, renderChainStatusShortcut, renderPageCredentialShortcut} = chainDetail;
@@ -209,6 +209,41 @@ const {newScheduledMessage, normalizeScheduledMessages, normalizeScheduledMessag
   getWorkspaceEpoch: () => qqWorkspaceState.workspaceEpoch, scheduledMessageAttachmentBytes: message => scheduledMessageAttachmentBytes(message),
 });
 
+function hasWorkingScheduledMessageGroup() {
+  if (!settings || statusCache.latestStatus?.running !== true) return false;
+  const config = settings.scheduled_message || {};
+  if (config.command_paused === true) return false;
+  const groups = normalizeScheduledMessageGroups(config);
+  const executionStatus = statusCache.latestStatus?.scheduled_message_status || {};
+  function onceMessageCompleted(group, message) {
+    if (message.completed_at || ["sent", "missed"].includes(message.execution_status)) return true;
+    const groupedStatuses = Array.isArray(executionStatus.message_groups);
+    const statuses = groupedStatuses
+      ? (executionStatus.message_groups.find(function (item) { return String(item.id) === String(group.id); })?.messages || [])
+      : (Array.isArray(executionStatus.messages) ? executionStatus.messages : []);
+    const current = statuses.find(function (item) { return String(item.id) === String(message.id); });
+    return !!current && ["sent", "missed"].includes(current.execution_status);
+  }
+  const qqGroups = (Array.isArray(settings.qq_group_openids) ? settings.qq_group_openids : []).filter(groupInActiveQQBotWorkspace);
+  const enabledTargets = new Set(qqGroups.filter(function (group) {
+    return group.enabled === true && group.openid;
+  }).map(function (group) { return String(group.openid); }));
+  return groups.some(function (group) {
+    if (group.enabled === false) return false;
+    const targetIds = scheduledMessageGroupTargetSelection(group, qqGroups).ids;
+    const hasEnabledTarget = targetIds.some(function (id) {
+      return enabledTargets.has(String(id)) && scheduledTargetEnabled(group, id);
+    });
+    if (!hasEnabledTarget) return false;
+    return (group.messages || []).some(function (message) {
+      if (!message || message.enabled === false) return false;
+      if (!String(message.content || "").trim() && !message.image_data && !message.attachment_id) return false;
+      if (!["interval", "calendar", "once"].includes(message.schedule_type)) return false;
+      return message.schedule_type !== "once" || !onceMessageCompleted(group, message);
+    });
+  });
+}
+
 function pillSwitchMarkup(label, on) {
   // 胶囊开关统一外观：文字在左、轨道在右，与「启用补发」一致（✓/× 图标不再出现在按钮里）。
   return '<span class="pill-switch-label">' + label + '</span><span class="settings-switch-track" aria-hidden="true"></span>';
@@ -221,7 +256,11 @@ const scheduledWorkspaceView = createScheduledWorkspaceView({
   scheduledMessageAttachment: message => scheduledMessageAttachment(message), groupInActiveQQBotWorkspace,
   scheduledMessageGroupTargetSelection, scheduledTargetEnabled, renderIdCell: value => renderIdCell(value), syncHeaderAll,
 });
-function renderScheduledMessageWorkspace() { return scheduledWorkspaceView.renderScheduledMessageWorkspace(); }
+function renderScheduledMessageWorkspace() {
+  const rendered = scheduledWorkspaceView.renderScheduledMessageWorkspace();
+  renderChainStatusShortcut();
+  return rendered;
+}
 
 const {saveScheduledMessageGroups} = createScheduledSave({
   getSettings: () => settings, setSettings: value => { settings = value; }, getGroups: () => scheduledWorkspaceState.groups,
