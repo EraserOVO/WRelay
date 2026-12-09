@@ -87,9 +87,11 @@ async def main():
         authorized[0] = True
         with mock.patch("plugins.manage._write_restart_pending_async", new=mock.AsyncMock()) as marker, \
                 mock.patch("plugins.manage._panel_post", new=mock.AsyncMock(return_value={"ok": True})) as restart:
+            management.reset_mock()
             await inbound.dispatch(bot, event(14, "/重启"))
-            marker.assert_awaited_once_with("personal:" + str(USER), "personal:" + UIN)
-            restart.assert_awaited_once_with("/api/bot/restart")
+            management.assert_awaited_once_with("/重启", [])
+            marker.assert_not_awaited()
+            restart.assert_not_awaited()
         import time
         with mock.patch("plugins.manage._load_restart_pending_async", new=mock.AsyncMock(return_value={
                 "openid": "personal:" + str(USER), "bot_id": "personal:" + UIN, "time": time.time()})), \

@@ -137,13 +137,12 @@ async def main():
 
         with (
             mock.patch.object(command, "is_user_authorized", return_value=True),
+            mock.patch.object(command, "get_qq_group_entries", return_value=[{"openid": "group-1", "enabled": True}]),
             mock.patch.object(command, "get_all_channels", side_effect=_slow_config({"channel-1": "频道"}, ticks, "频道名称")),
-            mock.patch.object(command, "get_qq_c2c_relay_filter", side_effect=_slow_config({}, ticks, "Discord 内容筛选")),
             mock.patch.object(command, "get_channel_translation_config", side_effect=_slow_config({"show_datetime": False, "enabled": False}, ticks, "Discord 翻译配置")),
             mock.patch.object(command, "is_discord_url", return_value=True),
             mock.patch.object(command, "fetch_message", side_effect=fake_fetch),
             mock.patch.object(command, "build_parts", side_effect=fake_build),
-            mock.patch.object(command, "get_enabled_message_types", return_value=["文字"]),
             mock.patch.object(command, "translate_text_parts", new=mock.AsyncMock(return_value=text_parts)),
             mock.patch.object(command, "send_relay_message", new=mock.AsyncMock(return_value={"group-1": True})),
         ):
@@ -175,13 +174,12 @@ async def main():
 
         with (
             mock.patch.object(command, "is_user_authorized", return_value=True),
-            mock.patch.object(command, "get_x_c2c_relay_filter", side_effect=_slow_config({}, ticks, "X 内容筛选")),
+            mock.patch.object(command, "get_qq_group_entries", return_value=[{"openid": "group-1", "enabled": True}]),
             mock.patch.object(command, "get_x_source_translation_config", side_effect=_slow_config({"show_datetime": False, "enabled": False}, ticks, "X 翻译配置")),
             mock.patch.object(command, "is_discord_url", return_value=False),
             mock.patch.object(command, "is_x_status_url", return_value=Match()),
             mock.patch.object(command, "fetch_x_post", side_effect=fake_fetch),
             mock.patch.object(command, "render_x_post", side_effect=fake_render),
-            mock.patch.object(command, "get_enabled_message_types", return_value=["文字"]),
             mock.patch.object(command, "translate_text_parts", new=mock.AsyncMock(return_value=text_parts)),
             mock.patch.object(command, "send_relay_message", new=mock.AsyncMock(return_value={"group-1": True})),
         ):
@@ -208,13 +206,13 @@ async def main():
 
         with (
             mock.patch.object(command, "is_user_authorized", return_value=True),
-            mock.patch.object(command, "get_bilibili_c2c_relay_filter", side_effect=_slow_config({}, ticks, "Bilibili 内容筛选")),
+            mock.patch.object(command, "get_qq_group_entries", return_value=[{"openid": "group-1", "enabled": True}]),
+            mock.patch.object(command, "get_translation_config", side_effect=_slow_config({"show_datetime": False, "enabled": False}, ticks, "手动转发翻译配置")),
             mock.patch.object(command, "is_discord_url", return_value=False),
             mock.patch.object(command, "is_x_status_url", return_value=None),
             mock.patch.object(command, "parse_manual_post_url", return_value=True),
             mock.patch.object(command, "fetch_bilibili_manual_post", side_effect=fake_fetch),
             mock.patch.object(command, "render_bilibili_post", side_effect=fake_render),
-            mock.patch.object(command, "get_enabled_message_types", return_value=["文字"]),
             mock.patch.object(command, "translate_text_parts", new=mock.AsyncMock(return_value=text_parts)),
             mock.patch.object(command, "send_relay_message", new=mock.AsyncMock(return_value={"group-1": True})),
         ):

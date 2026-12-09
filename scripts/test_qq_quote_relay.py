@@ -241,7 +241,7 @@ async def _check_group_multi_target_and_partial_failure():
 
     body = _reply_text(bot.replies[-1])
     assert "已转发到「目标群1」" in body, bot.replies
-    assert "未转发到「目标群2」" in body, bot.replies
+    assert "未确认送达「目标群2」" in body, bot.replies
 
 
 async def _check_bot_quote_rejected():

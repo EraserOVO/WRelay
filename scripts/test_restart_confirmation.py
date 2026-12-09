@@ -79,54 +79,15 @@ async def assert_io_does_not_block(target, invoke, result=None):
             await asyncio.gather(task, return_exceptions=True)
 
 
-async def verify_cancelled_restart_marker_write_is_cleaned():
-    with tempfile.TemporaryDirectory() as directory:
-        marker = Path(directory) / "restart_pending.json"
-        write_started = threading.Event()
-        release_write = threading.Event()
-        original_write = manage.atomic_write_json
-
-        def blocking_atomic_write(*args, **kwargs):
-            write_started.set()
-            if not release_write.wait(1):
-                raise AssertionError("测试未及时释放重启标记写入")
-            return original_write(*args, **kwargs)
-
-        bot = FakeQQBot("bot-a")
-        task = None
-        try:
-            with (
-                mock.patch.object(manage, "RESTART_PENDING_FILE", str(marker)),
-                mock.patch.object(manage, "QQBot", FakeQQBot),
-                mock.patch.object(manage, "C2CMessageCreateEvent", FakeC2CEvent),
-                mock.patch.object(manage, "get_active_user_openids", return_value={"command-openid"}),
-                mock.patch.object(manage, "atomic_write_json", side_effect=blocking_atomic_write),
-                mock.patch.object(manage, "_panel_post", new=mock.AsyncMock(return_value={"ok": True})) as panel_post,
-            ):
-                task = asyncio.create_task(manage.handle(bot, FakeC2CEvent()))
-                started = await asyncio.wait_for(
-                    asyncio.to_thread(write_started.wait, 0.75),
-                    timeout=1,
-                )
-                assert started
-                task.cancel()
-                await asyncio.sleep(0)
-                assert not task.done(), "取消应等待标记原子写入完成"
-                loop_tick = asyncio.Event()
-                asyncio.get_running_loop().call_soon(loop_tick.set)
-                await asyncio.wait_for(loop_tick.wait(), timeout=0.2)
-                release_write.set()
-                result = await asyncio.gather(task, return_exceptions=True)
-                assert isinstance(result[0], asyncio.CancelledError), result
-                panel_post.assert_not_called()
-            assert not marker.exists(), "取消的重启请求遗留了确认标记"
-            assert len(bot.messages) == 1 and bot.messages[0][0] == "command-openid"
-            assert "正在重启机器人..." in message_text(bot.messages[0][1])
-        finally:
-            release_write.set()
-            if task is not None and not task.done():
-                task.cancel()
-                await asyncio.gather(task, return_exceptions=True)
+async def verify_restart_stays_in_panel():
+    with (
+        mock.patch.object(manage, "_write_restart_pending_async", new=mock.AsyncMock()) as marker,
+        mock.patch.object(manage, "_panel_post", new=mock.AsyncMock()) as panel_post,
+    ):
+        reply = await manage._dispatch("/重启", [])
+    assert reply == "该操作请在 WRelay 管理界面完成。", reply
+    marker.assert_not_awaited()
+    panel_post.assert_not_awaited()
 
 
 async def main():
@@ -143,7 +104,7 @@ async def main():
         "_clear_restart_pending",
         manage._clear_restart_pending_async,
     )
-    await verify_cancelled_restart_marker_write_is_cleaned()
+    await verify_restart_stays_in_panel()
 
     authorized_bot = FakeQQBot("bot-a")
 
@@ -188,16 +149,14 @@ async def main():
             mock.patch.object(manage, "QQBot", FakeQQBot),
             mock.patch.object(manage, "C2CMessageCreateEvent", FakeC2CEvent),
             mock.patch.object(manage, "get_active_user_openids", return_value={"command-openid"}),
-            mock.patch.object(
-                manage,
-                "_panel_post",
-                new=mock.AsyncMock(return_value={"ok": False, "msg": "启动失败"}),
-            ),
+            mock.patch.object(manage, "_write_restart_pending_async", new=mock.AsyncMock()) as write_marker,
+            mock.patch.object(manage, "_panel_post", new=mock.AsyncMock()) as panel_post,
         ):
             await manage.handle(bot, event)
-        assert [openid for openid, _ in bot.messages] == ["command-openid", "command-openid"]
-        assert "正在重启机器人..." in message_text(bot.messages[0][1])
-        assert "机器人重启失败，请检查桌面端日志" in message_text(bot.messages[1][1])
+        assert [openid for openid, _ in bot.messages] == ["command-openid"]
+        assert "该操作请在 WRelay 管理界面完成。" in message_text(bot.messages[0][1])
+        write_marker.assert_not_awaited()
+        panel_post.assert_not_awaited()
         assert not marker.exists()
 
     with tempfile.TemporaryDirectory() as directory:

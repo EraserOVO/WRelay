@@ -51,6 +51,8 @@ def test_single_load_and_accessor_equivalence():
             "filter_message_types": ["text"],
             "image_card_enabled": True,
             "image_card_theme": "dark",
+            "image_card_show_link_qr": True,
+            "scheduled_image_card_show_link_qr": True,
         },
     }, route
 

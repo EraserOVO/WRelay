@@ -1,7 +1,9 @@
 const assert=require('assert'),fs=require('fs'),vm=require('vm');
 function el(){return {events:{},dataset:{},addEventListener(type,cb){this.events[type]=cb}}};
 const list=el(), all=el(), targets=el(); list.dataset.groupId='g';
-const create=vm.runInNewContext(fs.readFileSync('panel/web/scheduled-list.js','utf8')+'\ncreateScheduledList',{document:{getElementById:id=>({'scheduledGroupMessageList':list,'scheduledMessageAllEnabled':all,'scheduledGroupTargetList':targets})[id]},window:{wrelayT:x=>x}});
+const context=vm.createContext({document:{getElementById:id=>({'scheduledGroupMessageList':list,'scheduledMessageAllEnabled':all,'scheduledGroupTargetList':targets})[id]},window:{wrelayT:x=>x}});
+vm.runInContext(fs.readFileSync('panel/web/scheduled-model.js','utf8'),context);
+const create=vm.runInContext(fs.readFileSync('panel/web/scheduled-list.js','utf8')+'\ncreateScheduledList',context);
 (async()=>{let epoch=1,pending=false,saves=0,confirmation,removed,opened=0,previews=0; const group={messages:[{id:'m',content:'hello',enabled:false}],target_mode:'groups',target_groups:['x','y'],disabled_target_groups:['x']};
 const service=create({getWorkspaceEpoch:()=>epoch,getSavePending:()=>pending,activeScheduledMessageGroup:()=>group,resolveScheduledMessageTarget:t=>t&&t.epoch===epoch&&t.messageId==='m'?{group,index:0}:null,renderScheduledMessageWorkspace(){},saveScheduledMessageGroups:async()=>{saves++},showScheduledMessageCardPreview:()=>{previews++},closeScheduledMessageCardPreview(){},showAlert(){},openScheduledMessageEditor:()=>{opened++},scheduledMessageAttachment:()=>null,showConfirmDlg:(a,b,cb)=>{confirmation=cb},saveScheduledMessageRows:async(g,rows)=>{removed=rows}}); service.initScheduledList();
 all.checked=true; await all.events.change(); assert.strictEqual(group.messages[0].enabled,true); assert.strictEqual(saves,1);

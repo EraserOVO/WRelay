@@ -59,8 +59,22 @@ class YoutubeProxyTests(unittest.IsolatedAsyncioTestCase):
                     mock.call(proxy=SYSTEM_PROXY, explicit_proxy=True),
                     mock.call(proxy=SYSTEM_PROXY, explicit_proxy=True),
                 ])
-                primary.get.assert_awaited_once_with(FEED_URL, timeout=7)
-                self.assertEqual(fallback.get.await_args_list, [mock.call(FEED_URL, timeout=7)] * 2)
+                primary.get.assert_awaited_once()
+                self.assertEqual(primary.get.await_args.args, (FEED_URL,))
+                primary_timeout = primary.get.await_args.kwargs["timeout"]
+                self.assertIsInstance(primary_timeout, httpx.Timeout)
+                self.assertEqual(
+                    (primary_timeout.connect, primary_timeout.read, primary_timeout.write),
+                    (7, 7, 7),
+                )
+                self.assertEqual(primary_timeout.pool, youtube.YOUTUBE_HTTP_POOL_TIMEOUT)
+                self.assertEqual(len(fallback.get.await_args_list), 2)
+                for call in fallback.get.await_args_list:
+                    self.assertEqual(call.args, (FEED_URL,))
+                    timeout = call.kwargs["timeout"]
+                    self.assertIsInstance(timeout, httpx.Timeout)
+                    self.assertEqual((timeout.connect, timeout.read, timeout.write), (7, 7, 7))
+                    self.assertEqual(timeout.pool, youtube.YOUTUBE_HTTP_POOL_TIMEOUT)
                 system_proxy.assert_called_once_with()
                 probe.assert_called_once_with("127.0.0.1", 8081)
                 youtube._feed_proxy_override = None

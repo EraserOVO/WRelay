@@ -41,10 +41,13 @@ def verify_config_snapshots():
     assert x_result == {
         "image_card_enabled": True,
         "image_card_theme": "dark",
+        "image_card_show_link_qr": True,
+        "scheduled_image_card_show_link_qr": True,
         "filter": {
             "filter_keywords": ["blocked"],
             "filter_post_types": ["原创"],
             "filter_message_types": ["文字", "图片"],
+            "include_quote_media": False,
         },
         "translation": {
             "provider": "ai",
@@ -61,6 +64,8 @@ def verify_config_snapshots():
     assert bili_result == {
         "image_card_enabled": True,
         "image_card_theme": "dark",
+        "image_card_show_link_qr": True,
+        "scheduled_image_card_show_link_qr": True,
         "filter": {
             "filter_keywords": ["blocked"],
             "filter_bilibili_post_types": ["视频"],

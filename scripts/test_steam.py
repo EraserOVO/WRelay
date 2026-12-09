@@ -582,6 +582,8 @@ class SteamRuntimeTests(unittest.IsolatedAsyncioTestCase):
             try:
                 with mock.patch.object(panel, "_ensure_bot_profiles"), \
                      mock.patch.object(panel, "bot_status", return_value={"running": True}), \
+                     mock.patch.object(panel, "STARTUP_CODE_IDENTITY", "test-identity"), \
+                     mock.patch.object(panel, "_read_bot_code_identity", return_value="test-identity"), \
                      mock.patch.object(panel, "bot_api_get", return_value={"ok": True, "queue_pending": 3}):
                     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=panel.app), base_url="http://127.0.0.1") as client:
                         unauthorized = await client.get("/api/settings?bot_id=111")

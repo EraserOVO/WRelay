@@ -106,9 +106,8 @@ async def main():
         send_titled_reply.assert_awaited_once_with(
             bot,
             ordinary,
-            "WRelay菜单",
+            manage._reply_title("看起来像未知命令", manage.PRIVATE_UNKNOWN_COMMAND_REPLY),
             manage.PRIVATE_UNKNOWN_COMMAND_REPLY,
-            manage._unknown_command_rows(),
         )
         assert not bot.messages
 
@@ -131,9 +130,8 @@ async def main():
         send_titled_reply.assert_awaited_once_with(
             bot,
             other,
-            "WRelay菜单",
+            manage._reply_title("看起来像未知命令", manage.PRIVATE_UNKNOWN_COMMAND_REPLY),
             manage.PRIVATE_UNKNOWN_COMMAND_REPLY,
-            manage._unknown_command_rows(),
         )
         assert not bot.messages, (
             "只跳过已消费的那一条，其他事件行为不变"

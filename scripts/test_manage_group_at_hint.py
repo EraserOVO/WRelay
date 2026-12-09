@@ -192,13 +192,9 @@ async def main():
     ):
         await manage.handle(bot, unknown_private)
     send_reply.assert_awaited_once()
-    _bot, _event, title, text, rows = send_reply.await_args.args
-    assert title == "WRelay菜单"
-    assert text == "该命令未知，点击下方按钮展开菜单："
-    # 未知命令提示保留「展开菜单」，并把原命令追加成按原文执行的按钮，
-    # 误触也只会重发这条未知命令，不引入新的命令语义。
-    assert rows[:len(manage._unknown_command_rows())] == manage._unknown_command_rows()
-    assert [button.action.data for button in rows[-1].buttons] == ["/不存在"]
+    _bot, _event, title, text = send_reply.await_args.args
+    assert title == manage._reply_title("/不存在", manage.PRIVATE_UNKNOWN_COMMAND_REPLY)
+    assert text == manage.PRIVATE_UNKNOWN_COMMAND_REPLY
 
     print("PASS - 群聊菜单、@ 与未知命令导向转发列表")
 
