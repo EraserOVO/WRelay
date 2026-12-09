@@ -1,3 +1,15 @@
+function scheduledMessageComparisonKey(message) {
+  const schedule = message.schedule_type === "once" ? ["once", message.once_at] : message.schedule_type === "calendar"
+    ? ["calendar", message.calendar_type, message.send_time, message.calendar_type === "weekly" ? (message.weekdays || []).slice().sort() : message.calendar_type === "monthly" ? message.day_of_month : [message.month, message.day]]
+    : ["interval", message.anchor_at, message.interval_days, message.interval_hours, message.interval_minutes];
+  return JSON.stringify([message.title || "", message.content || "", message.attachment_id || "", message.image_data || "", schedule]);
+}
+
+function hasEnabledScheduledDuplicate(messages, candidate, excludeIndex) {
+  const key = scheduledMessageComparisonKey(candidate);
+  return messages.some((message, index) => index !== excludeIndex && message.enabled !== false && scheduledMessageComparisonKey(message) === key);
+}
+
 function createScheduledModel({getSettings, scheduledLocalDateTimeValue, SCHEDULED_TARGET_MODES, getGroupsDraft, getActiveGroupId, getWorkspaceEpoch, scheduledMessageAttachmentBytes}) {
 let scheduledMessageId = 0;
 function legacyScheduledDisabledTargets(group) {

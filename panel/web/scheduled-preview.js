@@ -72,7 +72,7 @@ function scheduledMessageCardPreviewKey(message) {
     Number(message.attachment_size) || 0,
     getSettings()?.image_card_enabled !== false,
     getSettings()?.image_card_theme || "dark",
-    getSettings()?.image_card_show_link_qr !== false,
+    (getSettings()?.scheduled_image_card_show_link_qr ?? getSettings()?.image_card_show_link_qr) !== false,
   ]);
 }
 

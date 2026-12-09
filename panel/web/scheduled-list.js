@@ -9,6 +9,11 @@ function initScheduledList() {
   if (allEnabled) allEnabled.addEventListener("change", async function () {
     const group = activeScheduledMessageGroup();
     if (!group) return;
+    if (allEnabled.checked && (group.messages || []).some((message, index) => hasEnabledScheduledDuplicate((group.messages || []).map(item => ({...item, enabled: true})), message, index))) {
+      renderScheduledMessageWorkspace();
+      showAlert(window.wrelayT("定时消息"), window.wrelayT("内容和发送计划相同的定时消息不能同时启用。"));
+      return;
+    }
     (group.messages || []).forEach(function (message) { message.enabled = allEnabled.checked; });
     renderScheduledMessageWorkspace();
     await saveScheduledMessageGroups();
@@ -17,6 +22,11 @@ function initScheduledList() {
     const checkbox = event.target.closest(".scheduled-message-enabled");
     const target = resolveScheduledMessageTarget(targetForRow(checkbox));
     if (!target) return;
+    if (checkbox.checked && hasEnabledScheduledDuplicate(target.group.messages, target.group.messages[target.index], target.index)) {
+      renderScheduledMessageWorkspace();
+      showAlert(window.wrelayT("定时消息"), window.wrelayT("内容和发送计划相同的定时消息不能同时启用。"));
+      return;
+    }
     target.group.messages[target.index].enabled = checkbox.checked;
     renderScheduledMessageWorkspace();
     await saveScheduledMessageGroups();
@@ -44,7 +54,7 @@ function initScheduledList() {
     closeScheduledMessageCardPreview();
   });
   if (messageList) messageList.addEventListener("click", function (event) {
-    const action = event.target.closest(".scheduled-group-message-edit, .scheduled-group-message-remove");
+    const action = event.target.closest(".scheduled-group-message-copy-button, .scheduled-group-message-edit, .scheduled-group-message-remove");
     if (!action || getSavePending()) return;
     const target = targetForRow(action);
     const resolved = resolveScheduledMessageTarget(target);
@@ -52,8 +62,8 @@ function initScheduledList() {
       showAlert(window.wrelayT("定时消息"), window.wrelayT("无法定位这条消息，请刷新后重试。"));
       return;
     }
-    if (action.classList.contains("scheduled-group-message-edit")) {
-      openScheduledMessageEditor(target);
+    if (action.classList.contains("scheduled-group-message-edit") || action.classList.contains("scheduled-group-message-copy-button")) {
+      openScheduledMessageEditor(action.classList.contains("scheduled-group-message-copy-button") ? {...target, copy: true} : target);
       return;
     }
     const message = resolved.group.messages[resolved.index];

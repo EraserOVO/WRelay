@@ -97,6 +97,7 @@ def register_routes(app):
             from plugins.message_card import CardSource, render_configured_card
 
             options = await run_in_thread_to_completion(get_image_card_options)
+            options["image_card_show_link_qr"] = options.get("scheduled_image_card_show_link_qr", options.get("image_card_show_link_qr", True))
             if not options.get("image_card_enabled", True):
                 return JSONResponse({"ok": False, "code": "image_cards_disabled"}, status_code=409)
 
@@ -137,7 +138,7 @@ def register_routes(app):
                 })
 
             _text_parts, rendered_media = await render_configured_card(
-                CardSource("WRelay", "定时消息", message_title=title.strip(), body_font_size=16),
+                CardSource("WRelay", title.strip() or "定时消息", subtitle_only=not bool(title.strip()), header_metadata="定时消息"),
                 options,
                 text_parts,
                 text_parts,

@@ -211,6 +211,7 @@ class SettingsModel(dict):
             "image_card_enabled": True,
             "image_card_theme": "dark",
             "image_card_show_link_qr": True,
+            "scheduled_image_card_show_link_qr": True,
             "qq_c2c_relay_filter": {
                 "filter_message_types": list(DISCORD_MESSAGE_TYPES),
             },
@@ -326,6 +327,8 @@ class SettingsModel(dict):
         if not isinstance(data, dict):
             return cls(deepcopy(defaults))
         result = cls(deepcopy(dict(data)))
+        if "scheduled_image_card_show_link_qr" not in result:
+            result["scheduled_image_card_show_link_qr"] = result.get("image_card_show_link_qr", True)
         qq_forwarding_groups_missing = "qq_forwarding_groups" not in result
         # AI 对话不属于 WRelay 的功能范围。兼容曾保存过该字段的配置：
         # 读取时忽略，后续由管理面板保存时自然从磁盘配置移除。
@@ -508,6 +511,22 @@ def _validate_image_card(data):
         return "image_card_theme 必须是 dark 或 light"
     if not isinstance(data.get("image_card_show_link_qr", True), bool):
         return "image_card_show_link_qr 必须是布尔值"
+    if not isinstance(data.get("scheduled_image_card_show_link_qr", data.get("image_card_show_link_qr", True)), bool):
+        return "scheduled_image_card_show_link_qr 必须是布尔值"
+    key = "filter_show_link_qr"
+    for collection in ("discord_channels", "x_rss_sources", "bilibili_sources", "youtube_sources", "steam_sources"):
+        for item in data.get(collection, []) if isinstance(data.get(collection, []), list) else []:
+            if isinstance(item, dict) and key in item and not isinstance(item[key], bool):
+                return "%s.%s 必须是布尔值" % (collection, key)
+    filter_keys = ("qq_c2c_relay_filter", "x_c2c_relay_filter", "bilibili_c2c_relay_filter", "steam_c2c_relay_filter")
+    owners = [data] + (data.get("qq_user_openids", []) if isinstance(data.get("qq_user_openids", []), list) else [])
+    for owner in owners:
+        if not isinstance(owner, dict):
+            continue
+        for filter_key in filter_keys:
+            value = owner.get(filter_key)
+            if isinstance(value, dict) and key in value and not isinstance(value[key], bool):
+                return "%s.%s 必须是布尔值" % (filter_key, key)
     return None
 
 

@@ -192,73 +192,50 @@ function createSteamPage({qqWorkspaceShared, currentQQBotId, groupInActiveQQBotW
     const eventTitle = node("div", window.wrelayT("投递内容"), "steam-field-label");
     const eventGroups = node("div", null, "steam-filter-groups");
     const categories = source.kind === "game"
-      ? [{title: "公告与新闻", events: ["announcements", "news"]}, {title: "折扣", events: ["discount"], discountExtras: true}]
-      : [{title: "折扣", events: ["discount"], discountExtras: true}, {title: "发行动态", events: ["new_listing", "early_access", "release", "full_release"]}];
-    function makeEventOption(event) {
-      const label = node("label", null, "content-filter-check");
-      const input = node("input"); input.type = "checkbox"; input.checked = selectedEvents.has(event);
-      input.addEventListener("change", () => {
-        input.checked ? selectedEvents.add(event) : selectedEvents.delete(event);
-        syncParents();
-      });
-      label.append(input, document.createTextNode(window.wrelayT(labels[event])));
-      return {label, input};
-    }
-    function updateParent(category) {
-      const parent = category.parent;
-      const selectedCount = category.events.filter(event => selectedEvents.has(event)).length;
-      parent.checked = selectedCount === category.events.length;
-      parent.indeterminate = selectedCount > 0 && selectedCount < category.events.length;
-      category.children.forEach(control => { control.input.checked = selectedEvents.has(control.event); });
-    }
-    function syncParents() { categories.forEach(updateParent); }
+      ? [{title: "公告与新闻", events: ["announcements", "news"]}, {title: "折扣", events: ["discount"]}]
+      : [{title: "折扣", events: ["discount"]}, {title: "发行动态", events: ["new_listing", "early_access", "release", "full_release"]}];
     categories.forEach(category => {
-      const section = node("div", null, "steam-filter-group");
-      const header = node("div", null, "steam-filter-group-header");
-      const parentLabel = node("label", null, "content-filter-check steam-filter-group-check");
+      const section = node("div", null, "steam-filter-category");
+      const parentLabel = node("label", null, "content-filter-check");
       const parent = node("input"); parent.type = "checkbox";
       parentLabel.append(parent, document.createTextNode(window.wrelayT(category.title)));
-      const toggle = node("button", null, "sec steam-filter-group-toggle");
-      toggle.type = "button"; toggle.innerHTML = mcIcon("down", 14);
-      toggle.setAttribute("aria-expanded", "false");
-      toggle.setAttribute("aria-label", window.wrelayT("展开分类"));
-      toggle.title = window.wrelayT("展开分类");
-      const children = node("div", null, "steam-filter-group-children");
-      children.hidden = true;
-      category.parent = parent;
-      category.children = category.events.map(event => {
-        const control = makeEventOption(event);
-        control.event = event; children.append(control.label);
-        return control;
+      const children = node("div", null, "content-filter-checks steam-filter-children");
+      const inputs = category.events.map(event => {
+        const label = node("label", null, "content-filter-check");
+        const input = node("input"); input.type = "checkbox"; input.checked = selectedEvents.has(event);
+        label.append(input, document.createTextNode(window.wrelayT(labels[event])));
+        children.append(label);
+        input.addEventListener("change", () => {
+          input.checked ? selectedEvents.add(event) : selectedEvents.delete(event);
+          syncParent();
+        });
+        return input;
       });
-      parent.addEventListener("change", () => {
-        category.events.forEach(event => parent.checked ? selectedEvents.add(event) : selectedEvents.delete(event));
-        syncParents();
-      });
-      toggle.addEventListener("click", () => {
-        const expanded = toggle.getAttribute("aria-expanded") !== "true";
-        toggle.setAttribute("aria-expanded", String(expanded));
-        toggle.setAttribute("aria-label", window.wrelayT(expanded ? "折叠分类" : "展开分类"));
-        toggle.title = window.wrelayT(expanded ? "折叠分类" : "展开分类");
-        children.hidden = !expanded;
-      });
-      header.append(parentLabel, toggle); section.append(header);
-      if (category.discountExtras) {
-        const extraTitle = node("div", window.wrelayT("折扣附加条件"), "steam-filter-extra-title");
-        const extras = node("div", null, "steam-filter-extra-options");
-        function option(title, key) {
-          const label = node("label", null, "content-filter-check");
-          const input = node("input"); input.type = "checkbox"; input.checked = !!source[key];
-          input.addEventListener("change", () => { optionChanges[key] = input.checked; });
-          label.append(input, document.createTextNode(window.wrelayT(title))); extras.append(label);
-        }
-        option("折扣包含 DLC", "include_dlc"); option("折扣包含捆绑包", "include_bundles");
-        children.append(extraTitle, extras);
+      function syncParent() {
+        const selected = category.events.filter(event => selectedEvents.has(event)).length;
+        parent.checked = selected === category.events.length;
+        parent.indeterminate = selected > 0 && selected < category.events.length;
       }
-      section.append(children); eventGroups.append(section);
+      parent.addEventListener("change", () => {
+        category.events.forEach((event, index) => {
+          parent.checked ? selectedEvents.add(event) : selectedEvents.delete(event);
+          inputs[index].checked = parent.checked;
+        });
+        syncParent();
+      });
+      syncParent();
+      section.append(parentLabel, children); eventGroups.append(section);
     });
-    syncParents();
-    body.append(eventTitle, eventGroups);
+    const extraTitle = node("div", window.wrelayT("折扣附加条件"), "steam-field-label");
+    const extras = node("div", null, "content-filter-checks steam-filter-extra-options");
+    function option(title, key) {
+      const label = node("label", null, "content-filter-check");
+      const input = node("input"); input.type = "checkbox"; input.checked = !!source[key];
+      input.addEventListener("change", () => { optionChanges[key] = input.checked; });
+      label.append(input, document.createTextNode(window.wrelayT(title))); extras.append(label);
+    }
+    option("折扣包含 DLC", "include_dlc"); option("折扣包含捆绑包", "include_bundles");
+    body.append(eventTitle, eventGroups, extraTitle, extras);
     const translationTitle = node("div", window.wrelayT("翻译"), "steam-field-label");
     const translationOptions = node("div", null, "content-filter-checks");
     function translationOption(title, key, defaultValue) {

@@ -656,7 +656,7 @@ function filterSupportedTypes() {
 const filterEditor = createFilterEditor({
   filterSupportedTypes, FILTER_X_POST_TYPES, FILTER_BILIBILI_POST_TYPES, SVG_ORIGINAL_OFF, showConfirmDlg,
   getFilterEditScope: () => filterController.getState().filterEditScope, getManualRelayScopeMeta: () => MANUAL_RELAY_SCOPE_META,
-  createFilterDraft, renderFilterScopeTabs,
+  getSettings: () => settings, createFilterDraft, renderFilterScopeTabs,
 });
 const {renderFilterList, addFilterItem, renderFilterTypes, renderFilterXPostTypes, renderFilterBilibiliPostTypes, syncFilterTranslationInputs, prepareFilterModal} = filterEditor;
 

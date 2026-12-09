@@ -1,4 +1,4 @@
-function createFilterEditor({filterSupportedTypes, FILTER_X_POST_TYPES, FILTER_BILIBILI_POST_TYPES, SVG_ORIGINAL_OFF, showConfirmDlg, getFilterEditScope, getManualRelayScopeMeta, createFilterDraft, renderFilterScopeTabs}) {
+function createFilterEditor({filterSupportedTypes, FILTER_X_POST_TYPES, FILTER_BILIBILI_POST_TYPES, SVG_ORIGINAL_OFF, showConfirmDlg, getFilterEditScope, getManualRelayScopeMeta, getSettings, createFilterDraft, renderFilterScopeTabs}) {
 let state = {filterUsernames: [], filterKeywords: [], filterMessageTypes: [], filterXPostTypes: [], filterBilibiliPostTypes: [], filterBilibiliSourceKind: "up"};
 function getState() { return state; }
 function setDraft(draft) {
@@ -84,7 +84,8 @@ function makeFilterCheckbox(type, selected, onChange, disabled) {
 function renderFilterTypes() {
   const wrap = document.getElementById("filterTypeList");
   wrap.innerHTML = "";
-  filterSupportedTypes().forEach(function (t) {
+  const supported = filterSupportedTypes();
+  supported.filter(t => t !== "链接").concat(supported.includes("链接") ? ["链接"] : []).forEach(function (t) {
     wrap.appendChild(makeFilterCheckbox(t, getState().filterMessageTypes.indexOf(t) >= 0, function (checked) {
       const idx = getState().filterMessageTypes.indexOf(t);
       if (checked && idx < 0) getState().filterMessageTypes.push(t);

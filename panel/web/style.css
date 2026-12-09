@@ -1296,6 +1296,7 @@
   .flt-chip-x:hover { color: var(--danger-fg); background: var(--danger-bg); }
   /* 来源内容筛选项和 Steam 来源编辑共用同一套勾选框胶囊。 */
   .content-filter-checks { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
+  #filterTypeList { display: contents; }
   .content-filter-check {
     display: inline-flex; align-items: center; gap: 7px; min-height: 32px;
     padding: 5px 9px; border: 1px solid var(--panel-border);
@@ -1307,7 +1308,7 @@
   .content-filter-check.disabled { opacity: .45; cursor: not-allowed; }
   .image-card-options { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
   .image-card-options .content-filter-check { align-self: flex-start; max-width: 100%; box-sizing: border-box; border-radius: var(--radius-control); }
-  .image-card-options-secondary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .image-card-options-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .source-content-form { display: flex; flex-direction: column; gap: 12px; }
   .source-content-field { display: flex; min-width: 0; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13px; }
   .source-content-field input { width: 100%; min-width: 0; box-sizing: border-box; }
@@ -2807,15 +2808,10 @@ button.hintbtn { display: inline-grid; place-items: center; width: 24px; height:
 .steam-field { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
 .steam-field-label { color: var(--muted); font-size: 13px; line-height: 1.4; }
 .steam-filter-groups { display: flex; flex-direction: column; gap: 10px; margin: 5px 0 10px; }
-.steam-filter-group { overflow: visible; border: 0; border-radius: 0; background: transparent; }
-.steam-filter-group-header { display: flex; align-items: center; gap: 8px; padding: 0; }
-.steam-filter-group-check { flex: 1 1 auto; border-color: transparent; background: transparent; }
-.steam-filter-group-toggle { display: inline-flex; flex: 0 0 32px; align-items: center; justify-content: center; width: 32px; height: 30px; min-height: 30px; padding: 0; }
-.steam-filter-group-toggle svg { transition: transform 140ms ease; }
-.steam-filter-group-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.steam-filter-group-children { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 2px 16px; padding: 8px 0 0 16px; border-top: 1px solid var(--panel-border); }
-.steam-filter-extra-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
-.steam-filter-extra-title { flex: 0 0 100%; color: var(--muted); font-size: 12px; }
+.steam-filter-children { margin: 8px 0 0 20px; }
+.steam-filter-children .content-filter-check { min-height: 28px; padding: 3px 8px; gap: 6px; font-size: 12px; }
+.steam-filter-children .content-filter-check input { flex-basis: 15px; width: 15px; height: 15px; }
+.steam-filter-extra-options { margin: 8px 0 20px; }
 .steam-field .steam-input {
   width: 100%; min-width: 0; min-height: var(--control-height); height: var(--control-height);
   box-sizing: border-box; padding: 6px 10px;
@@ -4175,7 +4171,7 @@ body.desktop-host[data-active-page="qq"] .scheduled-message-group-layout > .fgse
 #scheduledGroupMessageTable th:nth-child(4) { box-sizing: border-box; width: 104px !important; }
 #scheduledGroupMessageTable th:nth-child(5),
 #scheduledGroupMessageTable td:nth-child(5) {
-  box-sizing: border-box; width: 124px !important; min-width: 124px; max-width: 124px;
+  box-sizing: border-box; width: 160px !important; min-width: 160px; max-width: 160px;
 }
 #scheduledGroupMessageTable th:nth-child(4),
 #scheduledGroupMessageTable td:nth-child(4) { padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4237,7 +4233,7 @@ body #confirmModal:has(.steam-filter-groups) > .modal-shell { --modal-width: 640
 body #confirmModal:has(.steam-filter-groups) #confirmBody { line-height: 1.5 !important; }
 body #confirmModal:has(.steam-filter-groups) .steam-filter-groups { margin: 8px 0 20px; }
 body #confirmModal:has(.steam-filter-groups) .steam-field { margin-top: 20px; }
-body #confirmModal:has(.steam-filter-groups) :is(.steam-filter-group-children, .content-filter-check)[hidden] { display: none; }
+body #confirmModal:has(.steam-filter-groups) .content-filter-check[hidden] { display: none; }
 
 #applicationModal .modal-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 #applicationModal .modal-heading [hidden] { display: none !important; }

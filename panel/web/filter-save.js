@@ -31,6 +31,7 @@ async function saveFilter() {
     // 会被读成"全部六类启用"，与面板显示不一致。
     const supported = filterSupportedTypes();
     user[key] = {
+      ...(previous && Object.hasOwn(previous, "filter_show_link_qr") ? {filter_show_link_qr: previous.filter_show_link_qr} : {}),
       filter_message_types: filterMessageTypes.filter(function (t) {
         return supported.indexOf(t) >= 0;
       }),
@@ -43,7 +44,7 @@ async function saveFilter() {
       showAlert(window.wrelayT("保存失败"), window.wrelayT("该来源已变化，请重新打开内容筛选。"));
       return;
     }
-    const fields = ["translation_enabled", "translation_append_original", "translation_show_datetime", "include_quote_media", "filter_keywords", "filter_usernames", "filter_message_types", "filter_post_types", "filter_bilibili_post_types", "filter_tags", "filter_title_keywords", "filter_exclude_keywords", "filter_authors"];
+    const fields = ["filter_show_link_qr", "translation_enabled", "translation_append_original", "translation_show_datetime", "include_quote_media", "filter_keywords", "filter_usernames", "filter_message_types", "filter_post_types", "filter_bilibili_post_types", "filter_tags", "filter_title_keywords", "filter_exclude_keywords", "filter_authors"];
     const previous = fields.map(key => ({key, exists: Object.hasOwn(c, key), value: c[key]}));
     undo = () => previous.forEach(({key, exists, value}) => { if (exists) c[key] = value; else delete c[key]; });
     c.translation_enabled = document.getElementById("filterTranslationEnabled").checked;

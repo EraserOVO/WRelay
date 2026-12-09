@@ -1,7 +1,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const vm = require('vm');
-const nodes = {filterXQuoteMedia: {checked: true}, filterTranslationEnabled: {checked: true}, filterTranslationAppendOriginal: {checked: false}, filterTranslationShowDatetime: {checked: true}};
+const nodes = {filterImageCardLinkQr: {checked: false}, filterXQuoteMedia: {checked: true}, filterTranslationEnabled: {checked: true}, filterTranslationAppendOriginal: {checked: false}, filterTranslationShowDatetime: {checked: true}};
 const create = vm.runInNewContext(fs.readFileSync('panel/web/filter-save.js', 'utf8') + '\ncreateFilterSave', {document: {getElementById: id => nodes[id]}, window: {wrelayT: x => x}});
 (async () => {
   let epoch = 1, ok = true, alerts = 0, saves = 0, closed = 0;

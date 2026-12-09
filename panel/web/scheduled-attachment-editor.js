@@ -29,7 +29,7 @@ async function handleScheduledEntryChange(event) {
         event.target.value = "";
         return;
       }
-      const usedByOthers = scheduledAttachmentBytesExcept(resolved);
+      const usedByOthers = scheduledAttachmentBytesExcept(target.copy ? {group: resolved.group, index: -1} : resolved);
       if (usedByOthers + file.size > 30 * 1024 * 1024) {
         showAlert(window.wrelayT("定时消息"), window.wrelayT("所有定时消息附件合计不能超过 30 MiB"));
         event.target.value = "";

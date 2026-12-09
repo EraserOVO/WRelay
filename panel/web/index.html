@@ -162,7 +162,7 @@
         <div class="fgsection">
           <h3 class="fgh3"><span><span data-i18n-text="定时消息">定时消息</span></span><button class="foldbtn" data-fold="scheduledGroupMessageContent" aria-label="展开/折叠" data-i18n-aria-label="展开/折叠"><svg data-mingcute-icon="down" data-mingcute-size="10"></svg></button></h3>
           <div id="scheduledGroupMessageContent">
-            <div class="tablewrap"><table id="scheduledGroupMessageTable" style="table-layout:fixed"><thead><tr><th style="width:34px"></th><th style="width:38px;text-align:center"><input type="checkbox" id="scheduledMessageAllEnabled" aria-label="启用或停用全部消息" data-i18n-aria-label="启用或停用全部消息"></th><th><span data-i18n-text="消息">消息</span></th><th style="width:180px"><span data-i18n-text="发送计划">发送计划</span></th><th style="width:124px"></th></tr></thead><tbody id="scheduledGroupMessageList"></tbody></table></div>
+            <div class="tablewrap"><table id="scheduledGroupMessageTable" style="table-layout:fixed"><thead><tr><th style="width:34px"></th><th style="width:38px;text-align:center"><input type="checkbox" id="scheduledMessageAllEnabled" aria-label="启用或停用全部消息" data-i18n-aria-label="启用或停用全部消息"></th><th><span data-i18n-text="消息">消息</span></th><th style="width:180px"><span data-i18n-text="发送计划">发送计划</span></th><th style="width:166px"></th></tr></thead><tbody id="scheduledGroupMessageList"></tbody></table></div>
             <div class="row addrow"><span class="pane-main-actions"><button type="button" id="btnScheduledMessageEdit"><span data-i18n-text="＋ 新增">＋ 新增</span></button></span></div>
           </div>
         </div>
@@ -887,7 +887,9 @@
     </div>
     <div id="filterMessageTypeFields" style="margin-top:14px;">
       <span class="flt-col-title"><span data-i18n-text="消息类型">消息类型</span> <span id="filterTypeHint" class="flt-col-hint"><span data-i18n-text="（未选择时转发全部类型；与推文/投稿类型同时启用时需同时符合）">（未选择时转发全部类型；与推文/投稿类型同时启用时需同时符合）</span></span></span>
-      <div id="filterTypeList" class="content-filter-checks" style="margin-top:8px;"></div>
+      <div class="content-filter-checks" style="margin-top:8px;">
+        <div id="filterTypeList" class="content-filter-checks"></div>
+      </div>
     </div>
     <div id="filterXPostTypeFields" style="display:none;margin-top:14px;">
       <span class="flt-col-title"><span data-i18n-text="推文类型">推文类型</span> <span class="flt-col-hint"><span data-i18n-text="（未选择时转发全部类型）">（未选择时转发全部类型）</span></span></span>
@@ -1135,10 +1137,13 @@
       <div class="modal-header-actions"><button type="button" class="modal-x" data-close="imageCardModal" aria-label="关闭" data-i18n-aria-label="关闭"><svg data-mingcute-icon="close" data-mingcute-size="18"></svg></button></div>
     </header>
     <div class="modal-body image-card-options">
-      <label class="content-filter-check"><input id="btnImageCardToggle" type="checkbox"><span data-i18n-text="启用图片化转发">启用图片化转发</span></label>
-      <div class="image-card-options-secondary">
+      <div class="image-card-options-row">
+        <label class="content-filter-check"><input id="btnImageCardToggle" type="checkbox"><span data-i18n-text="启用图片化转发">启用图片化转发</span></label>
         <label class="content-filter-check"><input id="btnImageCardLightToggle" type="checkbox"><span data-i18n-text="浅色模式">浅色模式</span></label>
-        <label class="content-filter-check"><input id="btnImageCardLinkQrToggle" type="checkbox"><span data-i18n="image_card_show_link_qr">显示消息链接二维码</span></label>
+      </div>
+      <div class="image-card-options-row">
+        <label class="content-filter-check"><input id="btnImageCardLinkQrToggle" type="checkbox"><span data-i18n="forward_group_link_qr">转发组链接二维码</span></label>
+        <label class="content-filter-check"><input id="btnScheduledCardLinkQrToggle" type="checkbox"><span data-i18n="scheduled_group_link_qr">消息组链接二维码</span></label>
       </div>
     </div>
     <footer class="modal-footer"><button type="button" class="sec" data-close="imageCardModal"><span data-i18n-text="关闭">关闭</span></button></footer>

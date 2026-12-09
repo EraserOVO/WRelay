@@ -65,7 +65,7 @@ function renderScheduledMessageWorkspace() {
       + (index + 1) + '"' + (message.enabled !== false ? ' checked' : '') + '></td><td><div class="scheduled-group-message-copy"><strong data-copy-value-override="'
       + escapeHtml(copyValue) + '">' + escapeHtml(summaryText) + '</strong><small>' + attachmentSummary + '</small></div></td><td class="scheduled-message-schedule" data-schedule-type="'
       + escapeHtml(message.schedule_type) + '" data-schedule-base="' + escapeHtml(scheduleBase) + '">'
-      + escapeHtml(schedule) + window.wrelayMarkup('</td><td><div class="table-actions">') + previewButton
+      + escapeHtml(schedule) + window.wrelayMarkup('</td><td><div class="table-actions"><button type="button" class="sec rowicon scheduled-group-message-copy-button" title="复制" aria-label="复制">') + '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>' + previewButton
       + window.wrelayMarkup('<button type="button" class="sec rowicon scheduled-group-message-edit" title="编辑" aria-label="编辑">') + SVG_PEN
       + window.wrelayMarkup('</button><button type="button" class="danger rowicon scheduled-group-message-remove" title="删除" aria-label="删除">') + SVG_TRASH + '</button></div></td></tr>';
   }).join("") : window.wrelayMarkup('<tr class="fgempty-row"><td colspan="5" class="fgempty-msg">这个消息组还没有定时消息。</td></tr>');

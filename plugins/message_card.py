@@ -10,7 +10,7 @@ import math
 import os
 from pathlib import Path
 import re
-from threading import get_ident
+from threading import BoundedSemaphore, get_ident
 from time import monotonic
 from urllib.parse import urlsplit
 
@@ -44,7 +44,12 @@ AVATAR_HOSTS = {
     "Steam": ("steamstatic.com",),
 }
 _avatar_cache = OrderedDict()
-_render_slots = asyncio.Semaphore(2)
+_render_slots = BoundedSemaphore(2)
+
+
+def _run_limited(func, *args, **kwargs):
+    with _render_slots:
+        return func(*args, **kwargs)
 
 
 @dataclass(frozen=True)
@@ -60,6 +65,9 @@ class CardSource:
     result_targets: tuple = ()
     message_title: str = ""
     body_font_size: int = 0
+    show_header: bool = True
+    subtitle_only: bool = False
+    header_metadata: str | None = None
 
 
 @dataclass(frozen=True)
@@ -331,7 +339,7 @@ def _link_qr(url, colors):
 def _png_page(colors, header, rows, index, avatar):
     from PIL import Image, ImageColor, ImageDraw
 
-    header_height = 48 + sum(height for _, height, _, _ in header)
+    header_height = (48 + sum(height for _, height, _, _ in header)) if header else 25
     height = header_height + sum(row[1] for row in rows) + 22
     canvas = Image.new("RGBA", (WIDTH, height), colors.surface)
     draw = ImageDraw.Draw(canvas)
@@ -344,14 +352,15 @@ def _png_page(colors, header, rows, index, avatar):
                 fill = tuple(round(a + (b - a) * opacity) for a, b in zip(base, dot))
                 draw.ellipse((x, y, x + 2, y + 2), fill=fill)
 
-    try:
-        with Image.open(PROJECT_ROOT / "panel" / "wrelay_panel.ico") as mark:
-            icon = mark.convert("RGBA")
-            icon.thumbnail((54, 48), Image.Resampling.LANCZOS)
-            header_center = 25 + (header_height - 48) // 2
-            canvas.alpha_composite(icon, (WIDTH - PAD - icon.width, header_center - icon.height // 2))
-    except (OSError, ValueError):
-        pass
+    if header:
+        try:
+            with Image.open(PROJECT_ROOT / "panel" / "wrelay_panel.ico") as mark:
+                icon = mark.convert("RGBA")
+                icon.thumbnail((54, 48), Image.Resampling.LANCZOS)
+                header_center = 25 + (header_height - 48) // 2
+                canvas.alpha_composite(icon, (WIDTH - PAD - icon.width, header_center - icon.height // 2))
+        except (OSError, ValueError):
+            pass
 
     y = 25
     x = PAD
@@ -437,8 +446,12 @@ def _png_page(colors, header, rows, index, avatar):
 
 
 def _card_header(source, colors):
+    if not source.show_header:
+        return [], 0
+    if source.subtitle_only:
+        return [("line", 25, row, colors.muted) for row in _wrap([source.author], CONTENT - 65, 16)], 0
     name = (source.author or "").strip() or source.platform
-    metadata = " · ".join(value for value in (source.platform, source.detail) if value)
+    metadata = source.header_metadata if source.header_metadata is not None else " · ".join(value for value in (source.platform, source.detail) if value)
     diameter = 55 if source.platform in AVATAR_HOSTS else 0
     while True:
         width = CONTENT - 65 - (diameter + AVATAR_GAP if diameter else 0)
@@ -540,7 +553,7 @@ def _render(source, theme, body, original, attachments, avatar_data=None, *, sho
             rows.append(("qr", max(code.height, len(links) * 23), (code, links), ""))
     if not rows:
         return []
-    reserved = 70 + sum(row[1] for row in header)
+    reserved = (70 + sum(row[1] for row in header)) if header else 47
     pages, page, used = [], [], reserved
     for row in rows:
         if used + row[1] > MAX_PAGE_HEIGHT and page:
@@ -650,8 +663,7 @@ async def render_forward_card(source, theme, before_translation, text_parts, med
 
     candidates = [_image_bytes(part) for part in (*before_translation, *text_parts)]
     candidates.extend(_image_bytes(item.get("segment")) for item in media_items)
-    async with _render_slots:
-        animated = await run_in_thread_to_completion(_animated_images, candidates)
+    animated = await run_in_thread_to_completion(_run_limited, _animated_images, candidates)
 
     def runs(parts):
         values = [part_text(part) or _image_bytes(part) for part in parts]
@@ -698,31 +710,30 @@ async def render_forward_card(source, theme, before_translation, text_parts, med
                 parts[:] = ["\n".join(line for line in part.split("\n") if line.strip() != url)
                             if isinstance(part, str) else part for part in parts]
         avatar_data = await _load_avatar(source)
-        async with _render_slots:
-            selected_animations = {part for part in body + original + pictures
-                                   if isinstance(part, bytes) and part in animated}
-            pages = None
-            if selected_animations:
-                try:
-                    gif = await run_in_thread_to_completion(
-                        _render_animation, source, theme, body, original, pictures,
-                        selected_animations, avatar_data, show_link_qr=show_link_qr,
-                    )
-                    pages = [(gif, "gif")]
-                except Exception as exc:
-                    logger.info("{} 动画卡片合成失败，保留独立动图: {}", source.platform, type(exc).__name__)
-            if pages is None:
-                def static(parts):
-                    return [part for part in parts if not (isinstance(part, bytes) and part in animated)]
-                static_body, static_original, static_pictures = static(body), static(original), static(pictures)
-                if selected_animations and not static_body and not static_original and not static_pictures:
-                    static_body = ["动态图片"]
-                rendered = await run_in_thread_to_completion(
-                    _render, source, theme, static_body, static_original, static_pictures, avatar_data,
-                    show_link_qr=show_link_qr,
+        selected_animations = {part for part in body + original + pictures
+                               if isinstance(part, bytes) and part in animated}
+        pages = None
+        if selected_animations:
+            try:
+                gif = await run_in_thread_to_completion(
+                    _run_limited, _render_animation, source, theme, body, original, pictures,
+                    selected_animations, avatar_data, show_link_qr=show_link_qr,
                 )
-                pages = [(data, "png") for data in rendered]
-                rest = fallback_animations + rest
+                pages = [(gif, "gif")]
+            except Exception as exc:
+                logger.info("{} 动画卡片合成失败，保留独立动图: {}", source.platform, type(exc).__name__)
+        if pages is None:
+            def static(parts):
+                return [part for part in parts if not (isinstance(part, bytes) and part in animated)]
+            static_body, static_original, static_pictures = static(body), static(original), static(pictures)
+            if selected_animations and not static_body and not static_original and not static_pictures:
+                static_body = ["动态图片"]
+            rendered = await run_in_thread_to_completion(
+                _run_limited, _render, source, theme, static_body, static_original, static_pictures, avatar_data,
+                show_link_qr=show_link_qr,
+            )
+            pages = [(data, "png") for data in rendered]
+            rest = fallback_animations + rest
         if not pages:
             logger.info("{} 图片化回退: 渲染未生成页面", source.platform)
             return text_parts, media_items

@@ -22,7 +22,7 @@ VALUE_KEYS = ("x_rss_poll_interval", "x_rsshub_base", "x_protection", "bilibili_
               "steam_poll_interval", "steam_region", "steam_protection",
               "backfill_enabled", "backfill_limit", "bilibili_auto_resolve", "discord_forward_reaction", "discord_reaction_delay_seconds", "discord_reaction_skip_existing", "manual_link_resolution_enabled",
               "qq_c2c_relay_filter", "x_c2c_relay_filter", "bilibili_c2c_relay_filter",
-              "scheduled_message", "translation", "x_translation")
+              "scheduled_message", "translation", "x_translation", "image_card_qr_defaults_migrated")
 USER_KEY = "qq_user_openids"
 OWNED = (*LIST_KEYS, *VALUE_KEYS, USER_KEY)
 INDEX = "bot_profile_ids"

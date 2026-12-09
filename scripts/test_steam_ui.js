@@ -189,6 +189,21 @@ function selectAll() {
   assert.deepEqual(saved.steam_forwarding_groups[0].groups, ['G1']);
 
   await titled(ids.steamSourceBody, '筛选').fire('click');
+  assert.equal(ids.confirmBody.querySelectorAll('.steam-filter-group-toggle').length, 0);
+  assert.equal(checked(ids.confirmBody, '游戏公告').checked, true);
+  const news = checked(ids.confirmBody, '游戏新闻');
+  news.checked = false;
+  await news.fire('change');
+  const announcements = checked(ids.confirmBody, '公告与新闻');
+  assert.equal(announcements.indeterminate, true);
+  announcements.checked = false;
+  await announcements.fire('change');
+  assert.equal(checked(ids.confirmBody, '游戏公告').checked, false);
+  announcements.checked = true;
+  await announcements.fire('change');
+  assert.equal(news.checked, true);
+  news.checked = false;
+  await news.fire('change');
   const dlc = checked(ids.confirmBody, '折扣包含 DLC');
   dlc.checked = true;
   await dlc.fire('change');
@@ -199,6 +214,7 @@ function selectAll() {
   await flushTimers();
   assert.equal(saved.steam_sources[0].include_dlc, true);
   assert.equal(saved.steam_sources[0].include_bundles, true);
+  assert(!saved.steam_sources[0].events.includes('news'));
 
   await titled(ids.steamSourceBody, '编辑').fire('click');
   labeled(ids.confirmBody, '名称（可留空）').value = 'Unfinished';
@@ -248,5 +264,23 @@ function selectAll() {
   ctx.renderSteamPage();
   await titled(ids.steamSourceBody, '编辑').fire('click');
   assert.equal(labeled(ids.confirmBody, '名称（可留空）').value, 'Not saved', 'account A draft must be retained');
+  saveOverride = null; failSave = false;
+  ctx.settings = {...settings, _profile_bot: '333', _revision: '20',
+    steam_sources: [{id: 'creator', kind: 'creator', name: 'Creator', value: 'https://store.steampowered.com/developer/example', enabled: true, events: ['discount', 'new_listing', 'early_access', 'release', 'full_release']}],
+    steam_forwarding_groups: [{id: 'cg', name: 'Creator group', enabled: true, sources: ['creator'], groups: []}]};
+  ctx.renderSteamPage();
+  await titled(ids.steamSourceBody, '筛选').fire('click');
+  const release = checked(ids.confirmBody, '发行动态');
+  const releaseChildren = ['新公开商店页面', '抢先体验开售', '正式发售', '抢先体验转正式版'].map(name => checked(ids.confirmBody, name));
+  release.checked = false; await release.fire('change');
+  assert(releaseChildren.every(input => !input.checked));
+  assert.equal(checked(ids.confirmBody, '折扣').checked, true);
+  release.checked = true; await release.fire('change');
+  assert(releaseChildren.every(input => input.checked));
+  releaseChildren[0].checked = false; await releaseChildren[0].fire('change');
+  assert.equal(release.indeterminate, true);
+  await ctx.confirmAction();
+  assert(!saved.steam_sources[0].events.includes('new_listing'));
+  assert(saved.steam_sources[0].events.includes('discount'));
   console.log('Steam source registration, draft save, conflict and account-switch checks passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -4,7 +4,11 @@ function openScheduledMessageEditor(target) {
   const resolved = resolveScheduledMessageTarget(target);
   if (!modal || !resolved || getSavePending()) return;
   setEditorTarget(target);
-  setDraft([resolved.index < 0 ? newScheduledMessage() : {...resolved.group.messages[resolved.index]}]);
+  const source = resolved.index < 0 ? newScheduledMessage() : {...resolved.group.messages[resolved.index]};
+  if (target.copy) Object.assign(source, {id: newScheduledMessage().id, enabled: false, completed_at: "", execution_status: ""});
+  setDraft([source]);
+  const heading = document.querySelector("#scheduledMessageContentTitle span");
+  if (heading) heading.textContent = window.wrelayT(target.copy ? "复制定时消息" : "编辑定时消息");
   renderScheduledMessageEditor();
   modal.style.display = "flex";
   const first = document.querySelector(".scheduled-message-entry-content");
@@ -53,7 +57,8 @@ async function confirmScheduledMessageEditor() {
   }
   const [message] = readScheduledMessageEditor();
   if (!message) return;
-  const {group, index: targetIndex} = resolved;
+  const group = resolved.group;
+  const targetIndex = target.copy ? -1 : resolved.index;
   const previous = group.messages?.[targetIndex];
   if (previous) {
     message.enabled = previous.enabled !== false;
@@ -66,7 +71,7 @@ async function confirmScheduledMessageEditor() {
     showAlert(window.wrelayT("定时消息"), window.wrelayT("请填写正文或添加附件"));
     return;
   }
-  if (scheduledAttachmentBytesExcept(resolved) + scheduledMessageAttachmentBytes(message) > 30 * 1024 * 1024) {
+  if (scheduledAttachmentBytesExcept({group, index: targetIndex}) + scheduledMessageAttachmentBytes(message) > 30 * 1024 * 1024) {
     showAlert(window.wrelayT("定时消息"), window.wrelayT("所有定时消息附件合计不能超过 30 MiB"));
     return;
   }
@@ -95,6 +100,10 @@ async function confirmScheduledMessageEditor() {
     return;
   }
   const updatedMessages = (group.messages || []).slice();
+  if (message.enabled !== false && hasEnabledScheduledDuplicate(updatedMessages, message, targetIndex)) {
+    showAlert(window.wrelayT("定时消息"), window.wrelayT("内容和发送计划相同的定时消息不能同时启用。"));
+    return;
+  }
   if (targetIndex < 0) updatedMessages.push(message);
   else updatedMessages[targetIndex] = message;
   const saved = await saveScheduledMessageRows(group, updatedMessages);

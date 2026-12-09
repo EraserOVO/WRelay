@@ -242,7 +242,35 @@ async function run() {
   assert.equal(legacyMerged[1].image_data, oldMessages[0].image_data, "Empty groups must preserve legacy image data by message ID");
   assert.equal(legacyMerged[1].image_name, "legacy.png");
   assert.equal(legacyMerged[0].image_data, "", "New legacy rows must not inherit another row's image");
-  console.log("PASS - scheduled messages edit, delete, refresh, workspace and attachment limits");
+  setGroups(fixture());
+  await clickRow(0, "copy-button");
+  assert.equal(draft()[0].enabled, false);
+  assert.notEqual(draft()[0].id, "m1");
+  assert.equal(draft()[0].content, "测试111");
+  await evaluate("confirmScheduledMessageEditor()");
+  const copy = groups()[0].messages[2];
+  assert.equal(copy.enabled, false);
+  assert.equal(copy.content, "测试111");
+  const row = {dataset: {id: copy.id}};
+  const checkbox = {checked: true, closest: selector => selector.startsWith("tr") ? row : checkbox};
+  const count = saves.length;
+  await handlers["scheduledGroupMessageList:change"]({target: checkbox});
+  assert.equal(groups()[0].messages[2].enabled, false);
+  assert.equal(saves.length, count);
+  assert(alerts.some(alert => alert.includes("不能同时启用")));
+  const all = getElementById("scheduledMessageAllEnabled");
+  all.checked = true;
+  await handlers["scheduledMessageAllEnabled:change"]();
+  assert.equal(groups()[0].messages[2].enabled, false);
+  assert.equal(saves.length, count);
+  await clickRow(2, "edit");
+  draft()[0].content = "不同内容";
+  await evaluate("confirmScheduledMessageEditor()");
+  const updatedRow = {dataset: {id: copy.id}};
+  const updatedCheckbox = {checked: true, closest: selector => selector.startsWith("tr") ? updatedRow : updatedCheckbox};
+  await handlers["scheduledGroupMessageList:change"]({target: updatedCheckbox});
+  assert.equal(groups()[0].messages[2].enabled, true);
+  console.log("PASS - scheduled messages edit, copy, duplicate protection, refresh, workspace and attachment limits");
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; });

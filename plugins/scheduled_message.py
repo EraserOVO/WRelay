@@ -302,11 +302,12 @@ async def _scheduled_owner_loop():
                                     ),
                                 })
                             options = await asyncio.to_thread(get_image_card_options)
+                            options["image_card_show_link_qr"] = options.get("scheduled_image_card_show_link_qr", options.get("image_card_show_link_qr", True))
                             text_parts, media_items = await render_configured_card(
                                 CardSource(
-                                    "WRelay", "定时消息",
-                                    message_title=title,
-                                    body_font_size=16,
+                                    "WRelay", title or "定时消息",
+                                    subtitle_only=not bool(title),
+                                    header_metadata="定时消息",
                                 ),
                                 options, text_parts, text_parts, media_items,
                                 header_parts=1 if title else 0,

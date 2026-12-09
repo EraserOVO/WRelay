@@ -220,6 +220,7 @@ def _image_card_options(data):
         "image_card_enabled": data.get("image_card_enabled", True),
         "image_card_theme": data.get("image_card_theme", "dark"),
         "image_card_show_link_qr": data.get("image_card_show_link_qr", True),
+        "scheduled_image_card_show_link_qr": data.get("scheduled_image_card_show_link_qr", data.get("image_card_show_link_qr", True)),
     }
 
 
@@ -904,6 +905,8 @@ def _c2c_relay_filter(data, key, supported):
     if not isinstance(value, dict):
         return {}
     extra = {"include_quote_media": True} if key == "x_c2c_relay_filter" and value.get("include_quote_media") is True else {}
+    if isinstance(value.get("filter_show_link_qr"), bool):
+        extra["filter_show_link_qr"] = value["filter_show_link_qr"]
     types = value.get("filter_message_types")
     if not isinstance(types, list):
         return extra
