@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from card_font_support import builtin_card_fonts
 
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -34,12 +35,6 @@ async def previews():
         assert response.content.startswith(b"\x89PNG\r\n\x1a\n")
 
 
-with patch.object(message_card, "_render", slow_render), patch(
-    "plugins.config.get_image_card_options", return_value={"image_card_enabled": True}
-):
-    asyncio.run(previews())
-    asyncio.run(previews())
-
 async def qr_preview(forward_qr, scheduled_qr):
     options = {"image_card_enabled": True, "image_card_show_link_qr": forward_qr,
                "scheduled_image_card_show_link_qr": scheduled_qr}
@@ -51,6 +46,12 @@ async def qr_preview(forward_qr, scheduled_qr):
         assert render_qr.call_count == int(scheduled_qr)
 
 
-asyncio.run(qr_preview(True, False))
-asyncio.run(qr_preview(False, True))
+with builtin_card_fonts():
+    with patch.object(message_card, "_render", slow_render), patch(
+        "plugins.config.get_image_card_options", return_value={"image_card_enabled": True}
+    ):
+        asyncio.run(previews())
+        asyncio.run(previews())
+    asyncio.run(qr_preview(True, False))
+    asyncio.run(qr_preview(False, True))
 print("PASS - scheduled previews across event loops and independent QR settings")

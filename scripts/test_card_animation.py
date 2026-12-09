@@ -6,6 +6,7 @@ import sys
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from card_font_support import builtin_card_fonts
 import nonebot
 nonebot.init()
 from PIL import Image
@@ -56,4 +57,5 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    with builtin_card_fonts():
+        asyncio.run(main())
